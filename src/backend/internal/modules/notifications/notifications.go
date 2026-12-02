@@ -3,10 +3,12 @@ package notifications
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
 	"badmintonhub/internal/platform/clock"
+	"badmintonhub/internal/platform/cursor"
 	"badmintonhub/internal/platform/id"
 	"badmintonhub/internal/platform/outbox"
 	"github.com/jackc/pgx/v5"
@@ -57,24 +59,48 @@ func NewService(pool *pgxpool.Pool, directory AccountDirectory, sender EmailSend
 	return &Service{pool: pool, directory: directory, sender: sender, clock: c}, nil
 }
 
-func (s *Service) List(ctx context.Context, recipient string, limit int) ([]Notification, error) {
+// Page is one keyset page of in-app notifications, newest first.
+type Page struct {
+	Items      []Notification
+	NextCursor string
+}
+
+func (s *Service) List(ctx context.Context, recipient string, limit int, pageCursor string) (Page, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id,source_event_id,source_version,recipient_id,channel,purpose,template_version,title,body,action_path,scheduled_at,valid_until,delivery_status,attempt_count,last_error,sent_at,read_at,created_at,updated_at FROM notifications.notifications WHERE recipient_id=$1 AND channel='IN_APP' ORDER BY created_at DESC LIMIT $2`, recipient, limit)
+	var before *time.Time
+	var beforeID string
+	if pageCursor != "" {
+		at, cursorID, err := cursor.Decode(pageCursor)
+		if err != nil {
+			return Page{}, ErrInvalid
+		}
+		before, beforeID = &at, cursorID
+	}
+	rows, err := s.pool.Query(ctx, `SELECT id,source_event_id,source_version,recipient_id,channel,purpose,template_version,title,body,action_path,scheduled_at,valid_until,delivery_status,attempt_count,last_error,sent_at,read_at,created_at,updated_at FROM notifications.notifications WHERE recipient_id=$1 AND channel='IN_APP' AND ($2::timestamptz IS NULL OR (created_at,id::text)<($2,$3::text)) ORDER BY created_at DESC,id::text DESC LIMIT $4`, recipient, before, beforeID, limit+1)
 	if err != nil {
-		return nil, err
+		return Page{}, fmt.Errorf("listing notifications: %w", err)
 	}
 	defer rows.Close()
-	items := make([]Notification, 0)
+	items := make([]Notification, 0, limit+1)
 	for rows.Next() {
 		var item Notification
 		if err = scan(rows, &item); err != nil {
-			return nil, err
+			return Page{}, fmt.Errorf("scanning notification: %w", err)
 		}
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	if err = rows.Err(); err != nil {
+		return Page{}, fmt.Errorf("listing notifications: %w", err)
+	}
+	page := Page{Items: items}
+	if len(items) > limit {
+		page.Items = items[:limit]
+		last := page.Items[limit-1]
+		page.NextCursor = cursor.Encode(last.CreatedAt, last.ID)
+	}
+	return page, nil
 }
 
 func (s *Service) MarkRead(ctx context.Context, recipient, notificationID string) (Notification, error) {

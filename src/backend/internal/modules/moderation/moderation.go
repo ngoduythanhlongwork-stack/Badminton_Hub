@@ -123,7 +123,15 @@ func (s *Service) BlockedAny(ctx context.Context, actor string, others []string)
 	}
 	return blocked, nil
 }
-func (s *Service) Report(ctx context.Context, c Case) (Case, error) {
+
+// ReportRequest carries only the fields a reporter may set; every other case
+// field (status, assignee, linked case, decision) is owned by the server.
+type ReportRequest struct {
+	ReporterID, SubjectType, SubjectID, TargetActorID, Reason, Description, EvidenceRef string
+}
+
+func (s *Service) Report(ctx context.Context, req ReportRequest) (Case, error) {
+	c := Case{ReporterID: req.ReporterID, SubjectType: req.SubjectType, SubjectID: req.SubjectID, TargetActorID: req.TargetActorID, Reason: req.Reason, Description: req.Description, EvidenceRef: req.EvidenceRef}
 	c.SubjectType = strings.ToUpper(strings.TrimSpace(c.SubjectType))
 	c.Reason = strings.ToUpper(strings.TrimSpace(c.Reason))
 	c.Description = strings.TrimSpace(c.Description)
@@ -186,6 +194,12 @@ func (s *Service) Assign(ctx context.Context, caseID, admin string) (Case, error
 	if admin == c.ReporterID || admin == c.TargetActorID {
 		return Case{}, ErrConflict
 	}
+	if c.Status == "IN_REVIEW" && c.AssigneeID == admin {
+		return c, nil
+	}
+	if c.Status != "SUBMITTED" && c.Status != "REOPENED" {
+		return Case{}, ErrConflict
+	}
 	before := c.Status
 	c.Status = "IN_REVIEW"
 	c.AssigneeID = admin
@@ -208,6 +222,9 @@ func (s *Service) Decide(ctx context.Context, caseID, admin, decision string, re
 	c, e := caseByID(ctx, tx, caseID, true)
 	if e != nil {
 		return Case{}, e
+	}
+	if c.Status != "IN_REVIEW" {
+		return Case{}, ErrConflict
 	}
 	if c.AssigneeID != admin || admin == c.ReporterID || admin == c.TargetActorID {
 		return Case{}, ErrForbidden

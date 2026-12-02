@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -59,7 +60,8 @@ func TestEventRedeliveryCreatesOneObligationPerChannelAndReadIsIdempotent(t *tes
 	if err := service.pool.QueryRow(context.Background(), `SELECT count(*) FROM notifications.notifications WHERE source_event_id='receipt-1'`).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("count=%d error=%v", count, err)
 	}
-	items, err := service.List(context.Background(), "10000000-0000-4000-8000-000000000001", 20)
+	page, err := service.List(context.Background(), "10000000-0000-4000-8000-000000000001", 20, "")
+	items := page.Items
 	if err != nil || len(items) != 1 {
 		t.Fatalf("items=%+v error=%v", items, err)
 	}
@@ -141,5 +143,35 @@ func TestReminderEmailOptOutKeepsInAppReminders(t *testing.T) {
 	}
 	if reminderEmail != 0 || reminderInApp != 2 {
 		t.Fatalf("email=%d in_app=%d", reminderEmail, reminderInApp)
+	}
+}
+
+func TestNotificationListPaginates(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	service := notificationIntegrationService(t, now, &CaptureEmailSender{})
+	recipient := "90000000-0000-4000-8000-000000000001"
+	for i := 1; i <= 3; i++ {
+		service.clock = clock.Fixed{Time: now.Add(time.Duration(i) * time.Minute)}
+		payload, _ := json.Marshal(map[string]any{"eventId": fmt.Sprintf("page-%d", i), "kind": "RECEIPT_ACKNOWLEDGED", "recipientId": recipient, "matchId": "91000000-0000-4000-8000-000000000001", "occurredAt": now})
+		if err := service.PaymentEventHandler()(context.Background(), outbox.Message{ID: "page-message", Payload: payload}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := service.List(context.Background(), recipient, 2, "")
+	if err != nil || len(first.Items) != 2 || first.NextCursor == "" {
+		t.Fatalf("first=%+v error=%v", first, err)
+	}
+	if !first.Items[0].CreatedAt.After(first.Items[1].CreatedAt) {
+		t.Fatalf("not newest first: %+v", first.Items)
+	}
+	second, err := service.List(context.Background(), recipient, 2, first.NextCursor)
+	if err != nil || len(second.Items) != 1 || second.NextCursor != "" {
+		t.Fatalf("second=%+v error=%v", second, err)
+	}
+	if !second.Items[0].CreatedAt.Before(first.Items[1].CreatedAt) {
+		t.Fatalf("second page overlaps: %+v", second.Items)
+	}
+	if _, err = service.List(context.Background(), recipient, 2, "garbage"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("garbage cursor err=%v", err)
 	}
 }

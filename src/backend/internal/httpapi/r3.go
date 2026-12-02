@@ -64,17 +64,22 @@ func (routes R1Routes) listMatchParticipants(w http.ResponseWriter, r *http.Requ
 
 func (routes R1Routes) listRoomMessages(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	messages, err := routes.Communication.List(r.Context(), principal.AccountID, r.PathValue("matchID"), 50)
+	limit, ok := queryInt(r, "limit", 50)
+	if !ok {
+		WriteError(w, r, http.StatusBadRequest, "invalid_filter", "A query filter is invalid.")
+		return
+	}
+	page, err := routes.Communication.List(r.Context(), principal.AccountID, r.PathValue("matchID"), limit, r.URL.Query().Get("cursor"))
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, map[string]any{"items": messages})
+	writeJSON(w, map[string]any{"items": page.Messages, "nextCursor": page.NextCursor})
 }
 func (routes R1Routes) sendRoomMessage(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	var body struct {
@@ -92,13 +97,19 @@ func (routes R1Routes) sendRoomMessage(w http.ResponseWriter, r *http.Request) {
 	writeJSONStatus(w, http.StatusCreated, message)
 }
 func (routes R1Routes) reportAbuse(w http.ResponseWriter, r *http.Request) {
-	var body moderation.Case
+	var body struct {
+		SubjectType   string `json:"subjectType"`
+		SubjectID     string `json:"subjectId"`
+		TargetActorID string `json:"targetActorId"`
+		Reason        string `json:"reason"`
+		Description   string `json:"description"`
+		EvidenceRef   string `json:"evidenceRef"`
+	}
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
 	p, _ := PrincipalFromContext(r.Context())
-	body.ReporterID = p.AccountID
-	c, e := routes.Moderation.Report(r.Context(), body)
+	c, e := routes.Moderation.Report(r.Context(), moderation.ReportRequest{ReporterID: p.AccountID, SubjectType: body.SubjectType, SubjectID: body.SubjectID, TargetActorID: body.TargetActorID, Reason: body.Reason, Description: body.Description, EvidenceRef: body.EvidenceRef})
 	if e != nil {
 		routes.writeDomainError(w, r, e)
 		return
@@ -279,7 +290,7 @@ func (routes R1Routes) recordAnalyticsEvent(w http.ResponseWriter, r *http.Reque
 func (routes R1Routes) recordAttendance(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	var body struct {
@@ -301,7 +312,7 @@ func (routes R1Routes) recordAttendance(w http.ResponseWriter, r *http.Request) 
 func (routes R1Routes) submitReview(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	var body struct {
@@ -326,7 +337,7 @@ func (routes R1Routes) submitReview(w http.ResponseWriter, r *http.Request) {
 func (routes R1Routes) correctAttendance(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	principal, _ := PrincipalFromContext(r.Context())
@@ -366,7 +377,7 @@ func (routes R1Routes) correctAttendance(w http.ResponseWriter, r *http.Request)
 func (routes R1Routes) correctReview(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	p, _ := PrincipalFromContext(r.Context())

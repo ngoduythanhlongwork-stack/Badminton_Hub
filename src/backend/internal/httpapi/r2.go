@@ -294,16 +294,16 @@ func (routes R1Routes) listNotifications(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, http.StatusBadRequest, "invalid_filter", "A query filter is invalid.")
 		return
 	}
-	items, err := routes.Notifications.List(r.Context(), principal.AccountID, limit)
+	page, err := routes.Notifications.List(r.Context(), principal.AccountID, limit, r.URL.Query().Get("cursor"))
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	response := make([]map[string]any, 0, len(items))
-	for _, item := range items {
+	response := make([]map[string]any, 0, len(page.Items))
+	for _, item := range page.Items {
 		response = append(response, notificationResponse(item))
 	}
-	writeJSON(w, map[string]any{"items": response})
+	writeJSON(w, map[string]any{"items": response, "nextCursor": page.NextCursor})
 }
 
 func (routes R1Routes) readNotification(w http.ResponseWriter, r *http.Request) {
