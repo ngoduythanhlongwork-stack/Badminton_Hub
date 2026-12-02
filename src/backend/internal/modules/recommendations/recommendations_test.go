@@ -76,7 +76,7 @@ func (p *countingPolicy) BlockedAny(_ context.Context, _ string, others []string
 	return out, nil
 }
 
-func TestRecommendChecksBlocksOnce(t *testing.T) {
+func TestExcludeBlockedQueriesPolicyOnce(t *testing.T) {
 	policy := &countingPolicy{blocked: map[string]bool{"host-b": true}}
 	s := &Service{policy: policy}
 	candidates := []Candidate{{ID: "m1", HostID: "host-a"}, {ID: "m2", HostID: "host-b"}, {ID: "m3", HostID: "host-a"}}
