@@ -64,11 +64,17 @@ func selectEmailSenders(cfg config.Config) (identity.EmailSender, notifications.
 		notificationCapture := &notifications.CaptureEmailSender{}
 		return identityCapture, notificationCapture, identityCapture, notificationCapture, nil
 	}
-	sender, err := smtpmail.New(smtpmail.Config{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.EmailFrom, RequireTLS: cfg.Environment == "production"})
+	sender, err := smtpmail.New(smtpConfig(cfg))
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("configuring smtp sender: %w", err)
 	}
 	return identityMailer{send: sender.Send, webBaseURL: cfg.WebBaseURL}, notificationMailer{send: sender.Send, webBaseURL: cfg.WebBaseURL}, nil, nil, nil
+}
+
+// smtpConfig maps cfg to the SMTP adapter's settings. Production requires TLS so
+// verification and reset tokens are never sent in clear text.
+func smtpConfig(cfg config.Config) smtpmail.Config {
+	return smtpmail.Config{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.EmailFrom, RequireTLS: cfg.Environment == "production"}
 }
 
 func formatLocalExpiry(t time.Time) string {

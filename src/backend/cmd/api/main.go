@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"syscall"
@@ -48,6 +49,9 @@ func run(logger *slog.Logger) (runErr error) {
 	}
 	cancelPing()
 	logger.Info("PostgreSQL connected")
+	if warnMissingTrustedProxies(cfg.Environment, cfg.TrustedProxies) {
+		logger.Warn("TRUSTED_PROXY_CIDRS is empty: every client behind a proxy or the web BFF will share one rate-limit bucket")
+	}
 	r1, err := composeR1(clients.Postgres, cfg, logger)
 	if err != nil {
 		return fmt.Errorf("compose R1 modules: %w", err)
@@ -68,7 +72,9 @@ func run(logger *slog.Logger) (runErr error) {
 	}
 	result := make(chan error, 1)
 	go func() { result <- server.ListenAndServe() }()
-	worker := startWorker(ctx, outbox.Worker{Pool: clients.Postgres, Handlers: r1.handlers, Logger: logger})
+	// 20 attempts give about 58 minutes of default backoff (ADR-016), so a relay
+	// outage or a credential fix at first deploy does not dead-letter mail.
+	worker := startWorker(ctx, outbox.Worker{Pool: clients.Postgres, Handlers: r1.handlers, Logger: logger, MaxAttempts: 20})
 	maintenance := startMaintenance(ctx, r1.maintenance, logger)
 	defer func() {
 		if err := worker.Stop(10 * time.Second); err != nil {
@@ -115,6 +121,13 @@ func run(logger *slog.Logger) (runErr error) {
 	case <-ctx.Done():
 		return shutdownServer(server, result, logger)
 	}
+}
+
+// warnMissingTrustedProxies reports whether startup should warn that client IPs
+// cannot be resolved behind a proxy. A production deployment without a proxy is
+// legitimate, so this only warns and never fails startup (ADR-019).
+func warnMissingTrustedProxies(environment string, proxies []netip.Prefix) bool {
+	return environment == "production" && len(proxies) == 0
 }
 
 // outboxMetrics writes the outbox backlog gauges. A failed or slow query omits

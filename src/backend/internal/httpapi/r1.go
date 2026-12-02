@@ -20,6 +20,7 @@ import (
 	"badmintonhub/internal/modules/players"
 	"badmintonhub/internal/modules/recommendations"
 	"badmintonhub/internal/modules/venues"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type R1Routes struct {
@@ -883,12 +884,36 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 		status, code, message = http.StatusForbidden, "forbidden", "Bạn không có quyền thực hiện thao tác này."
 	case errors.Is(err, identity.ErrInvalidInput), errors.Is(err, players.ErrInvalidProfile), errors.Is(err, venues.ErrInvalid), errors.Is(err, matches.ErrInvalid), errors.Is(err, payments.ErrInvalid), errors.Is(err, notifications.ErrInvalid), errors.Is(err, communication.ErrInvalid), errors.Is(err, moderation.ErrInvalid):
 		status, code, message = http.StatusBadRequest, "validation_failed", "Dữ liệu gửi lên không hợp lệ."
+	case isInvalidTextRepresentation(err):
+		// A malformed id or cursor reached a typed column. The text is
+		// attacker-chosen, so only the route and SQLSTATE are logged (ADR-010).
+		status, code, message = http.StatusBadRequest, "validation_failed", "Dữ liệu gửi lên không hợp lệ."
+		routes.logger().Warn("malformed input rejected by database", "method", r.Method, "route", r.Pattern, "sqlstate", invalidTextRepresentation)
+	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
+		// The client went away; nothing on the server failed.
+		status, code, message = statusClientClosedRequest, "request_cancelled", "Yêu cầu đã bị hủy."
+		routes.logger().Debug("request cancelled by client", "method", r.Method, "route", r.Pattern)
 	default:
-		logger := routes.Logger
-		if logger == nil {
-			logger = slog.Default()
-		}
-		logger.Error("unhandled domain error", "request_id", RequestID(r.Context()), "method", r.Method, "path", r.URL.Path, "error", err.Error())
+		routes.logger().Error("unhandled domain error", "request_id", RequestID(r.Context()), "method", r.Method, "path", r.URL.Path, "error", err.Error())
 	}
 	WriteError(w, r, status, code, message)
+}
+
+// statusClientClosedRequest is the de-facto status for a request the client
+// abandoned before the response was written.
+const statusClientClosedRequest = 499
+
+// invalidTextRepresentation is PostgreSQL SQLSTATE 22P02.
+const invalidTextRepresentation = "22P02"
+
+func isInvalidTextRepresentation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == invalidTextRepresentation
+}
+
+func (routes R1Routes) logger() *slog.Logger {
+	if routes.Logger == nil {
+		return slog.Default()
+	}
+	return routes.Logger
 }

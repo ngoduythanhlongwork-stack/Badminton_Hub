@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -47,16 +48,22 @@ type Service struct {
 	directory AccountDirectory
 	sender    EmailSender
 	clock     clock.Clock
+	logger    *slog.Logger
 }
 
-func NewService(pool *pgxpool.Pool, directory AccountDirectory, sender EmailSender, c clock.Clock) (*Service, error) {
+// NewService builds the notification service. A nil clock or logger uses the
+// system clock or slog.Default.
+func NewService(pool *pgxpool.Pool, directory AccountDirectory, sender EmailSender, c clock.Clock, logger *slog.Logger) (*Service, error) {
 	if pool == nil || directory == nil || sender == nil {
 		return nil, errors.New("notification pool, directory, and sender are required")
 	}
 	if c == nil {
 		c = clock.System{}
 	}
-	return &Service{pool: pool, directory: directory, sender: sender, clock: c}, nil
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Service{pool: pool, directory: directory, sender: sender, clock: c, logger: logger}, nil
 }
 
 // Page is one keyset page of in-app notifications, newest first.

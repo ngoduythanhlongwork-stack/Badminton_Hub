@@ -285,8 +285,46 @@ func ReadStats(ctx context.Context, pool *pgxpool.Pool, now time.Time) (Stats, e
 	return stats, nil
 }
 
+// retryAfterError carries a handler's minimum delay before the next attempt.
+type retryAfterError struct {
+	err   error
+	delay time.Duration
+}
+
+func (e *retryAfterError) Error() string { return e.err.Error() }
+func (e *retryAfterError) Unwrap() error { return e.err }
+
+// RetryAfter marks a handler failure that should not be retried for at least
+// delay. The worker waits the longer of delay and its own backoff; attempts,
+// leases and dead-lettering are unchanged. errors.Is/As/Unwrap see through it.
+func RetryAfter(err error, delay time.Duration) error {
+	if err == nil {
+		err = errors.New("retry requested")
+	}
+	return &retryAfterError{err: err, delay: delay}
+}
+
+// RequestedDelay reports the delay a RetryAfter anywhere in err's chain asks for.
+func RequestedDelay(err error) (time.Duration, bool) {
+	var requested *retryAfterError
+	if !errors.As(err, &requested) {
+		return 0, false
+	}
+	return requested.delay, true
+}
+
+// nextRetryDelay is the default backoff for attempt, lengthened when the
+// handler error asks for more with RetryAfter.
+func nextRetryDelay(attempt int, handlerErr error) time.Duration {
+	delay := retryDelay(attempt)
+	if requested, ok := RequestedDelay(handlerErr); ok && requested > delay {
+		delay = requested
+	}
+	return delay
+}
+
 func (w Worker) retry(ctx context.Context, message Message, handlerErr error) error {
-	delay := retryDelay(message.Attempt)
+	delay := nextRetryDelay(message.Attempt, handlerErr)
 	errorText := truncateError(handlerErr)
 	tag, err := w.Pool.Exec(ctx, `UPDATE platform.outbox_messages
         SET status='pending', available_at=$1, lease_token=NULL, lease_until=NULL, last_error=$2

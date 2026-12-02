@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"badmintonhub/internal/config"
 	"badmintonhub/internal/modules/identity"
 	"badmintonhub/internal/modules/notifications"
 	"badmintonhub/internal/platform/smtpmail"
@@ -33,6 +34,21 @@ func TestIdentityMailerBuildsFrontendLinks(t *testing.T) {
 	}
 	if err := mailer.Send(context.Background(), identity.EmailMessage{Kind: "OTHER", Recipient: "a@example.com"}); err == nil {
 		t.Fatal("unknown kind accepted")
+	}
+}
+
+func TestSMTPConfigRequiresTLSOnlyInProduction(t *testing.T) {
+	base := config.Config{EmailDelivery: "smtp", SMTPHost: "smtp.example", SMTPPort: 587, SMTPUsername: "user", SMTPPassword: "secret", EmailFrom: "no-reply@example.com"}
+	for environment, want := range map[string]bool{"production": true, "development": false, "staging": false, "": false} {
+		cfg := base
+		cfg.Environment = environment
+		got := smtpConfig(cfg)
+		if got.RequireTLS != want {
+			t.Errorf("environment %q: RequireTLS=%v, want %v", environment, got.RequireTLS, want)
+		}
+		if got.Host != "smtp.example" || got.Port != 587 || got.Username != "user" || got.Password != "secret" || got.From != "no-reply@example.com" {
+			t.Errorf("environment %q: config not copied: %+v", environment, got)
+		}
 	}
 }
 

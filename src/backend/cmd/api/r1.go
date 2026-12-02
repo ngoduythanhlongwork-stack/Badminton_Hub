@@ -61,7 +61,7 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 	if err != nil {
 		return r1Composition{}, err
 	}
-	notificationService, err := notifications.NewService(pool, accountDirectory{identity: identityService}, notificationSender, clock.System{})
+	notificationService, err := notifications.NewService(pool, accountDirectory{identity: identityService}, notificationSender, clock.System{}, logger)
 	if err != nil {
 		return r1Composition{}, err
 	}
@@ -116,6 +116,10 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			}
 			if _, err := outbox.Purge(ctx, pool, time.Now().UTC().Add(-30*24*time.Hour), 1000); err != nil {
 				return fmt.Errorf("purge processed outbox messages: %w", err)
+			}
+			// The longest rate-limit window is 24 hours; the rows hold emails (ADR-010).
+			if _, err := identityService.PurgeActionAttempts(ctx, 48*time.Hour); err != nil {
+				return fmt.Errorf("purge identity action attempts: %w", err)
 			}
 			return nil
 		},

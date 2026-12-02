@@ -3274,6 +3274,7 @@
                   "payment_hold_expired",
                   "rate_limited",
                   "request_body_too_large",
+                  "request_cancelled",
                   "review_not_allowed",
                   "review_window_closed",
                   "route_not_found",

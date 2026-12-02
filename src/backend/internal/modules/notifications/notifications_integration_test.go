@@ -3,10 +3,13 @@
 package notifications
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,7 +40,7 @@ func notificationIntegrationService(t *testing.T, now time.Time, sender EmailSen
 	if err = runner.Up(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	service, err := NewService(pool, fakeDirectory{email: "player@example.com"}, sender, clock.Fixed{Time: now})
+	service, err := NewService(pool, fakeDirectory{email: "player@example.com"}, sender, clock.Fixed{Time: now}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,15 +90,34 @@ func TestEmailFailureRetriesThreeTimesWithoutChangingInAppOutcome(t *testing.T) 
 	if err := service.pool.QueryRow(context.Background(), `SELECT id FROM notifications.notifications WHERE source_event_id='transfer-1' AND channel='EMAIL'`).Scan(&emailID); err != nil {
 		t.Fatal(err)
 	}
+	var logs bytes.Buffer
+	service.logger = slog.New(slog.NewJSONHandler(&logs, nil))
 	emailPayload, _ := json.Marshal(map[string]string{"notificationId": emailID})
 	handler := service.EmailDeliveryHandler()
-	for attempt := 1; attempt <= 2; attempt++ {
-		if err := handler(context.Background(), outbox.Message{Payload: emailPayload, Attempt: attempt}); err == nil {
+	for attempt, wantDelay := range map[int]time.Duration{1: time.Minute, 2: 10 * time.Minute} {
+		err := handler(context.Background(), outbox.Message{Payload: emailPayload, Attempt: attempt})
+		if err == nil {
 			t.Fatalf("attempt %d unexpectedly succeeded", attempt)
 		}
+		if !errors.Is(err, sender.err) {
+			t.Fatalf("attempt %d error does not wrap the delivery failure: %v", attempt, err)
+		}
+		if delay, ok := outbox.RequestedDelay(err); !ok || delay != wantDelay {
+			t.Fatalf("attempt %d requested delay=%s ok=%v, want %s", attempt, delay, ok, wantDelay)
+		}
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("retryable failures must not log: %s", logs.String())
 	}
 	if err := handler(context.Background(), outbox.Message{Payload: emailPayload, Attempt: 3}); err != nil {
 		t.Fatalf("third attempt should abandon cleanly: %v", err)
+	}
+	logged := logs.String()
+	if strings.Count(logged, "\n") != 1 || !strings.Contains(logged, `"level":"WARN"`) || !strings.Contains(logged, `"notification_id":"`+emailID+`"`) || !strings.Contains(logged, `"attempt":3`) {
+		t.Fatalf("abandonment log=%s", logged)
+	}
+	if strings.Contains(logged, "player@example.com") || strings.Contains(logged, "mail unavailable") || strings.Contains(logged, "Có báo chuyển khoản mới") {
+		t.Fatalf("abandonment log leaks recipient, error or content: %s", logged)
 	}
 	var emailStatus, inAppStatus string
 	if err := service.pool.QueryRow(context.Background(), `SELECT delivery_status FROM notifications.notifications WHERE id=$1`, emailID).Scan(&emailStatus); err != nil {

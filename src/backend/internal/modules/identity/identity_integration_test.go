@@ -218,6 +218,82 @@ func TestForgotPasswordIsRateLimitedPerEmailAndSource(t *testing.T) {
 	}
 }
 
+func TestForgotPasswordIsCappedPerSource(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.Open(t)
+	runner, err := migrations.NewRunner(pool, Migrations())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = runner.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	clk := &steppingClock{now: time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)}
+	service, err := NewService(Config{Pool: pool, Hasher: fastHasher{}, TokenSecret: []byte("01234567890123456789012345678901"), Clock: clk})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 30; i++ {
+		if err = service.ForgotPassword(ctx, fmt.Sprintf("spray%d@example.com", i), "source-a"); err != nil {
+			t.Fatalf("request %d: %v", i, err)
+		}
+	}
+	if err = service.ForgotPassword(ctx, "spray30@example.com", "source-a"); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("thirty-first request from one source: %v", err)
+	}
+	if err = service.ForgotPassword(ctx, "spray30@example.com", "source-b"); err != nil {
+		t.Fatalf("other source: %v", err)
+	}
+	clk.now = clk.now.Add(time.Hour + time.Second)
+	if err = service.ForgotPassword(ctx, "spray31@example.com", "source-a"); err != nil {
+		t.Fatalf("after the window: %v", err)
+	}
+}
+
+func TestPurgeActionAttemptsDeletesOnlyOldRows(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.Open(t)
+	runner, err := migrations.NewRunner(pool, Migrations())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = runner.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)
+	service, err := NewService(Config{Pool: pool, Hasher: fastHasher{}, TokenSecret: []byte("01234567890123456789012345678901"), Clock: clock.Fixed{Time: now}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, age := range []time.Duration{72 * time.Hour, 49 * time.Hour, 48*time.Hour + time.Second, 47 * time.Hour, 25 * time.Hour} {
+		if _, err = pool.Exec(ctx, `INSERT INTO identity.action_attempts(action,subject_key,source_key,created_at) VALUES('register','*','source-a',$1)`, now.Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 10; i++ {
+		if _, err = service.Register(ctx, RegisterRequest{Email: fmt.Sprintf("purge%d@example.com", i), Password: "long-enough-password", SourceKey: "source-a"}); err != nil {
+			t.Fatalf("register %d: %v", i, err)
+		}
+	}
+	deleted, err := service.PurgeActionAttempts(ctx, 48*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deleted != 3 {
+		t.Fatalf("deleted=%d, want the three rows older than 48h", deleted)
+	}
+	var remaining int
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM identity.action_attempts`).Scan(&remaining); err != nil {
+		t.Fatal(err)
+	}
+	if remaining != 12 {
+		t.Fatalf("remaining=%d, want 2 older-but-kept rows plus 10 recent ones", remaining)
+	}
+	if _, err = service.Register(ctx, RegisterRequest{Email: "purge10@example.com", Password: "long-enough-password", SourceKey: "source-a"}); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("register after purge must still count recent attempts: %v", err)
+	}
+}
+
 func TestRegisterIsRateLimitedPerSource(t *testing.T) {
 	ctx := context.Background()
 	pool := testdb.Open(t)

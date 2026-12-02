@@ -206,6 +206,61 @@ func TestPoisonMessageGoesDeadAndDoesNotBlockOthers(t *testing.T) {
 	}
 }
 
+func TestRetryAfterDelaysTheNextAttempt(t *testing.T) {
+	ctx := context.Background()
+	pool := migratedPool(t)
+	start := time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)
+	clk := &testClock{t: start}
+	slow := enqueueOne(t, pool, "slow", "slow-1", start)
+	plain := enqueueOne(t, pool, "plain", "plain-1", start)
+	var slowCalls atomic.Int32
+	worker := Worker{
+		Pool: pool, Clock: clk, Logger: quietLogger(),
+		Handlers: map[string]Handler{
+			"slow": func(context.Context, Message) error {
+				slowCalls.Add(1)
+				return RetryAfter(errors.New("relay unavailable"), 10*time.Minute)
+			},
+			"plain": func(context.Context, Message) error { return errors.New("relay unavailable") },
+		},
+	}
+	if err := worker.defaults(); err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.processBatch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	availableAt := func(id string) (time.Time, string) {
+		t.Helper()
+		var at time.Time
+		var status string
+		if err := pool.QueryRow(ctx, "SELECT available_at, status FROM platform.outbox_messages WHERE id=$1", id).Scan(&at, &status); err != nil {
+			t.Fatal(err)
+		}
+		return at.UTC(), status
+	}
+	if at, status := availableAt(slow); status != "pending" || at.Before(start.Add(10*time.Minute)) {
+		t.Fatalf("RetryAfter message: status=%s available_at=%s, want pending no earlier than %s", status, at, start.Add(10*time.Minute))
+	}
+	if at, status := availableAt(plain); status != "pending" || !at.Equal(start.Add(time.Second)) {
+		t.Fatalf("plain error: status=%s available_at=%s, want the default delay of 1s", status, at)
+	}
+	clk.Advance(10*time.Minute - time.Second)
+	if err := worker.processBatch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if slowCalls.Load() != 1 {
+		t.Fatalf("handler ran %d times before the requested delay elapsed", slowCalls.Load())
+	}
+	clk.Advance(time.Second)
+	if err := worker.processBatch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if slowCalls.Load() != 2 {
+		t.Fatalf("handler calls=%d after the requested delay, want 2", slowCalls.Load())
+	}
+}
+
 func TestHandlerTimeoutReleasesWorker(t *testing.T) {
 	ctx := context.Background()
 	pool := migratedPool(t)

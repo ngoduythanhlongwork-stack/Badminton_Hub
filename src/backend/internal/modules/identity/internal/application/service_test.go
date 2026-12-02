@@ -99,6 +99,38 @@ func TestRegisterPersistsCanonicalEmailAndMetadataOnlyObligation(t *testing.T) {
 	}
 }
 
+func TestRegisterAcceptsOnlyAddressesTheMailerCanDeliver(t *testing.T) {
+	for email, wantOK := range map[string]bool{
+		"a..b@example.com":               false,
+		"a,b@example.com":                false,
+		"a;b@example.com":                false,
+		".a@example.com":                 false,
+		"a@example..com":                 false,
+		`"victim"@example.com`:           false,
+		"<victim@example.com>":           false,
+		"ngườichơi@example.com":          false,
+		"user@exämple.com":               false,
+		"user@example.com":               true,
+		"first.last+tag@sub.example.com": true,
+	} {
+		store := &fakeStore{}
+		service := newTestService(t, store, &fakeHasher{})
+		account, err := service.Register(context.Background(), RegisterRequest{Email: email, Password: "long-enough-password", SourceKey: "test-source"})
+		if wantOK {
+			if err != nil || account.Email != email {
+				t.Errorf("%q: account=%+v err=%v, want accepted", email, account, err)
+			}
+			continue
+		}
+		if !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("%q: err=%v, want ErrInvalidInput", email, err)
+		}
+		if store.created.ID != "" {
+			t.Errorf("%q: account persisted despite rejection", email)
+		}
+	}
+}
+
 func TestLoginUnknownEmailRunsDummyPasswordVerification(t *testing.T) {
 	hasher := &fakeHasher{}
 	store := &fakeStore{lookupErr: ErrInvalidCredentials, loginAllowed: true}
