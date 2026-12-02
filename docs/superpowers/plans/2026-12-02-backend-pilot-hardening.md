@@ -18,7 +18,7 @@
 - Migration forward-only, version toàn cục. Version đang dùng cao nhất là 15. Plan này dùng **16** (identity) và **17** (platform). Không sửa file migration cũ.
 - Mã lỗi API là `snake_case` chữ thường. Thông báo cho người dùng bằng tiếng Việt; identifier bằng tiếng Anh.
 - Không log credential, token, nội dung email, nội dung chat (ADR-010).
-- Integration test cần `TEST_DATABASE_URL=postgres://badminton_hub:local_only_change_me@localhost:54320/postgres?sslmode=disable` và `docker compose -f infra/compose.yaml up -d`.
+- Integration test cần `docker compose -f infra/compose.yaml up -d --wait` và **cả ba** biến: `TEST_DATABASE_URL=postgres://badminton_hub:local_only_change_me@localhost:54320/postgres?sslmode=disable`, `DATABASE_URL=postgres://badminton_hub:local_only_change_me@localhost:54320/badminton_hub?sslmode=disable`, `REDIS_URL=redis://localhost:6379/0`, `IDENTITY_TOKEN_SECRET=integration-test-only-secret-0123456789abcdef`.
 - Baseline trước mỗi commit: `gofmt -l ./cmd ./internal` (không in gì), `go vet ./...`, `go test ./...`, `go test -tags=integration ./... -count=1`, `go build ./...`.
 - Commit theo kiểu hiện có: `fix(backend): …`, `feat(backend): …`, `chore: …`.
 - ADR mới: **ADR-019** (client IP sau proxy + rate limit), **ADR-020** (email SMTP). ADR-021 dành cho plan frontend.
