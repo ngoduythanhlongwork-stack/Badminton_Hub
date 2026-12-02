@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"io"
 	"log/slog"
 	"net/http"
@@ -108,6 +109,13 @@ func TestAdminAPIsOverHTTP(t *testing.T) {
 		t.Fatalf("garbage cursor=%v", garbage)
 	}
 	requestJSON(t, http.MethodGet, base+"/admin/organizer-applications?limit=0", admin.AccessToken, "", nil, http.StatusBadRequest)
+	for _, bad := range []string{"\x00", "\xff"} {
+		tampered := base64.RawURLEncoding.EncodeToString([]byte("2026-12-02T10:30:15Z|" + bad))
+		body := requestJSON(t, http.MethodGet, base+"/admin/organizer-applications?cursor="+tampered, admin.AccessToken, "", nil, http.StatusBadRequest)
+		if errorCode(t, body) != "validation_failed" {
+			t.Fatalf("tampered cursor=%v", body)
+		}
+	}
 
 	// Moderation cases.
 	caseA := requestJSON(t, http.MethodPost, base+"/moderation/reports", reporter.AccessToken, "", map[string]any{"subjectType": "USER", "subjectId": applicants[0].AccountID, "reason": "SPAM", "description": "case a"}, http.StatusCreated)

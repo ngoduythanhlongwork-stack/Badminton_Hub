@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var ErrInvalid = errors.New("cursor: invalid")
@@ -27,7 +28,7 @@ func Decode(value string) (time.Time, string, error) {
 		return time.Time{}, "", ErrInvalid
 	}
 	stamp, id, found := strings.Cut(string(raw), "|")
-	if !found || id == "" {
+	if !found || id == "" || !utf8.ValidString(id) || strings.ContainsRune(id, 0) {
 		return time.Time{}, "", ErrInvalid
 	}
 	at, err := time.Parse(time.RFC3339Nano, stamp)

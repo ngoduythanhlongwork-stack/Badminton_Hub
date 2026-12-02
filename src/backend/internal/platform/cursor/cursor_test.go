@@ -25,6 +25,8 @@ func TestDecodeRejectsMalformedValues(t *testing.T) {
 		"no separator": base64.RawURLEncoding.EncodeToString([]byte("no-separator")),
 		"bad time":     base64.RawURLEncoding.EncodeToString([]byte("yesterday|id")),
 		"empty id":     base64.RawURLEncoding.EncodeToString([]byte("2026-12-02T10:30:15Z|")),
+		"nul id":       base64.RawURLEncoding.EncodeToString([]byte("2026-12-02T10:30:15Z|\x00")),
+		"bad utf8 id":  base64.RawURLEncoding.EncodeToString([]byte("2026-12-02T10:30:15Z|\xff")),
 	} {
 		if _, _, err := Decode(value); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: err=%v", name, err)
