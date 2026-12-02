@@ -211,7 +211,8 @@ func (w Worker) complete(ctx context.Context, message Message) error {
 
 // extendLease re-stamps the lease of a message this worker still owns. It
 // reports false when another worker has taken the message over.
-func (w Worker) extendLease(ctx context.Context, message Message) (bool, error) {	tag, err := w.Pool.Exec(ctx, `UPDATE platform.outbox_messages
+func (w Worker) extendLease(ctx context.Context, message Message) (bool, error) {
+	tag, err := w.Pool.Exec(ctx, `UPDATE platform.outbox_messages
         SET lease_until=$1
         WHERE id=$2 AND status='processing' AND lease_token=$3`, w.Clock.Now().UTC().Add(w.Lease), message.ID, message.LeaseToken)
 	if err != nil {
