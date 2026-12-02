@@ -25,6 +25,9 @@
 - WCAG 2.2 AA; mobile-first từ 360px; không cuộn ngang ở 360px.
 - Next.js 16: file chặn request là `proxy.ts` (không phải `middleware.ts`). Thư mục `node_modules/next/dist/docs/` không tồn tại ở bản đã cài; tra context7 `/vercel/next.js`.
 - Pilot chạy **một** instance web (cơ chế chống refresh trùng nằm trong bộ nhớ process). Next phải đứng sau reverse proxy ghi đè `X-Forwarded-For`.
+- API Go phải chạy với `TRUSTED_PROXY_CIDRS` chứa địa chỉ của server Next (ADR-019). Thiếu biến này, mọi người dùng đi qua BFF dùng chung một nhóm giới hạn tần suất: đăng ký dừng cho tất cả sau 10 lần/giờ, quên mật khẩu sau 30 lần/giờ.
+- Khi chạy E2E (local và CI): API chạy với `TRUSTED_PROXY_CIDRS=127.0.0.0/8`; mỗi worker Playwright gửi một `X-Forwarded-For` riêng (`extraHTTPHeaders`) và dùng email duy nhất cho mỗi lần chạy (quên mật khẩu cách nhau 60 giây cho mỗi cặp email + nguồn, tối đa 5 lần/24 giờ cho mỗi email).
+- Mã lỗi backend cần xử lý riêng ở mọi trang chi tiết: id sai định dạng trả 400 `validation_failed` → trang gọi `notFound()` như với 404.
 - Baseline trước mỗi commit: `npm run lint && npm run typecheck && npm run test && npm run build`.
 - Không thêm tính năng ngoài MVP (Club, Coach, Tournament, feed, ví, gamification).
 
@@ -183,7 +186,7 @@ Run: `npm audit --omit=dev` → Expected: không còn lỗ hổng mức high/cri
 - Consumes: `docs/api/openapi.json`; `GET /api/v1/me`; `POST /api/v1/auth/refresh` trả `{accessToken, accessExpiresAt, refreshToken, refreshExpiresAt}`.
 - Produces:
   - `npm run api:types` = `openapi-typescript ../../docs/api/openapi.json -o lib/api/schema.d.ts`; CI chạy lại và `git diff --exit-code lib/api/schema.d.ts`.
-  - `api(): Promise<Client<paths>>` (server-only, `openapi-fetch`): gắn `Authorization: Bearer` từ phiên nếu có và chuyển tiếp nguyên header `X-Forwarded-For` của request đến.
+  - `api(): Promise<Client<paths>>` (server-only, `openapi-fetch`): gắn `Authorization: Bearer` từ phiên nếu có và chuyển tiếp nguyên header `X-Forwarded-For` của request đến. Với operation mà OpenAPI khai báo `security: [{}, {bearerAuth: []}]` (ví dụ `GET /matches/{matchID}`), API trả 401 `invalid_access_token` nếu token đính kèm đã hỏng hoặc hết hạn: `api()` gọi lại **một lần** không kèm `Authorization` để trang công khai vẫn hiển thị. Test: token hết hạn + route công khai → hai lần gọi, lần hai không có header `Authorization`.
   - `class ApiError { status: number; code: string; message: string; requestId: string }`; `unwrap<T>(result): T` ném `ApiError`; `messageFor(code: string): string` (tiếng Việt; mã lạ → `Đã có lỗi xảy ra. Vui lòng thử lại.`).
   - `type SessionData = { accessToken: string; accessExpiresAt: string; refreshToken: string; refreshExpiresAt: string; accountId: string }`; `getSession(): Promise<IronSession<SessionData>>`; cookie `bh_session`, `httpOnly`, `sameSite: 'lax'`, `secure` khi production, `maxAge` 30 ngày, mật khẩu từ `SESSION_SECRET` (≥32 ký tự, thiếu thì không khởi động).
   - `refreshOnce(refreshToken: string, call: (token: string) => Promise<Tokens>): Promise<Tokens>`.
@@ -263,7 +266,7 @@ Thêm: `messageFor` có câu tiếng Việt cho **mọi** mã trong `enum` của
 
 **Interfaces:**
 - Consumes: `POST /auth/register`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/login`, `/auth/logout`, `/auth/forgot-password`, `/auth/reset-password`; email dev qua Mailpit (`http://localhost:8025`), link dạng `/verify-email?token=…` và `/reset-password?token=…`.
-- Produces: `e2e/support/mailpit.ts` → `latestLink(recipient: string, pathPrefix: '/verify-email' | '/reset-password'): Promise<string>`; `e2e/support/accounts.ts` → `createVerifiedAccount(page): Promise<{ email: string; password: string }>` (các slice sau dùng lại).
+- Produces: `e2e/support/mailpit.ts` → `latestLink(recipient: string, pathPrefix: '/verify-email' | '/reset-password'): Promise<string>`; `e2e/support/accounts.ts` → `createVerifiedAccount(page): Promise<{ email: string; password: string }>` (các slice sau dùng lại). Email sinh theo mẫu `e2e-<worker>-<timestamp>-<n>@example.com`; cấu hình Playwright đặt `X-Forwarded-For` riêng cho từng worker (xem Global Constraints) để không chạm giới hạn 10 đăng ký/giờ/nguồn.
 
 **Quy tắc màn hình:**
 - Mật khẩu 12–128 ký tự (D-10), kiểm tra ở client để báo sớm, server vẫn là nguồn quyết định.
@@ -444,7 +447,7 @@ Helper Admin: `e2e/support/admin.ts` → `createAdmin(): Promise<Session>` đăn
 - [ ] **Step 2: PWA** — manifest đủ `name`, `short_name`, `theme_color` theo token, icon 192/512 và maskable; cài được trên Android Chrome. Không cache dữ liệu đã đăng nhập bằng service worker.
 - [ ] **Step 3: Gắn sự kiện funnel** tại các điểm: xem danh sách, xem chi tiết, bấm tham gia, tham gia thành công, đánh giá.
 - [ ] **Step 4: Rà toàn bộ** — `/impeccable audit` cho từng nhóm route, không còn P0/P1; `npx impeccable detect app` sạch; Lighthouse mobile cho `/`, `/matches`, `/matches/[matchId]`: Performance ≥ 85, Accessibility ≥ 95.
-- [ ] **Step 5: CI** — job `e2e`: `docker compose -f infra/compose.yaml up -d --wait`, chạy migrate và API, `npm run build && npm run e2e`; lưu báo cáo Playwright làm artifact.
+- [ ] **Step 5: CI** — job `e2e`: `docker compose -f infra/compose.yaml up -d --wait`, chạy migrate và API (với `TRUSTED_PROXY_CIDRS=127.0.0.0/8` và `EMAIL_DELIVERY=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025` để email vào Mailpit), `npm run build && npm run e2e`; lưu báo cáo Playwright làm artifact.
 - [ ] **Step 6: Commit** — `git commit -am "feat(web): add PWA metadata, funnel analytics and end-to-end CI gate"`
 
 ---
