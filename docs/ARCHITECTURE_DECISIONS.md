@@ -192,8 +192,16 @@ domain idempotency key. Redis and an external broker are not correctness depende
 handlers send through the SMTP adapter of ADR-020, so a redelivery may duplicate an email.
 
 The API owns worker startup and cancellation and stops workers during graceful shutdown. Retry is
-bounded exponential backoff; domain-specific attempt limits/dead-letter operations are added with
-the first real notification/job workflow, when their operational requirements are known.
+bounded exponential backoff. A handler call is cut off after `HandlerTimeout` (default 20s, always
+shorter than the lease) and the worker re-stamps a message's lease immediately before running its
+handler, so slow earlier handlers cannot expire the leases of later messages in the same batch. After
+`MaxAttempts` failed deliveries (default 10) a message moves to the `dead` state with `dead_at` set
+and stops being claimed, so a poison message cannot block others. Operators requeue it manually after
+fixing the cause (see the runbook). Processed messages older than 30 days are purged by the
+maintenance pass. `badminton_outbox_pending`, `badminton_outbox_dead` and
+`badminton_outbox_oldest_pending_seconds` are exposed on `/metrics` and drive the `OutboxDeadMessages`
+and `OutboxBacklogStale` alerts. Logs carry message ID, topic and attempt only, never payloads or
+handler error text (ADR-010).
 
 ## ADR-017 — Independent paid-join lifecycles and transactional notification
 

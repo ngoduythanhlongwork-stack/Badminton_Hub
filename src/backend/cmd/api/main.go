@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"badmintonhub/internal/platform/connections"
 	"badmintonhub/internal/platform/metrics"
 	"badmintonhub/internal/platform/outbox"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -50,7 +52,7 @@ func run(logger *slog.Logger) (runErr error) {
 	if err != nil {
 		return fmt.Errorf("compose R1 modules: %w", err)
 	}
-	httpMetrics := &metrics.HTTP{}
+	httpMetrics := &metrics.HTTP{Extra: outboxMetrics(clients.Postgres)}
 	server := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpapi.NewHandlerWithOptions(httpapi.Options{
@@ -112,6 +114,22 @@ func run(logger *slog.Logger) (runErr error) {
 		return errors.New("maintenance worker stopped unexpectedly")
 	case <-ctx.Done():
 		return shutdownServer(server, result, logger)
+	}
+}
+
+// outboxMetrics writes the outbox backlog gauges. A failed or slow query omits
+// the gauges rather than reporting misleading zeros.
+func outboxMetrics(pool *pgxpool.Pool) func(io.Writer) {
+	return func(w io.Writer) {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		stats, err := outbox.ReadStats(ctx, pool, time.Now().UTC())
+		if err != nil {
+			return
+		}
+		_, _ = fmt.Fprintf(w, "# HELP badminton_outbox_pending Outbox messages waiting for delivery.\n# TYPE badminton_outbox_pending gauge\nbadminton_outbox_pending %d\n", stats.Pending)
+		_, _ = fmt.Fprintf(w, "# HELP badminton_outbox_dead Outbox messages dead-lettered after exhausting attempts.\n# TYPE badminton_outbox_dead gauge\nbadminton_outbox_dead %d\n", stats.Dead)
+		_, _ = fmt.Fprintf(w, "# HELP badminton_outbox_oldest_pending_seconds Age of the oldest due pending outbox message.\n# TYPE badminton_outbox_oldest_pending_seconds gauge\nbadminton_outbox_oldest_pending_seconds %.0f\n", stats.OldestPendingSeconds)
 	}
 }
 

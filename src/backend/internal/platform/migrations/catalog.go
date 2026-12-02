@@ -29,11 +29,18 @@ func New(version int64, owner, name, sql string) Migration {
 
 // PlatformCatalog contains technical migrations owned by platform only.
 func PlatformCatalog() []Migration {
-	contents, err := platformSQL.ReadFile("sql/0001_platform.sql")
+	return []Migration{
+		New(1, "platform", "outbox", readPlatformSQL("sql/0001_platform.sql")),
+		New(17, "platform", "outbox_dead_letter", readPlatformSQL("sql/0017_outbox_dead_letter.sql")),
+	}
+}
+
+func readPlatformSQL(name string) string {
+	contents, err := platformSQL.ReadFile(name)
 	if err != nil {
 		panic(err)
 	}
-	return []Migration{New(1, "platform", "outbox", string(contents))}
+	return string(contents)
 }
 
 // Compose produces the globally ordered deploy manifest from independently

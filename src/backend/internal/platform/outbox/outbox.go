@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"badmintonhub/internal/platform/clock"
@@ -63,6 +64,12 @@ type Worker struct {
 	PollInterval time.Duration
 	Lease        time.Duration
 	BatchSize    int
+	// MaxAttempts is the number of failed deliveries after which a message is
+	// dead-lettered instead of retried. Default 10.
+	MaxAttempts int
+	// HandlerTimeout bounds one handler call. It must be shorter than Lease.
+	// Default 20s.
+	HandlerTimeout time.Duration
 }
 
 func (w Worker) Run(ctx context.Context) error {
@@ -103,6 +110,15 @@ func (w *Worker) defaults() error {
 	if w.BatchSize <= 0 {
 		w.BatchSize = 20
 	}
+	if w.MaxAttempts <= 0 {
+		w.MaxAttempts = 10
+	}
+	if w.HandlerTimeout <= 0 {
+		w.HandlerTimeout = 20 * time.Second
+	}
+	if w.HandlerTimeout >= w.Lease {
+		return errors.New("outbox handler timeout must be shorter than the lease")
+	}
 	return nil
 }
 
@@ -112,14 +128,29 @@ func (w Worker) processBatch(ctx context.Context) error {
 		return err
 	}
 	for _, message := range messages {
+		// One lease covers the whole claimed batch, so earlier slow handlers
+		// must not let later messages' leases lapse. Re-stamp right before running.
+		owned, err := w.extendLease(ctx, message)
+		if err != nil {
+			return err
+		}
+		if !owned {
+			w.Logger.Warn("outbox lease no longer held; skipping message", "message_id", message.ID, "topic", message.Topic)
+			continue
+		}
 		handler, ok := w.Handlers[message.Topic]
 		if !ok {
 			err = fmt.Errorf("no handler registered for topic %q", message.Topic)
 		} else {
-			err = handler(ctx, message)
+			handlerCtx, cancel := context.WithTimeout(ctx, w.HandlerTimeout)
+			err = handler(handlerCtx, message)
+			cancel()
 		}
 		if err == nil {
 			err = w.complete(ctx, message)
+		} else if message.Attempt >= w.MaxAttempts {
+			w.Logger.Error("outbox message dead-lettered", "message_id", message.ID, "topic", message.Topic, "attempt", message.Attempt)
+			err = w.bury(ctx, message, err)
 		} else {
 			w.Logger.Warn("outbox handler failed", "message_id", message.ID, "topic", message.Topic, "attempt", message.Attempt)
 			err = w.retry(ctx, message, err)
@@ -178,12 +209,84 @@ func (w Worker) complete(ctx context.Context, message Message) error {
 	return nil
 }
 
+// extendLease re-stamps the lease of a message this worker still owns. It
+// reports false when another worker has taken the message over.
+func (w Worker) extendLease(ctx context.Context, message Message) (bool, error) {	tag, err := w.Pool.Exec(ctx, `UPDATE platform.outbox_messages
+        SET lease_until=$1
+        WHERE id=$2 AND status='processing' AND lease_token=$3`, w.Clock.Now().UTC().Add(w.Lease), message.ID, message.LeaseToken)
+	if err != nil {
+		return false, fmt.Errorf("extend outbox lease: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func truncateError(err error) string {
+	text := err.Error()
+	if len(text) > 500 {
+		text = text[:500]
+	}
+	return strings.ToValidUTF8(text, "")
+}
+
+// bury moves a message that exhausted its attempts to the dead state so it no
+// longer blocks or loops; operators requeue it manually after fixing the cause.
+func (w Worker) bury(ctx context.Context, message Message, handlerErr error) error {
+	now := w.Clock.Now().UTC()
+	tag, err := w.Pool.Exec(ctx, `UPDATE platform.outbox_messages
+        SET status='dead', dead_at=$1, lease_token=NULL, lease_until=NULL, last_error=$2
+        WHERE id=$3 AND status='processing' AND lease_token=$4`, now, truncateError(handlerErr), message.ID, message.LeaseToken)
+	if err != nil {
+		return fmt.Errorf("dead-letter outbox message: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return errors.New("outbox lease lost before dead-lettering")
+	}
+	return nil
+}
+
+// Purge deletes at most limit processed messages older than before.
+func Purge(ctx context.Context, pool *pgxpool.Pool, before time.Time, limit int) (int64, error) {
+	if limit <= 0 {
+		return 0, errors.New("purge limit must be positive")
+	}
+	tag, err := pool.Exec(ctx, `DELETE FROM platform.outbox_messages
+        WHERE id IN (
+            SELECT id FROM platform.outbox_messages
+            WHERE status='processed' AND processed_at < $1
+            ORDER BY processed_at LIMIT $2
+        )`, before.UTC(), limit)
+	if err != nil {
+		return 0, fmt.Errorf("purge outbox messages: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// Stats is a point-in-time view of the outbox backlog.
+type Stats struct {
+	Pending              int64
+	Dead                 int64
+	OldestPendingSeconds float64
+}
+
+// ReadStats counts pending and dead messages and the age of the oldest pending
+// message that is already due.
+func ReadStats(ctx context.Context, pool *pgxpool.Pool, now time.Time) (Stats, error) {
+	var stats Stats
+	err := pool.QueryRow(ctx, `SELECT
+            count(*) FILTER (WHERE status='pending'),
+            count(*) FILTER (WHERE status='dead'),
+            COALESCE(EXTRACT(EPOCH FROM ($1::timestamptz - min(available_at) FILTER (WHERE status='pending' AND available_at <= $1))), 0)::float8
+        FROM platform.outbox_messages WHERE status IN ('pending','dead')`, now.UTC()).
+		Scan(&stats.Pending, &stats.Dead, &stats.OldestPendingSeconds)
+	if err != nil {
+		return Stats{}, fmt.Errorf("read outbox stats: %w", err)
+	}
+	return stats, nil
+}
+
 func (w Worker) retry(ctx context.Context, message Message, handlerErr error) error {
 	delay := retryDelay(message.Attempt)
-	errorText := handlerErr.Error()
-	if len(errorText) > 500 {
-		errorText = errorText[:500]
-	}
+	errorText := truncateError(handlerErr)
 	tag, err := w.Pool.Exec(ctx, `UPDATE platform.outbox_messages
         SET status='pending', available_at=$1, lease_token=NULL, lease_until=NULL, last_error=$2
         WHERE id=$3 AND status='processing' AND lease_token=$4`, w.Clock.Now().UTC().Add(delay), errorText, message.ID, message.LeaseToken)

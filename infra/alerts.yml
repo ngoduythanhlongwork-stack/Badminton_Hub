@@ -22,3 +22,17 @@ groups:
           severity: warning
         annotations:
           summary: HTTP p95 latency is above one second
+      - alert: OutboxDeadMessages
+        expr: badminton_outbox_dead > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Outbox has dead-lettered messages that need operator attention
+      - alert: OutboxBacklogStale
+        expr: badminton_outbox_oldest_pending_seconds > 300
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Oldest pending outbox message is older than five minutes

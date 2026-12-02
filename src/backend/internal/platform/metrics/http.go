@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -15,6 +16,8 @@ type HTTP struct {
 	inFlight atomic.Int64
 	duration atomic.Uint64
 	buckets  [6]atomic.Uint64
+	// Extra, when set, appends further metric lines after the HTTP ones.
+	Extra func(io.Writer)
 }
 
 var bucketBounds = [...]time.Duration{50 * time.Millisecond, 100 * time.Millisecond, 250 * time.Millisecond, 500 * time.Millisecond, time.Second}
@@ -56,4 +59,7 @@ func (m *HTTP) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	_, _ = fmt.Fprintf(w, "badminton_http_request_duration_seconds_bucket{le=\"+Inf\"} %d\n", cumulative)
 	_, _ = fmt.Fprintf(w, "badminton_http_request_duration_seconds_sum %.6f\n", float64(m.duration.Load())/float64(time.Second))
 	_, _ = fmt.Fprintf(w, "badminton_http_request_duration_seconds_count %d\n", requests)
+	if m.Extra != nil {
+		m.Extra(w)
+	}
 }

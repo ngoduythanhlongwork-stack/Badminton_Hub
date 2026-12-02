@@ -36,6 +36,15 @@ tokens or message bodies.
   account, request body or other high-cardinality/PII labels.
 - Import [alerts.yml](../infra/alerts.yml) into the chosen Prometheus-compatible alert manager.
 
+`/metrics` also exposes `badminton_outbox_pending`, `badminton_outbox_dead` and
+`badminton_outbox_oldest_pending_seconds`. `OutboxDeadMessages` fires when a message exhausted its attempts;
+`OutboxBacklogStale` fires when the oldest due message waits over five minutes. After fixing the cause, requeue a
+dead message:
+
+```sql
+UPDATE platform.outbox_messages SET status='pending', attempt_count=0, available_at=now(), dead_at=NULL WHERE id=$1 AND status='dead';
+```
+
 Keep `/ready` and `/metrics` private to the cluster or monitoring network. The baseline alerts cover API down,
 5xx rate above 5%, and p95 above one second for ten minutes. Add outbox backlog, PostgreSQL saturation and
 disk alerts in the selected hosting platform.

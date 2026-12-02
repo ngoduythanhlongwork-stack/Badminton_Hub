@@ -114,6 +114,9 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			if err := measurement.ApplyRetention(ctx); err != nil {
 				return fmt.Errorf("apply analytics retention: %w", err)
 			}
+			if _, err := outbox.Purge(ctx, pool, time.Now().UTC().Add(-30*24*time.Hour), 1000); err != nil {
+				return fmt.Errorf("purge processed outbox messages: %w", err)
+			}
 			return nil
 		},
 	}, nil
