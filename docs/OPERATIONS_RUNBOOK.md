@@ -15,9 +15,18 @@ Production must set:
 - an HTTPS `PUBLIC_BASE_URL` without a path;
 - PostgreSQL TLS (`sslmode=require`, `verify-ca`, or `verify-full`);
 - an independent random `IDENTITY_TOKEN_SECRET` from the deployment secret manager;
-- private network endpoints for PostgreSQL, Redis and `/metrics` scraping.
+- private network endpoints for PostgreSQL, Redis and `/metrics` scraping;
+- `EMAIL_DELIVERY=smtp`, `SMTP_HOST`, `SMTP_PORT` (default 587), `EMAIL_FROM`, and `SMTP_USERNAME`/`SMTP_PASSWORD`
+  from the secret manager. The relay must offer STARTTLS; production refuses to send over plaintext;
+- an HTTPS `WEB_BASE_URL` (the web origin used in verification, reset and notification links).
 
-The process rejects obvious production placeholders, plaintext public origins and `sslmode=disable`.
+The process rejects obvious production placeholders, plaintext public origins, `sslmode=disable`, a missing
+`EMAIL_DELIVERY=smtp` and a non-HTTPS `WEB_BASE_URL`.
+
+Email is delivered at least once. If the outbox redelivers a message (crash after the relay accepted it, or a lease
+expiring mid-send) the recipient can receive a duplicate. The `Message-ID` header is derived from the outbox
+idempotency key and is stable across retries, so mail clients and relays can deduplicate. Never log SMTP credentials,
+tokens or message bodies.
 
 ## Health, metrics and alerts
 

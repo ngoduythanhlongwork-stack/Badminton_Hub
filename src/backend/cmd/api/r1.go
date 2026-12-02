@@ -57,8 +57,11 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 	if err != nil {
 		return r1Composition{}, err
 	}
-	notificationEmail := &notifications.CaptureEmailSender{}
-	notificationService, err := notifications.NewService(pool, accountDirectory{identity: identityService}, notificationEmail, clock.System{})
+	identitySender, notificationSender, capturedIdentity, capturedNotifications, err := selectEmailSenders(cfg)
+	if err != nil {
+		return r1Composition{}, err
+	}
+	notificationService, err := notifications.NewService(pool, accountDirectory{identity: identityService}, notificationSender, clock.System{})
 	if err != nil {
 		return r1Composition{}, err
 	}
@@ -75,8 +78,7 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 		return r1Composition{}, err
 	}
 	measurement := recommendations.NewMeasurement(pool, clock.System{})
-	email := &identity.CaptureEmailSender{}
-	emailHandler, err := identity.NewEmailOutboxHandler(email, []byte(cfg.IdentityTokenSecret))
+	emailHandler, err := identity.NewEmailOutboxHandler(identitySender, []byte(cfg.IdentityTokenSecret))
 	if err != nil {
 		return r1Composition{}, err
 	}
@@ -94,8 +96,8 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			"matches.trust-signal":        combineHandlers(trustProcessor.Handler(), measurement.TrustSignalHandler()),
 			"matches.completed":           measurement.OutcomeHandler("MatchCompleted"),
 		},
-		email:             email,
-		notificationEmail: notificationEmail,
+		email:             capturedIdentity,
+		notificationEmail: capturedNotifications,
 		maintenance: func(ctx context.Context) error {
 			if _, err := matchService.CompleteDueMatches(ctx, 100); err != nil {
 				return fmt.Errorf("complete due matches: %w", err)

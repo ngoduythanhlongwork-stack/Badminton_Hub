@@ -66,6 +66,12 @@ Default local URLs:
 - API health: `http://localhost:5080/health`
 - PostgreSQL: `localhost:54320` (container port `5432`)
 - Redis: `localhost:6379`
+- Mailpit (development email inbox): `http://localhost:8025`, SMTP `localhost:1025`
+
+To receive verification and reset emails locally, set `EMAIL_DELIVERY=smtp`, `SMTP_HOST=localhost`,
+`SMTP_PORT=1025`, `EMAIL_FROM=no-reply@badmintonhub.local` and `WEB_BASE_URL=http://localhost:3000`
+(see `.env.example`), then open `http://localhost:8025`. Without `EMAIL_DELIVERY=smtp` the API only
+captures email in memory.
 
 The Go API reads process environment variables, not `.env` files automatically.
 For example, set `$env:HTTP_ADDR="127.0.0.1:5080"` before starting the API.

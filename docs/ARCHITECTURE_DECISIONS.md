@@ -188,7 +188,8 @@ same deployable. Producers insert a message using the business `pgx.Tx`, so stat
 obligation commit atomically. `(topic, idempotency_key)` is unique. Workers claim bounded batches
 with `FOR UPDATE SKIP LOCKED`, a lease token and expiry; completion/retry is conditional on that
 lease. A crash may cause redelivery, so every handler must be idempotent using message ID or its
-domain idempotency key. Redis and an external broker are not correctness dependencies.
+domain idempotency key. Redis and an external broker are not correctness dependencies. Email
+handlers send through the SMTP adapter of ADR-020, so a redelivery may duplicate an email.
 
 The API owns worker startup and cancellation and stops workers during graceful shutdown. Retry is
 bounded exponential backoff; domain-specific attempt limits/dead-letter operations are added with
@@ -244,9 +245,31 @@ advisory lock on action, subject and source, so concurrent requests cannot excee
 accounts exist. `register` allows 10 attempts per hour per source. Exceeding a limit returns HTTP 429
 `rate_limited`. Redis is not involved; PostgreSQL stays authoritative.
 
+## ADR-020 — SMTP email delivery and production guard
+
+Status: **Accepted — 2026-12-02**
+
+The API previously always wired in-memory capture senders, so verification and reset emails were
+never delivered. `platform/smtpmail` is a stdlib SMTP adapter (no new dependency) behind the existing
+Identity and Notifications `EmailSender` ports; `cmd/api` owns two thin adapters that build the
+Vietnamese subject/body and the frontend links `{WEB_BASE_URL}/verify-email?token=…`,
+`{WEB_BASE_URL}/reset-password?token=…` and `{WEB_BASE_URL}{ActionPath}`. `smtp.SendMail` is not used
+because it ignores `context`: the sender dials with the caller's context, applies the earlier of the
+context deadline and `Timeout` to the connection, and closes it on cancellation, so a hung relay
+releases the outbox worker. Subjects use RFC 2047 encoding and bodies are UTF-8 base64.
+
+`EMAIL_DELIVERY` is `capture` (default outside production) or `smtp`. `smtp` requires `SMTP_HOST` and
+`EMAIL_FROM`. `APP_ENV=production` requires `smtp`, an HTTPS `WEB_BASE_URL`, and STARTTLS on the relay
+(`RequireTLS`), so a production deployment cannot start silently dropping mail. Local development uses
+Mailpit from `infra/compose.yaml` (SMTP `localhost:1025`, inbox `http://localhost:8025`).
+
+Delivery is at-least-once (ADR-016): a redelivered outbox message can send a duplicate. `Message-ID`
+is derived from the idempotency key so duplicates are recognisable. Credentials, tokens and message
+bodies are never logged (ADR-010).
+
 ## Open decisions
 
-1. Production email delivery provider (the port and local adapter direction are decided).
+1. Production email relay/provider (the SMTP adapter and production guard are decided in ADR-020).
 2. Direct-to-Host transfers are chosen for the pilot; provider/settlement integration is future scope.
 3. Map/geocoding provider and cost/privacy constraints.
 4. Production hosting and object storage.
