@@ -48,4 +48,27 @@ func RequireAuth(authenticator Authenticator, next http.Handler) http.Handler {
 	})
 }
 
+// OptionalAuth lets guests through without a principal. A request that carries an
+// Authorization header must still present a valid token.
+func OptionalAuth(authenticator Authenticator, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := r.Header.Get("Authorization")
+		if header == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		scheme, token, ok := strings.Cut(strings.TrimSpace(header), " ")
+		if authenticator == nil || !ok || !strings.EqualFold(scheme, "Bearer") || strings.TrimSpace(token) == "" || strings.Contains(token, " ") {
+			WriteError(w, r, http.StatusUnauthorized, "invalid_access_token", "The access token is invalid or expired.")
+			return
+		}
+		principal, err := authenticator.Authenticate(r.Context(), token)
+		if err != nil || principal.AccountID == "" {
+			WriteError(w, r, http.StatusUnauthorized, "invalid_access_token", "The access token is invalid or expired.")
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, principal)))
+	})
+}
+
 var ErrUnauthenticated = errors.New("unauthenticated")

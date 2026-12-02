@@ -71,7 +71,7 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 	mux.Handle("PUT /api/v1/venues/{venueID}/managers/{managerID}", routes.auth(http.HandlerFunc(routes.assignVenueManager)))
 
 	mux.HandleFunc("GET /api/v1/matches", routes.listMatches)
-	mux.HandleFunc("GET /api/v1/matches/{matchID}", routes.matchDetail)
+	mux.Handle("GET /api/v1/matches/{matchID}", routes.optionalAuth(http.HandlerFunc(routes.matchDetail)))
 	mux.Handle("POST /api/v1/matches", routes.auth(http.HandlerFunc(routes.createMatch)))
 	mux.Handle("PUT /api/v1/matches/{matchID}", routes.auth(http.HandlerFunc(routes.updateMatch)))
 	mux.Handle("POST /api/v1/matches/{matchID}/publish", routes.auth(http.HandlerFunc(routes.publishMatch)))
@@ -83,14 +83,22 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 	routes.registerR3(mux)
 }
 
-func (routes R1Routes) auth(next http.Handler) http.Handler {
-	return RequireAuth(AuthenticateFunc(func(ctx context.Context, token string) (Principal, error) {
+func (routes R1Routes) authenticator() Authenticator {
+	return AuthenticateFunc(func(ctx context.Context, token string) (Principal, error) {
 		account, err := routes.Identity.Authenticate(ctx, token)
 		if err != nil {
 			return Principal{}, err
 		}
 		return Principal{AccountID: account.ID}, nil
-	}), next)
+	})
+}
+
+func (routes R1Routes) auth(next http.Handler) http.Handler {
+	return RequireAuth(routes.authenticator(), next)
+}
+
+func (routes R1Routes) optionalAuth(next http.Handler) http.Handler {
+	return OptionalAuth(routes.authenticator(), next)
 }
 
 type credentialsRequest struct {
@@ -757,7 +765,11 @@ func (routes R1Routes) listMatches(w http.ResponseWriter, r *http.Request) {
 }
 
 func (routes R1Routes) matchDetail(w http.ResponseWriter, r *http.Request) {
-	match, err := routes.Matches.Detail(r.Context(), r.PathValue("matchID"))
+	viewerID := ""
+	if principal, ok := PrincipalFromContext(r.Context()); ok {
+		viewerID = principal.AccountID
+	}
+	match, err := routes.Matches.Detail(r.Context(), viewerID, r.PathValue("matchID"))
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return

@@ -82,12 +82,17 @@ func (r *PostgresRepository) Publish(c context.Context, host, mid string, now ti
 	}
 	return m, nil
 }
-func (r *PostgresRepository) PublicDetail(c context.Context, id string) (Match, error) {
-	m, e := r.get(c, r.pool, id, true, false)
-	if e == nil && !m.StartAt.After(time.Now().UTC()) {
-		return Match{}, ErrNotOpen
+
+// PublicDetail returns a match in any status; a DRAFT is visible only to its host.
+func (r *PostgresRepository) PublicDetail(c context.Context, viewerID, id string) (Match, error) {
+	m, e := r.get(c, r.pool, id, false, false)
+	if e != nil {
+		return Match{}, e
 	}
-	return m, e
+	if m.Status == StatusDraft && (viewerID == "" || m.HostID != viewerID) {
+		return Match{}, ErrNotFound
+	}
+	return m, nil
 }
 func (r *PostgresRepository) Participation(c context.Context, pid string) (Participation, error) {
 	var p Participation
@@ -189,8 +194,11 @@ func (r *PostgresRepository) Join(c context.Context, player, mid, key string, no
 	if e != nil {
 		return Participation{}, e
 	}
-	if !m.StartAt.After(now) || m.Status == StatusFull {
+	if m.Status != StatusOpen && m.Status != StatusFull || !m.StartAt.After(now) {
 		return Participation{}, ErrNotOpen
+	}
+	if m.Status == StatusFull {
+		return Participation{}, ErrFull
 	}
 	var existing Participation
 	e = scanPart(tx.QueryRow(c, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE match_id=$1 AND player_id=$2 AND status IN('REQUESTED','AWAITING_PAYMENT','JOINED')`, mid, player), &existing)
@@ -283,6 +291,9 @@ func (r *PostgresRepository) Decide(c context.Context, host, mid, pid, key strin
 		return Participation{}, e
 	}
 	if target == ParticipationJoined {
+		if (m.Status != StatusOpen && m.Status != StatusFull) || !m.StartAt.After(now) {
+			return Participation{}, ErrNotOpen
+		}
 		if p.Status != ParticipationRequested {
 			return Participation{}, ErrInvalid
 		}
@@ -898,7 +909,7 @@ func scanMatch(row pgx.Row, m *Match) error {
 func (r *PostgresRepository) get(c context.Context, q rowQuerier, mid string, public, lock bool) (Match, error) {
 	sql := `SELECT ` + matchColumns + ` FROM matches.matches m WHERE m.id=$1`
 	if public {
-		sql += ` AND m.status IN('OPEN','FULL')`
+		sql += ` AND m.status<>'DRAFT'`
 	}
 	if lock {
 		sql += ` FOR UPDATE OF m`
@@ -906,9 +917,6 @@ func (r *PostgresRepository) get(c context.Context, q rowQuerier, mid string, pu
 	var m Match
 	e := scanMatch(q.QueryRow(c, sql, mid), &m)
 	if errors.Is(e, pgx.ErrNoRows) {
-		if public {
-			return Match{}, ErrNotOpen
-		}
 		return Match{}, ErrNotFound
 	}
 	return m, e

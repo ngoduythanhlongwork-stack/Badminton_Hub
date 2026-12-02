@@ -115,6 +115,10 @@ func TestR3ClosedLoopJourneyOverHTTP(t *testing.T) {
 	if count, completeErr := composition.routes.Matches.CompleteDueMatches(ctx, 100); completeErr != nil || count != 1 {
 		t.Fatalf("complete count=%d err=%v", count, completeErr)
 	}
+	completed := requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches/"+matchID, "", "", nil, http.StatusOK)
+	if completed["status"] != "COMPLETED" {
+		t.Fatalf("anonymous detail status=%v", completed["status"])
+	}
 	history := requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/activity?view=history", player.AccessToken, "", nil, http.StatusOK)
 	if items, ok := history["items"].([]any); !ok || len(items) != 1 {
 		t.Fatalf("history=%v", history)

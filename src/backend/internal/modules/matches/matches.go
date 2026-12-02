@@ -169,7 +169,7 @@ type Repository interface {
 	OwnedDraft(context.Context, string, string) (Match, error)
 	Publish(context.Context, string, string, time.Time) (Match, error)
 	PublicList(context.Context, Filters) (Page, error)
-	PublicDetail(context.Context, string) (Match, error)
+	PublicDetail(context.Context, string, string) (Match, error)
 	Participation(context.Context, string) (Participation, error)
 	Join(context.Context, string, string, string, time.Time) (Participation, error)
 	Decide(context.Context, string, string, string, string, ParticipationStatus, string, time.Time) (Participation, error)
@@ -335,8 +335,8 @@ func (s Service) List(ctx context.Context, f Filters) (Page, error) {
 	}
 	return s.repo.PublicList(ctx, f)
 }
-func (s Service) Detail(ctx context.Context, mid string) (Match, error) {
-	return s.repo.PublicDetail(ctx, mid)
+func (s Service) Detail(ctx context.Context, viewerID, mid string) (Match, error) {
+	return s.repo.PublicDetail(ctx, viewerID, mid)
 }
 func (s Service) Join(ctx context.Context, player, mid, key string) (Participation, error) {
 	if key == "" {
@@ -349,7 +349,7 @@ func (s Service) Join(ctx context.Context, player, mid, key string) (Participati
 	if !pe.Eligible {
 		return Participation{}, ErrForbidden
 	}
-	m, e := s.repo.PublicDetail(ctx, mid)
+	m, e := s.repo.PublicDetail(ctx, "", mid)
 	if e != nil {
 		return Participation{}, e
 	}
