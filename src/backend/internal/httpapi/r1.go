@@ -47,6 +47,9 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/forgot-password", routes.forgotPassword)
 	mux.HandleFunc("POST /api/v1/auth/reset-password", routes.resetPassword)
 
+	mux.Handle("GET /api/v1/me", routes.auth(http.HandlerFunc(routes.me)))
+	mux.Handle("GET /api/v1/me/organizer-application", routes.auth(http.HandlerFunc(routes.myOrganizerApplication)))
+	mux.Handle("GET /api/v1/matches/{matchID}/participation", routes.auth(http.HandlerFunc(routes.myParticipation)))
 	mux.Handle("GET /api/v1/me/onboarding", routes.auth(http.HandlerFunc(routes.getOnboarding)))
 	mux.Handle("PUT /api/v1/me/onboarding", routes.auth(http.HandlerFunc(routes.saveOnboarding)))
 	mux.Handle("POST /api/v1/me/onboarding/complete", routes.auth(http.HandlerFunc(routes.completeOnboarding)))
@@ -204,6 +207,45 @@ func (routes R1Routes) resetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (routes R1Routes) me(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	account, err := routes.Identity.Account(r.Context(), principal.AccountID)
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	grants, err := routes.Identity.Permissions(r.Context(), principal.AccountID)
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	permissions := make([]map[string]any, 0, len(grants))
+	for _, grant := range grants {
+		permissions = append(permissions, map[string]any{"permission": grant.Permission, "scopeType": grant.ScopeType, "scopeId": grant.ScopeID})
+	}
+	writeJSON(w, map[string]any{"account": accountResponse(account), "permissions": permissions})
+}
+
+func (routes R1Routes) myOrganizerApplication(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	application, err := routes.Identity.MyOrganizerApplication(r.Context(), principal.AccountID)
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	writeJSON(w, organizerResponse(application))
+}
+
+func (routes R1Routes) myParticipation(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	participation, err := routes.Matches.MyParticipation(r.Context(), principal.AccountID, r.PathValue("matchID"))
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	writeJSON(w, participationResponse(participation))
 }
 
 func accountResponse(account identity.Account) map[string]any {
@@ -741,7 +783,7 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 		status, code, message = http.StatusUnprocessableEntity, "adult_eligibility_required", "Pilot chỉ dành cho người chơi từ 18 tuổi."
 	case errors.Is(err, players.ErrDateOfBirthFixed):
 		status, code, message = http.StatusConflict, "date_of_birth_locked", "Ngày sinh sau khi hoàn tất onboarding chỉ có thể sửa qua quy trình hỗ trợ."
-	case errors.Is(err, players.ErrNotFound), errors.Is(err, venues.ErrNotFound), errors.Is(err, venues.ErrNotPublished), errors.Is(err, matches.ErrNotFound), errors.Is(err, payments.ErrNotFound), errors.Is(err, notifications.ErrNotFound), errors.Is(err, moderation.ErrNotFound):
+	case errors.Is(err, identity.ErrNotFound), errors.Is(err, players.ErrNotFound), errors.Is(err, venues.ErrNotFound), errors.Is(err, venues.ErrNotPublished), errors.Is(err, matches.ErrNotFound), errors.Is(err, payments.ErrNotFound), errors.Is(err, notifications.ErrNotFound), errors.Is(err, moderation.ErrNotFound):
 		status, code, message = http.StatusNotFound, "not_found", "Không tìm thấy dữ liệu yêu cầu."
 	case errors.Is(err, matches.ErrFull):
 		status, code, message = http.StatusConflict, "match_full", "Kèo đã hết chỗ."

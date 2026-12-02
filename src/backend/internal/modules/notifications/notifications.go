@@ -95,6 +95,14 @@ func (s *Service) SetEmailReminders(ctx context.Context, accountID string, enabl
 	return err
 }
 
+// EmailReminders reports whether the account receives email reminders (default true).
+func (s *Service) EmailReminders(ctx context.Context, accountID string) (bool, error) {
+	if accountID == "" {
+		return false, ErrInvalid
+	}
+	return s.emailRemindersEnabled(ctx, accountID)
+}
+
 func (s *Service) emailRemindersEnabled(ctx context.Context, accountID string) (bool, error) {
 	var enabled bool
 	err := s.pool.QueryRow(ctx, `SELECT email_reminders FROM notifications.preferences WHERE account_id=$1`, accountID).Scan(&enabled)

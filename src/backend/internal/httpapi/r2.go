@@ -23,7 +23,18 @@ func (routes R1Routes) registerR2(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/refunds/{refundID}/dispute", routes.auth(http.HandlerFunc(routes.disputeRefund)))
 	mux.Handle("GET /api/v1/me/notifications", routes.auth(http.HandlerFunc(routes.listNotifications)))
 	mux.Handle("POST /api/v1/notifications/{notificationID}/read", routes.auth(http.HandlerFunc(routes.readNotification)))
+	mux.Handle("GET /api/v1/me/notification-preferences", routes.auth(http.HandlerFunc(routes.getNotificationPreferences)))
 	mux.Handle("PUT /api/v1/me/notification-preferences", routes.auth(http.HandlerFunc(routes.updateNotificationPreferences)))
+}
+
+func (routes R1Routes) getNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	enabled, err := routes.Notifications.EmailReminders(r.Context(), principal.AccountID)
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	writeJSON(w, map[string]any{"emailReminders": enabled})
 }
 
 func (routes R1Routes) paymentLedger(w http.ResponseWriter, r *http.Request) {

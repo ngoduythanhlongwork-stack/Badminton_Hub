@@ -15,6 +15,7 @@ var (
 	ErrAccountUnavailable = errors.New("identity: account unavailable")
 	ErrForbidden          = errors.New("identity: forbidden")
 	ErrConflict           = errors.New("identity: conflict")
+	ErrNotFound           = errors.New("identity: not found")
 )
 
 type AccountState string
@@ -136,6 +137,8 @@ type Store interface {
 	RevokePermission(context.Context, PermissionQuery, string, string, time.Time) error
 	CreateOrganizerApplication(context.Context, OrganizerApplication) error
 	OrganizerApplication(context.Context, string) (OrganizerApplication, error)
+	LatestOrganizerApplication(context.Context, string) (OrganizerApplication, error)
+	ActivePermissions(context.Context, string) ([]PermissionGrant, error)
 	ReviewOrganizerApplication(context.Context, OrganizerApplication, *PermissionGrant) error
 	SetAccountState(context.Context, string, AccountState, string, string, time.Time) error
 	BootstrapAdmin(context.Context, string, string, time.Time) error

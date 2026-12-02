@@ -2,7 +2,10 @@ package matches
 
 import (
 	"context"
+	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func (r *PostgresRepository) ListActivity(ctx context.Context, accountID, view string, now time.Time, limit int) ([]ActivityItem, error) {
@@ -79,6 +82,21 @@ func (r *PostgresRepository) ListParticipants(ctx context.Context, hostID, match
 		}
 	}
 	return result, nil
+}
+
+func (r *PostgresRepository) LatestParticipation(ctx context.Context, accountID, matchID string) (Participation, error) {
+	var p Participation
+	err := scanPart(r.pool.QueryRow(ctx, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE match_id=$1 AND player_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1`, matchID, accountID), &p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Participation{}, ErrNotFound
+	}
+	if err != nil {
+		return Participation{}, err
+	}
+	if err = r.loadHold(ctx, r.pool, &p); err != nil {
+		return Participation{}, err
+	}
+	return p, nil
 }
 
 var _ ActivityRepository = (*PostgresRepository)(nil)

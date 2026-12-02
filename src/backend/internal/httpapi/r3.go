@@ -18,6 +18,7 @@ func (routes R1Routes) registerR3(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/matches/{matchID}/room/messages", routes.auth(http.HandlerFunc(routes.listRoomMessages)))
 	mux.Handle("POST /api/v1/matches/{matchID}/room/messages", routes.auth(http.HandlerFunc(routes.sendRoomMessage)))
 	mux.Handle("POST /api/v1/moderation/reports", routes.auth(http.HandlerFunc(routes.reportAbuse)))
+	mux.Handle("GET /api/v1/me/blocks", routes.auth(http.HandlerFunc(routes.listBlocks)))
 	mux.Handle("PUT /api/v1/me/blocks/{accountID}", routes.auth(http.HandlerFunc(routes.blockAccount)))
 	mux.Handle("DELETE /api/v1/me/blocks/{accountID}", routes.auth(http.HandlerFunc(routes.unblockAccount)))
 	mux.Handle("POST /api/v1/admin/moderation/cases/{caseID}/assign", routes.auth(http.HandlerFunc(routes.assignCase)))
@@ -101,6 +102,19 @@ func (routes R1Routes) reportAbuse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSONStatus(w, http.StatusCreated, c)
+}
+func (routes R1Routes) listBlocks(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFromContext(r.Context())
+	blocks, e := routes.Moderation.Blocks(r.Context(), p.AccountID)
+	if e != nil {
+		routes.writeDomainError(w, r, e)
+		return
+	}
+	items := make([]map[string]any, 0, len(blocks))
+	for _, b := range blocks {
+		items = append(items, map[string]any{"accountId": b.AccountID, "createdAt": b.CreatedAt})
+	}
+	writeJSON(w, map[string]any{"items": items})
 }
 func (routes R1Routes) blockAccount(w http.ResponseWriter, r *http.Request) {
 	p, _ := PrincipalFromContext(r.Context())

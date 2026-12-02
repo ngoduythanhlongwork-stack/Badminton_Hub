@@ -21,6 +21,22 @@ func (s *Service) HasPermission(ctx context.Context, query PermissionQuery) (boo
 	return s.store.HasPermission(ctx, query, s.clock.Now().UTC())
 }
 
+// Permissions lists the account's grants that have not been revoked.
+func (s *Service) Permissions(ctx context.Context, accountID string) ([]PermissionGrant, error) {
+	if strings.TrimSpace(accountID) == "" {
+		return nil, ErrInvalidInput
+	}
+	return s.store.ActivePermissions(ctx, accountID)
+}
+
+// MyOrganizerApplication returns the account's most recent application, or ErrNotFound.
+func (s *Service) MyOrganizerApplication(ctx context.Context, accountID string) (OrganizerApplication, error) {
+	if strings.TrimSpace(accountID) == "" {
+		return OrganizerApplication{}, ErrInvalidInput
+	}
+	return s.store.LatestOrganizerApplication(ctx, accountID)
+}
+
 func (s *Service) GrantPermission(ctx context.Context, grant PermissionGrant) error {
 	if grant.AccountID == "" || grant.GrantedBy == "" || grant.Permission == "" || grant.ScopeType == "" || strings.TrimSpace(grant.Rationale) == "" || grant.AccountID == grant.GrantedBy {
 		return ErrInvalidInput

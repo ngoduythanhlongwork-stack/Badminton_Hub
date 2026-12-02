@@ -254,6 +254,7 @@ type ParticipantSummary struct {
 type ActivityRepository interface {
 	ListActivity(context.Context, string, string, time.Time, int) ([]ActivityItem, error)
 	ListParticipants(context.Context, string, string) ([]ParticipantSummary, error)
+	LatestParticipation(ctx context.Context, accountID, matchID string) (Participation, error)
 }
 
 type Service struct {
@@ -582,6 +583,15 @@ func (s Service) Participants(ctx context.Context, hostID, matchID string) ([]Pa
 		return nil, ErrInvalid
 	}
 	return repo.ListParticipants(ctx, hostID, matchID)
+}
+
+// MyParticipation returns the account's most recent participation in a match, or ErrNotFound.
+func (s Service) MyParticipation(ctx context.Context, accountID, matchID string) (Participation, error) {
+	repo, ok := s.repo.(ActivityRepository)
+	if !ok {
+		return Participation{}, ErrInvalid
+	}
+	return repo.LatestParticipation(ctx, accountID, matchID)
 }
 
 func (s Service) fromDraft(ctx context.Context, host string, d Draft) (Match, error) {

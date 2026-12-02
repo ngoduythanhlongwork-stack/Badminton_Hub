@@ -63,6 +63,34 @@ func (s *Service) Unblock(ctx context.Context, actor, target string) error {
 	}
 	return e
 }
+
+// Block is one active block placed by an account.
+type Block struct {
+	AccountID string
+	CreatedAt time.Time
+}
+
+// Blocks lists the accounts the actor currently blocks, newest first.
+func (s *Service) Blocks(ctx context.Context, actor string) ([]Block, error) {
+	if actor == "" {
+		return nil, ErrInvalid
+	}
+	rows, e := s.pool.Query(ctx, `SELECT blocked_id::text,created_at FROM moderation.blocks WHERE blocker_id=$1 AND active ORDER BY created_at DESC,blocked_id`, actor)
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	blocks := []Block{}
+	for rows.Next() {
+		var b Block
+		if e = rows.Scan(&b.AccountID, &b.CreatedAt); e != nil {
+			return nil, e
+		}
+		blocks = append(blocks, b)
+	}
+	return blocks, rows.Err()
+}
+
 func (s *Service) Blocked(ctx context.Context, a, b string) (bool, error) {
 	var blocked bool
 	e := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM moderation.blocks WHERE active AND ((blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)))`, a, b).Scan(&blocked)

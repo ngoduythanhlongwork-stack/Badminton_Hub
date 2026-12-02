@@ -58,6 +58,7 @@ var (
 	ErrAccountUnavailable = application.ErrAccountUnavailable
 	ErrForbidden          = application.ErrForbidden
 	ErrConflict           = application.ErrConflict
+	ErrNotFound           = application.ErrNotFound
 )
 
 type Config struct {
