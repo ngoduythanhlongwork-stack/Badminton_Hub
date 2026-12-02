@@ -28,6 +28,12 @@ func TestCaseTransitions(t *testing.T) {
 	}
 	reporter, target := "c2000000-0000-4000-8000-000000000001", "c2000000-0000-4000-8000-000000000002"
 	admin, other := "c2000000-0000-4000-8000-000000000003", "c2000000-0000-4000-8000-000000000004"
+	if _, err = service.Report(ctx, ReportRequest{ReporterID: reporter, SubjectType: "USER", SubjectID: "not-a-uuid", Reason: "SPAM", Description: "spam"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("non-UUID subjectId err=%v, want ErrInvalid", err)
+	}
+	if _, err = service.Report(ctx, ReportRequest{ReporterID: reporter, SubjectType: "USER", SubjectID: target, TargetActorID: "not-a-uuid", Reason: "SPAM", Description: "spam"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("non-UUID targetActorId err=%v, want ErrInvalid", err)
+	}
 	c, err := service.Report(ctx, ReportRequest{ReporterID: reporter, SubjectType: "USER", SubjectID: target, TargetActorID: target, Reason: "SPAM", Description: "spam"})
 	if err != nil || c.Status != "SUBMITTED" {
 		t.Fatalf("report=%+v err=%v", c, err)

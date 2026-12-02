@@ -171,6 +171,9 @@ func TestOpenAPIMatchesRegisteredRoutes(t *testing.T) {
 
 func TestOpenAPIOperationsAreComplete(t *testing.T) {
 	operations := documentedOperations(t, loadOpenAPI(t))
+	if len(operations) == 0 {
+		t.Fatalf("docs/api/openapi.json documents no operations")
+	}
 	seen := map[string]string{}
 	keys := make([]string, 0, len(operations))
 	for key := range operations {

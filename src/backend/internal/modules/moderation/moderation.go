@@ -135,7 +135,7 @@ func (s *Service) Report(ctx context.Context, req ReportRequest) (Case, error) {
 	c.SubjectType = strings.ToUpper(strings.TrimSpace(c.SubjectType))
 	c.Reason = strings.ToUpper(strings.TrimSpace(c.Reason))
 	c.Description = strings.TrimSpace(c.Description)
-	if c.ReporterID == "" || c.SubjectID == "" || c.Description == "" || !oneOf(c.SubjectType, "USER", "MATCH", "MESSAGE", "PAYMENT", "ATTENDANCE", "REVIEW") || !oneOf(c.Reason, "SPAM", "FRAUD", "HARASSMENT", "FAKE_SKILL", "NO_SHOW", "OTHER") {
+	if c.ReporterID == "" || c.SubjectID == "" || c.Description == "" || !validUUID(c.SubjectID) || (c.TargetActorID != "" && !validUUID(c.TargetActorID)) || !oneOf(c.SubjectType, "USER", "MATCH", "MESSAGE", "PAYMENT", "ATTENDANCE", "REVIEW") || !oneOf(c.Reason, "SPAM", "FRAUD", "HARASSMENT", "FAKE_SKILL", "NO_SHOW", "OTHER") {
 		return Case{}, ErrInvalid
 	}
 	c.ID, _ = id.New()

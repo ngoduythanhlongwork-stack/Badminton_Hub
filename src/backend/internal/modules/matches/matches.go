@@ -506,7 +506,7 @@ func (s Service) SubmitReview(ctx context.Context, reviewer, matchID, targetPlay
 	if !ok {
 		return Review{}, ErrInvalid
 	}
-	return repo.SubmitReview(ctx, Review{MatchID: matchID, ReviewerID: reviewer, TargetPlayerID: targetPlayerID, MatchQuality: quality, HostRating: hostRating, Tags: tags, SkillFeedback: feedback}, key, s.now().UTC())
+	return repo.SubmitReview(ctx, Review{MatchID: matchID, ReviewerID: reviewer, TargetPlayerID: targetPlayerID, MatchQuality: quality, HostRating: hostRating, Tags: nonNilTags(tags), SkillFeedback: feedback}, key, s.now().UTC())
 }
 
 func (s Service) CorrectReview(ctx context.Context, admin, reviewID, caseID, key string, quality, hostRating int, tags []string, feedback, reason string) (Review, error) {
@@ -518,7 +518,16 @@ func (s Service) CorrectReview(ctx context.Context, admin, reviewID, caseID, key
 	if !ok {
 		return Review{}, ErrInvalid
 	}
-	return repo.CorrectReview(ctx, admin, reviewID, caseID, key, Review{MatchQuality: quality, HostRating: hostRating, Tags: tags, SkillFeedback: feedback}, reason, s.now().UTC())
+	return repo.CorrectReview(ctx, admin, reviewID, caseID, key, Review{MatchQuality: quality, HostRating: hostRating, Tags: nonNilTags(tags), SkillFeedback: feedback}, reason, s.now().UTC())
+}
+
+// nonNilTags stores an omitted tag list as an empty array: the tags columns are
+// NOT NULL and a nil slice is encoded as SQL NULL.
+func nonNilTags(tags []string) []string {
+	if tags == nil {
+		return []string{}
+	}
+	return tags
 }
 
 func validReview(quality, hostRating int, tags []string, feedback string) bool {

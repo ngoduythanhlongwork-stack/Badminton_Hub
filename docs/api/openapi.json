@@ -4189,10 +4189,21 @@
             "type": "string"
           },
           "format": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "SINGLES",
+              "DOUBLES",
+              "MIXED"
+            ]
           },
           "style": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "CASUAL",
+              "SOCIAL",
+              "TRAINING",
+              "COMPETITIVE"
+            ]
           },
           "startAt": {
             "type": "string",
@@ -5667,7 +5678,8 @@
         "properties": {
           "amountMinor": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "minimum": 1
           },
           "claimedAt": {
             "type": "string",
@@ -5692,7 +5704,8 @@
         "properties": {
           "amountReceivedMinor": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "minimum": 1
           }
         },
         "required": [
@@ -5705,7 +5718,8 @@
         "properties": {
           "amountMinor": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "minimum": 1
           },
           "sentAt": {
             "type": "string",
@@ -5759,10 +5773,13 @@
             "description": "Case-insensitive; one of USER, MATCH, MESSAGE, PAYMENT, ATTENDANCE, REVIEW."
           },
           "subjectId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "targetActorId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional; omit when the report has no target account."
           },
           "reason": {
             "type": "string",
@@ -5871,7 +5888,8 @@
                 "ON_TIME",
                 "GOOD_SKILL_MATCH"
               ]
-            }
+            },
+            "description": "An omitted list is stored as empty."
           },
           "skillFeedback": {
             "type": "string",
@@ -5918,7 +5936,8 @@
                 "ON_TIME",
                 "GOOD_SKILL_MATCH"
               ]
-            }
+            },
+            "description": "An omitted list is stored as empty."
           },
           "skillFeedback": {
             "type": "string",

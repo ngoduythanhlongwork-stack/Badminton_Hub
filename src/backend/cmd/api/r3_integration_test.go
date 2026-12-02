@@ -146,6 +146,21 @@ func TestR3ClosedLoopJourneyOverHTTP(t *testing.T) {
 		t.Fatalf("corrected review=%v", correctedReview)
 	}
 
+	// A review and a correction that omit "tags" must succeed and store an empty list, not NULL.
+	hostReview := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/reviews", host.AccessToken, "r3-review-no-tags", map[string]any{"targetPlayerId": player.AccountID, "matchQuality": 4, "hostRating": 4, "skillFeedback": "AS_EXPECTED"}, http.StatusCreated)
+	if tags, ok := hostReview["tags"].([]any); !ok || len(tags) != 0 {
+		t.Fatalf("review without tags must return an empty list, got %v", hostReview["tags"])
+	}
+	hostReviewID := stringField(t, hostReview, "id")
+	noTagsReport := requestJSON(t, http.MethodPost, server.URL+"/api/v1/moderation/reports", player.AccessToken, "", map[string]any{"subjectType": "REVIEW", "subjectId": hostReviewID, "targetActorId": host.AccountID, "reason": "FAKE_SKILL", "description": "Review without tags needs correction"}, http.StatusCreated)
+	noTagsCaseID := stringField(t, noTagsReport, "id")
+	requestJSON(t, http.MethodPost, server.URL+"/api/v1/admin/moderation/cases/"+noTagsCaseID+"/assign", admin.AccessToken, "", nil, http.StatusOK)
+	requestJSON(t, http.MethodPost, server.URL+"/api/v1/admin/moderation/cases/"+noTagsCaseID+"/decide", admin.AccessToken, "", map[string]any{"decision": "Correct the review", "resolved": false}, http.StatusOK)
+	noTagsCorrected := requestJSON(t, http.MethodPost, server.URL+"/api/v1/admin/reviews/"+hostReviewID+"/corrections", admin.AccessToken, "r3-review-no-tags-correction", map[string]any{"caseId": noTagsCaseID, "matchQuality": 3, "hostRating": 3, "skillFeedback": "AS_EXPECTED", "reason": "Evidence supports the corrected assessment"}, http.StatusOK)
+	if tags, ok := noTagsCorrected["tags"].([]any); !ok || len(tags) != 0 || noTagsCorrected["revision"] != float64(2) {
+		t.Fatalf("correction without tags must return an empty list at revision 2, got %v", noTagsCorrected)
+	}
+
 	future := time.Now().UTC().Add(72 * time.Hour)
 	matchBody["title"] = "Keo goi y"
 	matchBody["startAt"] = future
