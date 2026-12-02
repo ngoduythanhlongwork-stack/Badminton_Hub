@@ -226,6 +226,24 @@ applies hard filters before the D-23 weighted scorer, persists scoring version/r
 changes eligibility. Measurement consumes versioned outcomes and keeps a correction-aware current
 projection alongside immutable analytics events. PostgreSQL remains authoritative for all four flows.
 
+## ADR-019 — Trusted-proxy client IP and abuse limits for password reset and registration
+
+Status: **Accepted — 2026-12-02** (limits pending PO confirmation; D-10 only covers resend and login)
+
+ADR-011 requires a reverse proxy, so `RemoteAddr` is the proxy's address in production and every
+caller would share one rate-limit bucket. The API trusts `X-Forwarded-For` only when the TCP peer
+falls inside `TRUSTED_PROXY_CIDRS` (comma-separated CIDRs, empty by default, invalid values fail
+startup). For a trusted peer it walks the header right to left and uses the first valid entry that is
+not itself trusted; a malformed header or an all-trusted chain falls back to the peer address, and
+an untrusted peer's header is ignored. Rate-limit source keys are the SHA-256 of that address.
+
+Both endpoints record attempts in `identity.action_attempts` inside one transaction guarded by an
+advisory lock on action, subject and source, so concurrent requests cannot exceed the limit.
+`forgot-password` allows 5 attempts per 24 hours and at least 60 seconds apart for each
+(normalized email, source) pair, and also counts unknown emails so the limit does not reveal which
+accounts exist. `register` allows 10 attempts per hour per source. Exceeding a limit returns HTTP 429
+`rate_limited`. Redis is not involved; PostgreSQL stays authoritative.
+
 ## Open decisions
 
 1. Production email delivery provider (the port and local adapter direction are decided).

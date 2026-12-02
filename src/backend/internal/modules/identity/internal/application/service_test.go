@@ -50,6 +50,9 @@ func (f *fakeStore) CompleteLoginAttempt(_ context.Context, _, _ string, _ time.
 	f.loginSucceeded = succeeded
 	return f.loginAllowed, nil
 }
+func (f *fakeStore) CheckAndRecordAction(context.Context, string, string, string, int, time.Duration, time.Duration, time.Time) error {
+	return nil
+}
 func (f *fakeStore) RotateRefresh(context.Context, []byte, SessionRecord, time.Time) (Account, time.Time, error) {
 	return f.account, f.rotatedExpiry, nil
 }
@@ -84,7 +87,7 @@ func TestCanonicalEmailOnlyTrimsAndFoldsCase(t *testing.T) {
 func TestRegisterPersistsCanonicalEmailAndMetadataOnlyObligation(t *testing.T) {
 	store := &fakeStore{}
 	service := newTestService(t, store, &fakeHasher{})
-	account, err := service.Register(context.Background(), RegisterRequest{Email: " User+tag@Example.COM ", Password: "long-enough-password"})
+	account, err := service.Register(context.Background(), RegisterRequest{Email: " User+tag@Example.COM ", Password: "long-enough-password", SourceKey: "test-source"})
 	if err != nil {
 		t.Fatal(err)
 	}

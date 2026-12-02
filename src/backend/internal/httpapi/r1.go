@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -35,6 +34,7 @@ type R1Routes struct {
 	Recommendations *recommendations.Service
 	Measurement     *recommendations.Measurement
 	Logger          *slog.Logger
+	ClientIP        ClientIPResolver
 }
 
 func (routes R1Routes) Register(mux *http.ServeMux) {
@@ -110,7 +110,7 @@ func (routes R1Routes) register(w http.ResponseWriter, r *http.Request) {
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
-	account, err := routes.Identity.Register(r.Context(), identity.RegisterRequest{Email: body.Email, Password: body.Password, SourceKey: sourceKey(r)})
+	account, err := routes.Identity.Register(r.Context(), identity.RegisterRequest{Email: body.Email, Password: body.Password, SourceKey: routes.sourceKey(r)})
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return
@@ -138,7 +138,7 @@ func (routes R1Routes) resendVerification(w http.ResponseWriter, r *http.Request
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
-	if err := routes.Identity.ResendVerification(r.Context(), body.Email, sourceKey(r)); err != nil {
+	if err := routes.Identity.ResendVerification(r.Context(), body.Email, routes.sourceKey(r)); err != nil {
 		routes.writeDomainError(w, r, err)
 		return
 	}
@@ -150,7 +150,7 @@ func (routes R1Routes) login(w http.ResponseWriter, r *http.Request) {
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
-	tokens, err := routes.Identity.Login(r.Context(), identity.LoginRequest{Email: body.Email, Password: body.Password, SourceKey: sourceKey(r)})
+	tokens, err := routes.Identity.Login(r.Context(), identity.LoginRequest{Email: body.Email, Password: body.Password, SourceKey: routes.sourceKey(r)})
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return
@@ -187,7 +187,7 @@ func (routes R1Routes) forgotPassword(w http.ResponseWriter, r *http.Request) {
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
-	if err := routes.Identity.ForgotPassword(r.Context(), body.Email); err != nil {
+	if err := routes.Identity.ForgotPassword(r.Context(), body.Email, routes.sourceKey(r)); err != nil {
 		routes.writeDomainError(w, r, err)
 		return
 	}
@@ -214,12 +214,8 @@ func tokensResponse(tokens identity.Tokens) map[string]any {
 	return map[string]any{"accessToken": tokens.AccessToken, "accessExpiresAt": tokens.AccessExpiresAt, "refreshToken": tokens.RefreshToken, "refreshExpiresAt": tokens.RefreshExpiresAt}
 }
 
-func sourceKey(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	sum := sha256.Sum256([]byte(strings.TrimSpace(host)))
+func (routes R1Routes) sourceKey(r *http.Request) string {
+	sum := sha256.Sum256([]byte(routes.ClientIP.ClientIP(r)))
 	return hex.EncodeToString(sum[:])
 }
 

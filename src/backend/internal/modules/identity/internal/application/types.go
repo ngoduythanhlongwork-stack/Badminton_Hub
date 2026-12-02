@@ -119,6 +119,9 @@ type Store interface {
 	ConsumeVerification(context.Context, []byte, time.Time) (Account, bool, error)
 	ConsumeReset(context.Context, []byte, string, time.Time) (string, error)
 	CheckAndRecordResend(context.Context, string, string, time.Time) error
+	// CheckAndRecordAction records one attempt, or returns ErrRateLimited when limit
+	// attempts already exist in window or the latest is newer than minGap.
+	CheckAndRecordAction(ctx context.Context, action, subjectKey, sourceKey string, limit int, window, minGap time.Duration, now time.Time) error
 	LoginFailureCount(context.Context, string, string, time.Time) (int, error)
 	RecordLoginFailure(context.Context, string, string, time.Time) error
 	ClearLoginFailures(context.Context, string, string) error

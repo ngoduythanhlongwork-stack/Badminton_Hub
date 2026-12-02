@@ -185,6 +185,32 @@ func (s *Store) CheckAndRecordResend(ctx context.Context, accountID, source stri
 	return tx.Commit(ctx)
 }
 
+func (s *Store) CheckAndRecordAction(ctx context.Context, action, subjectKey, sourceKey string, limit int, window, minGap time.Duration, now time.Time) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin action attempt: %w", err)
+	}
+	defer tx.Rollback(context.Background())
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,hashtextextended($2,0)))`, action+"|"+subjectKey, sourceKey); err != nil {
+		return fmt.Errorf("lock action attempts: %w", err)
+	}
+	var count int
+	var latest *time.Time
+	if err = tx.QueryRow(ctx, `SELECT count(*),max(created_at) FROM identity.action_attempts WHERE action=$1 AND subject_key=$2 AND source_key=$3 AND created_at>$4`, action, subjectKey, sourceKey, now.Add(-window)).Scan(&count, &latest); err != nil {
+		return fmt.Errorf("count action attempts: %w", err)
+	}
+	if count >= limit || (minGap > 0 && latest != nil && latest.After(now.Add(-minGap))) {
+		return application.ErrRateLimited
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO identity.action_attempts(action,subject_key,source_key,created_at) VALUES($1,$2,$3,$4)`, action, subjectKey, sourceKey, now); err != nil {
+		return fmt.Errorf("record action attempt: %w", err)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit action attempt: %w", err)
+	}
+	return nil
+}
+
 func (s *Store) LoginFailureCount(ctx context.Context, email, source string, since time.Time) (int, error) {
 	var n int
 	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM identity.login_failures WHERE canonical_email=$1 AND source_key=$2 AND created_at>=$3`, email, source, since).Scan(&n)

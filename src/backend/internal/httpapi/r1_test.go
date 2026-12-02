@@ -34,13 +34,14 @@ func TestSourceKeyUsesRemoteAddressNotForwardedHeader(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", nil)
 	request.RemoteAddr = "203.0.113.10:4321"
 	request.Header.Set("X-Forwarded-For", "198.51.100.7")
-	first := sourceKey(request)
+	routes := R1Routes{}
+	first := routes.sourceKey(request)
 	request.Header.Set("X-Forwarded-For", "192.0.2.1")
-	if second := sourceKey(request); first != second {
+	if second := routes.sourceKey(request); first != second {
 		t.Fatal("untrusted forwarding header changed source key")
 	}
 	request.RemoteAddr = "203.0.113.11:4321"
-	if sourceKey(request) == first {
+	if routes.sourceKey(request) == first {
 		t.Fatal("different remote address should have a different source key")
 	}
 }

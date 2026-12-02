@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -19,6 +20,7 @@ type Config struct {
 	RedisURL            string
 	IdentityTokenSecret string
 	DependencyTimeout   time.Duration
+	TrustedProxies      []netip.Prefix
 }
 
 func Load() (Config, error) {
@@ -81,7 +83,19 @@ func Load() (Config, error) {
 		}
 		timeout = parsed
 	}
-	return Config{Environment: environment, HTTPAddr: addr, PublicBaseURL: strings.TrimRight(publicBaseURL, "/"), DatabaseURL: databaseURL, RedisURL: redisURL, IdentityTokenSecret: identityTokenSecret, DependencyTimeout: timeout}, nil
+	var trustedProxies []netip.Prefix
+	for _, item := range strings.Split(os.Getenv("TRUSTED_PROXY_CIDRS"), ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		prefix, err := netip.ParsePrefix(item)
+		if err != nil {
+			return Config{}, fmt.Errorf("TRUSTED_PROXY_CIDRS must be a comma-separated list of CIDR ranges: %w", err)
+		}
+		trustedProxies = append(trustedProxies, prefix.Masked())
+	}
+	return Config{Environment: environment, HTTPAddr: addr, PublicBaseURL: strings.TrimRight(publicBaseURL, "/"), DatabaseURL: databaseURL, RedisURL: redisURL, IdentityTokenSecret: identityTokenSecret, DependencyTimeout: timeout, TrustedProxies: trustedProxies}, nil
 }
 
 func validURL(value string, schemes ...string) bool {

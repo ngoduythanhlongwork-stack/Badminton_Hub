@@ -59,3 +59,27 @@ func TestProductionRejectsUnsafeConfiguration(t *testing.T) {
 		t.Fatalf("valid production configuration rejected: %v", err)
 	}
 }
+
+func TestTrustedProxyCIDRs(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("HTTP_ADDR", "")
+	t.Setenv("PUBLIC_BASE_URL", "http://localhost:5080")
+	t.Setenv("DATABASE_URL", "postgres://user:password@localhost:5432/test")
+	t.Setenv("REDIS_URL", "redis://localhost:6379/0")
+	t.Setenv("IDENTITY_TOKEN_SECRET", "test_identity_token_secret_32_bytes_minimum")
+	t.Setenv("DEPENDENCY_TIMEOUT", "")
+	t.Setenv("TRUSTED_PROXY_CIDRS", "10.0.0.0/8,192.168.0.0/16")
+	cfg, err := Load()
+	if err != nil || len(cfg.TrustedProxies) != 2 {
+		t.Fatalf("cfg=%v err=%v", cfg.TrustedProxies, err)
+	}
+	t.Setenv("TRUSTED_PROXY_CIDRS", "abc")
+	if _, err := Load(); err == nil {
+		t.Fatal("invalid CIDR accepted")
+	}
+	t.Setenv("TRUSTED_PROXY_CIDRS", "")
+	cfg, err = Load()
+	if err != nil || len(cfg.TrustedProxies) != 0 {
+		t.Fatalf("default cfg=%v err=%v", cfg.TrustedProxies, err)
+	}
+}
