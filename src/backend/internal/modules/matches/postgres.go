@@ -1,6 +1,7 @@
 package matches
 
 import (
+	"badmintonhub/internal/platform/cursor"
 	"badmintonhub/internal/platform/id"
 	"badmintonhub/internal/platform/outbox"
 	"context"
@@ -101,77 +102,72 @@ func (r *PostgresRepository) Participation(c context.Context, pid string) (Parti
 }
 func (r *PostgresRepository) PublicList(c context.Context, f Filters) (Page, error) {
 	args := []any{f.Limit + 1}
-	q := `SELECT id FROM matches.matches WHERE status IN('OPEN','FULL') AND start_at > now()`
+	q := `SELECT ` + matchColumns + ` FROM matches.matches m WHERE m.status IN('OPEN','FULL') AND m.start_at > now()`
 	n := 2
 	if f.From != nil {
-		q += fmt.Sprintf(" AND start_at >= $%d", n)
+		q += fmt.Sprintf(" AND m.start_at >= $%d", n)
 		args = append(args, f.From.UTC())
 		n++
 	}
 	if f.To != nil {
-		q += fmt.Sprintf(" AND start_at < $%d", n)
+		q += fmt.Sprintf(" AND m.start_at < $%d", n)
 		args = append(args, f.To.UTC())
 		n++
 	}
 	if f.MinLevel != nil {
-		q += fmt.Sprintf(" AND max_level >= $%d", n)
+		q += fmt.Sprintf(" AND m.max_level >= $%d", n)
 		args = append(args, *f.MinLevel)
 		n++
 	}
 	if f.MaxLevel != nil {
-		q += fmt.Sprintf(" AND min_level <= $%d", n)
+		q += fmt.Sprintf(" AND m.min_level <= $%d", n)
 		args = append(args, *f.MaxLevel)
 		n++
 	}
 	if f.Area != "" {
-		q += fmt.Sprintf(" AND venue_area=$%d", n)
+		q += fmt.Sprintf(" AND m.venue_area=$%d", n)
 		args = append(args, f.Area)
 		n++
 	}
 	if f.Format != "" {
-		q += fmt.Sprintf(" AND format=$%d", n)
+		q += fmt.Sprintf(" AND m.format=$%d", n)
 		args = append(args, f.Format)
 		n++
 	}
 	if f.MaxCostMinor != nil {
-		q += fmt.Sprintf(" AND fee_minor <= $%d", n)
+		q += fmt.Sprintf(" AND m.fee_minor <= $%d", n)
 		args = append(args, *f.MaxCostMinor)
 		n++
 	}
 	if f.Cursor != "" {
-		q += fmt.Sprintf(" AND id > $%d", n)
-		args = append(args, f.Cursor)
+		at, cursorID, e := cursor.Decode(f.Cursor)
+		if e != nil {
+			return Page{}, fmt.Errorf("%w: cursor", ErrInvalid)
+		}
+		q += fmt.Sprintf(" AND (m.start_at, m.id::text) > ($%d, $%d)", n, n+1)
+		args = append(args, at, cursorID)
 	}
-	q += ` ORDER BY id LIMIT $1`
+	q += ` ORDER BY m.start_at, m.id::text LIMIT $1`
 	rows, e := r.pool.Query(c, q, args...)
 	if e != nil {
-		return Page{}, e
+		return Page{}, fmt.Errorf("listing public matches: %w", e)
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if e = rows.Scan(&id); e != nil {
-			rows.Close()
-			return Page{}, e
-		}
-		ids = append(ids, id)
-	}
-	if e = rows.Err(); e != nil {
-		rows.Close()
-		return Page{}, e
-	}
-	rows.Close()
+	defer rows.Close()
 	var out Page
-	for _, id := range ids {
-		m, x := r.get(c, r.pool, id, true, false)
-		if x != nil {
-			return Page{}, x
+	for rows.Next() {
+		var m Match
+		if e = scanMatch(rows, &m); e != nil {
+			return Page{}, fmt.Errorf("scanning public match: %w", e)
 		}
 		out.Matches = append(out.Matches, m)
 	}
+	if e = rows.Err(); e != nil {
+		return Page{}, fmt.Errorf("listing public matches: %w", e)
+	}
 	if len(out.Matches) > f.Limit {
-		out.NextCursor = out.Matches[f.Limit-1].ID
 		out.Matches = out.Matches[:f.Limit]
+		last := out.Matches[f.Limit-1]
+		out.NextCursor = cursor.Encode(last.StartAt, last.ID)
 	}
 	return out, nil
 }
@@ -893,8 +889,14 @@ type rowQuerier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
+const matchColumns = `m.id,m.host_id,m.title,m.description,m.venue_id,m.venue_name,m.venue_address,m.venue_area,m.venue_time_zone,m.court,m.start_at,m.end_at,m.format,m.style,m.rules,m.min_level,m.max_level,m.capacity,m.fee_minor,m.currency,m.join_mode,m.host_plays,m.court_attested,m.court_attested_at,m.status,m.created_at,m.updated_at,m.deposit_minor,m.payment_recipient,m.payment_instructions,m.payment_instruction_version,m.cancellation_policy_version,(SELECT count(*) FROM matches.participations p LEFT JOIN matches.holds h ON h.participation_id=p.id WHERE p.match_id=m.id AND (p.status='JOINED' OR (p.status='AWAITING_PAYMENT' AND h.status='HELD' AND h.expires_at>now())))`
+
+func scanMatch(row pgx.Row, m *Match) error {
+	return row.Scan(&m.ID, &m.HostID, &m.Title, &m.Description, &m.Venue.ID, &m.Venue.Name, &m.Venue.Address, &m.Venue.Area, &m.Venue.TimeZone, &m.Venue.Court, &m.StartAt, &m.EndAt, &m.Format, &m.Style, &m.Rules, &m.MinLevel, &m.MaxLevel, &m.Capacity, &m.FeeMinor, &m.Currency, &m.JoinMode, &m.HostPlays, &m.CourtAttested, &m.CourtAttestedAt, &m.Status, &m.CreatedAt, &m.UpdatedAt, &m.DepositMinor, &m.PaymentRecipient, &m.PaymentInstructions, &m.PaymentInstructionVersion, &m.CancellationPolicyVersion, &m.Occupied)
+}
+
 func (r *PostgresRepository) get(c context.Context, q rowQuerier, mid string, public, lock bool) (Match, error) {
-	sql := `SELECT m.id,m.host_id,m.title,m.description,m.venue_id,m.venue_name,m.venue_address,m.venue_area,m.venue_time_zone,m.court,m.start_at,m.end_at,m.format,m.style,m.rules,m.min_level,m.max_level,m.capacity,m.fee_minor,m.currency,m.join_mode,m.host_plays,m.court_attested,m.court_attested_at,m.status,m.created_at,m.updated_at,m.deposit_minor,m.payment_recipient,m.payment_instructions,m.payment_instruction_version,m.cancellation_policy_version,(SELECT count(*) FROM matches.participations p LEFT JOIN matches.holds h ON h.participation_id=p.id WHERE p.match_id=m.id AND (p.status='JOINED' OR (p.status='AWAITING_PAYMENT' AND h.status='HELD' AND h.expires_at>now()))) FROM matches.matches m WHERE m.id=$1`
+	sql := `SELECT ` + matchColumns + ` FROM matches.matches m WHERE m.id=$1`
 	if public {
 		sql += ` AND m.status IN('OPEN','FULL')`
 	}
@@ -902,7 +904,7 @@ func (r *PostgresRepository) get(c context.Context, q rowQuerier, mid string, pu
 		sql += ` FOR UPDATE OF m`
 	}
 	var m Match
-	e := q.QueryRow(c, sql, mid).Scan(&m.ID, &m.HostID, &m.Title, &m.Description, &m.Venue.ID, &m.Venue.Name, &m.Venue.Address, &m.Venue.Area, &m.Venue.TimeZone, &m.Venue.Court, &m.StartAt, &m.EndAt, &m.Format, &m.Style, &m.Rules, &m.MinLevel, &m.MaxLevel, &m.Capacity, &m.FeeMinor, &m.Currency, &m.JoinMode, &m.HostPlays, &m.CourtAttested, &m.CourtAttestedAt, &m.Status, &m.CreatedAt, &m.UpdatedAt, &m.DepositMinor, &m.PaymentRecipient, &m.PaymentInstructions, &m.PaymentInstructionVersion, &m.CancellationPolicyVersion, &m.Occupied)
+	e := scanMatch(q.QueryRow(c, sql, mid), &m)
 	if errors.Is(e, pgx.ErrNoRows) {
 		if public {
 			return Match{}, ErrNotOpen

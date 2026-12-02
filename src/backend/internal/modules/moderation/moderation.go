@@ -6,6 +6,7 @@ import (
 	"badmintonhub/internal/platform/id"
 	"context"
 	"errors"
+	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"strings"
@@ -96,6 +97,31 @@ func (s *Service) Blocked(ctx context.Context, a, b string) (bool, error) {
 	var blocked bool
 	e := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM moderation.blocks WHERE active AND ((blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)))`, a, b).Scan(&blocked)
 	return blocked, e
+}
+
+// BlockedAny reports which of others have an active block with actor in either
+// direction, using a single query.
+func (s *Service) BlockedAny(ctx context.Context, actor string, others []string) (map[string]bool, error) {
+	blocked := map[string]bool{}
+	if len(others) == 0 {
+		return blocked, nil
+	}
+	rows, e := s.pool.Query(ctx, `SELECT DISTINCT CASE WHEN blocker_id=$1 THEN blocked_id ELSE blocker_id END FROM moderation.blocks WHERE active AND ((blocker_id=$1 AND blocked_id = ANY($2)) OR (blocked_id=$1 AND blocker_id = ANY($2)))`, actor, others)
+	if e != nil {
+		return nil, fmt.Errorf("checking blocks: %w", e)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var other string
+		if e = rows.Scan(&other); e != nil {
+			return nil, fmt.Errorf("scanning block: %w", e)
+		}
+		blocked[other] = true
+	}
+	if e = rows.Err(); e != nil {
+		return nil, fmt.Errorf("checking blocks: %w", e)
+	}
+	return blocked, nil
 }
 func (s *Service) Report(ctx context.Context, c Case) (Case, error) {
 	c.SubjectType = strings.ToUpper(strings.TrimSpace(c.SubjectType))

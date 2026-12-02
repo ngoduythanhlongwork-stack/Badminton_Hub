@@ -42,7 +42,7 @@ type CandidateProvider interface {
 	RecommendationCandidates(context.Context, string, int) ([]Candidate, error)
 }
 type InteractionPolicy interface {
-	Blocked(context.Context, string, string) (bool, error)
+	BlockedAny(context.Context, string, []string) (map[string]bool, error)
 }
 type Item struct {
 	MatchID string    `json:"matchId"`
@@ -93,18 +93,13 @@ func (s *Service) Recommend(ctx context.Context, player string) (Result, error) 
 	if err != nil {
 		return Result{}, err
 	}
-	items := make([]Item, 0, len(candidates))
-	candidateByID := make(map[string]Candidate, len(candidates))
-	for _, candidate := range candidates {
-		if s.policy != nil {
-			blocked, e := s.policy.Blocked(ctx, player, candidate.HostID)
-			if e != nil {
-				return Result{}, e
-			}
-			if blocked {
-				continue
-			}
-		}
+	visibleCandidates, err := s.excludeBlocked(ctx, player, candidates, hostIDs)
+	if err != nil {
+		return Result{}, err
+	}
+	items := make([]Item, 0, len(visibleCandidates))
+	candidateByID := make(map[string]Candidate, len(visibleCandidates))
+	for _, candidate := range visibleCandidates {
 		reliability := reliabilities[candidate.HostID]
 		if reliability == "" {
 			reliability = "NEW"
@@ -201,6 +196,22 @@ func calculateScore(p Profile, c Candidate, hostReliability string, collectReaso
 	trust := map[string]float64{"RELIABLE": 100, "GOOD": 80, "NEEDS_IMPROVEMENT": 40, "NEW": 70}[hostReliability]
 	add(5, trust, reasonIf(hostReliability == "RELIABLE", "RELIABLE_HOST"))
 	return weighted / total, reasons
+}
+func (s *Service) excludeBlocked(ctx context.Context, player string, candidates []Candidate, hostIDs []string) ([]Candidate, error) {
+	if s.policy == nil || len(hostIDs) == 0 {
+		return candidates, nil
+	}
+	blocked, err := s.policy.BlockedAny(ctx, player, hostIDs)
+	if err != nil {
+		return nil, err
+	}
+	visible := make([]Candidate, 0, len(candidates))
+	for _, candidate := range candidates {
+		if !blocked[candidate.HostID] {
+			visible = append(visible, candidate)
+		}
+	}
+	return visible, nil
 }
 func (s *Service) recordExposure(ctx context.Context, player string, candidateCount int, result Result) error {
 	idValue, _ := id.New()

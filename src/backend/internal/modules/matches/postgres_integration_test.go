@@ -231,3 +231,40 @@ func TestPublishedCapacityCannotDropBelowOccupied(t *testing.T) {
 		t.Fatalf("updated=%+v error=%v", updated, err)
 	}
 }
+
+func TestPublicListOrdersByStartAndPaginates(t *testing.T) {
+	r := integrationRepo(t)
+	ctx := context.Background()
+	base := time.Now().UTC().Truncate(time.Second)
+	host := "b1000000-0000-4000-8000-000000000001"
+	// Created out of start order on purpose; ids sort opposite to start time.
+	seededOpen(t, r, "b2000000-0000-4000-8000-000000000001", host, base.Add(72*time.Hour), base.Add(73*time.Hour), 4)
+	hostPlays := Match{ID: "b2000000-0000-4000-8000-000000000002", HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: base.Add(24 * time.Hour), EndAt: base.Add(25 * time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, HostPlays: true, CourtAttested: true, CourtAttestedAt: base, Status: StatusDraft, CreatedAt: base, UpdatedAt: base}
+	if _, e := r.Create(ctx, hostPlays); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := r.Publish(ctx, host, hostPlays.ID, base); e != nil {
+		t.Fatal(e)
+	}
+	seededOpen(t, r, "b2000000-0000-4000-8000-000000000003", host, base.Add(48*time.Hour), base.Add(49*time.Hour), 4)
+	first, e := r.PublicList(ctx, Filters{Limit: 2})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(first.Matches) != 2 || first.Matches[0].ID != "b2000000-0000-4000-8000-000000000002" || first.Matches[1].ID != "b2000000-0000-4000-8000-000000000003" || first.NextCursor == "" {
+		t.Fatalf("first page = %+v", first)
+	}
+	if first.Matches[0].Occupied != 1 || first.Matches[1].Occupied != 0 {
+		t.Fatalf("occupied = %d, %d", first.Matches[0].Occupied, first.Matches[1].Occupied)
+	}
+	second, e := r.PublicList(ctx, Filters{Limit: 2, Cursor: first.NextCursor})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(second.Matches) != 1 || second.Matches[0].ID != "b2000000-0000-4000-8000-000000000001" || second.NextCursor != "" {
+		t.Fatalf("second page = %+v", second)
+	}
+	if _, e = r.PublicList(ctx, Filters{Limit: 2, Cursor: "abc"}); !errors.Is(e, ErrInvalid) {
+		t.Fatalf("garbage cursor error = %v", e)
+	}
+}

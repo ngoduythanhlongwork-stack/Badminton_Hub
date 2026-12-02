@@ -1,6 +1,7 @@
 package recommendations
 
 import (
+	"context"
 	"reflect"
 	"sort"
 	"testing"
@@ -57,4 +58,36 @@ func sortItems(items []Item) {
 		}
 		return items[i].MatchID < items[j].MatchID
 	})
+}
+
+type countingPolicy struct {
+	calls   int
+	blocked map[string]bool
+}
+
+func (p *countingPolicy) BlockedAny(_ context.Context, _ string, others []string) (map[string]bool, error) {
+	p.calls++
+	out := map[string]bool{}
+	for _, other := range others {
+		if p.blocked[other] {
+			out[other] = true
+		}
+	}
+	return out, nil
+}
+
+func TestRecommendChecksBlocksOnce(t *testing.T) {
+	policy := &countingPolicy{blocked: map[string]bool{"host-b": true}}
+	s := &Service{policy: policy}
+	candidates := []Candidate{{ID: "m1", HostID: "host-a"}, {ID: "m2", HostID: "host-b"}, {ID: "m3", HostID: "host-a"}}
+	visible, err := s.excludeBlocked(context.Background(), "player", candidates, []string{"host-a", "host-b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy.calls != 1 {
+		t.Fatalf("calls = %d, want 1", policy.calls)
+	}
+	if len(visible) != 2 || visible[0].ID != "m1" || visible[1].ID != "m3" {
+		t.Fatalf("visible = %+v", visible)
+	}
 }
