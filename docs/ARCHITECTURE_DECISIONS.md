@@ -159,6 +159,13 @@ Commands whose retry could duplicate an effect require `Idempotency-Key` and sto
 the transaction boundary owned by their module. These endpoint-specific stores are added with the
 owning slice, not as a generic repository in Slice 0.
 
+Amendment — 2026-12-02: the machine-readable contract is [`docs/api/openapi.json`](api/openapi.json)
+(OpenAPI 3.1, `/api/v1` routes only; health and metrics endpoints are not part of it). Each
+operation's `operationId` equals the Go handler method name, and `ErrorBody.error.code` lists every
+error code the HTTP layer can emit. `internal/httpapi/openapi_test.go` guards drift: it fails when a
+registered route, an `operationId`, an error code or a `$ref` differs between the code and the file.
+Web types are generated from this file, so change it in the same commit as the route or schema.
+
 ## ADR-015 — Module-owned forward SQL migrations
 
 Status: **Accepted — 2026-10-04**

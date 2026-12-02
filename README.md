@@ -20,6 +20,8 @@ Read these documents before changing product behavior:
 6. [`docs/specs/README.md`](docs/specs/README.md) — PO-approved business specifications, decisions and acceptance traceability.
 7. [`docs/BACKEND_IMPLEMENTATION_PLAN.md`](docs/BACKEND_IMPLEMENTATION_PLAN.md) — backend vertical slices, technical gates and Definition of Done.
 
+The HTTP API contract is [`docs/api/openapi.json`](docs/api/openapi.json) (OpenAPI 3.1, `/api/v1`); `go test ./internal/httpapi` fails when it drifts from the registered routes.
+
 If documents conflict, use this order: `PRD` for MVP behavior, `PRODUCT_BLUEPRINT` for product intent, then `ROADMAP`. Record any intentional change as a new architecture/product decision; do not silently widen scope.
 
 ## Repository layout
