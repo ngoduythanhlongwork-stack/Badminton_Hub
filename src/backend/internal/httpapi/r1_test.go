@@ -1,9 +1,13 @@
 package httpapi
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"badmintonhub/internal/modules/matches"
@@ -66,5 +70,28 @@ func TestR1DomainErrorIsStableAndSafe(t *testing.T) {
 	}
 	if response.Code != http.StatusConflict || body.Error.Code != "schedule_conflict" {
 		t.Fatalf("status=%d body=%+v", response.Code, body)
+	}
+}
+
+func TestUnhandledDomainErrorIsLoggedButNotLeaked(t *testing.T) {
+	var logs bytes.Buffer
+	routes := R1Routes{Logger: slog.New(slog.NewJSONHandler(&logs, nil))}
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/matches", nil)
+	response := httptest.NewRecorder()
+	routes.writeDomainError(response, request, errors.New("pgx: connection reset"))
+	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "pgx") {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(logs.String(), "pgx: connection reset") || !strings.Contains(logs.String(), `"path":"/api/v1/matches"`) {
+		t.Fatalf("logs=%s", logs.String())
+	}
+}
+
+func TestKnownDomainErrorIsNotLogged(t *testing.T) {
+	var logs bytes.Buffer
+	routes := R1Routes{Logger: slog.New(slog.NewJSONHandler(&logs, nil))}
+	routes.writeDomainError(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), matches.ErrFull)
+	if logs.Len() != 0 {
+		t.Fatalf("logs=%s", logs.String())
 	}
 }

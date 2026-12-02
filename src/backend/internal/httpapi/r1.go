@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"strconv"
@@ -33,6 +34,7 @@ type R1Routes struct {
 	Moderation      *moderation.Service
 	Recommendations *recommendations.Service
 	Measurement     *recommendations.Measurement
+	Logger          *slog.Logger
 }
 
 func (routes R1Routes) Register(mux *http.ServeMux) {
@@ -767,6 +769,12 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 		status, code, message = http.StatusForbidden, "forbidden", "Bạn không có quyền thực hiện thao tác này."
 	case errors.Is(err, identity.ErrInvalidInput), errors.Is(err, players.ErrInvalidProfile), errors.Is(err, venues.ErrInvalid), errors.Is(err, matches.ErrInvalid), errors.Is(err, payments.ErrInvalid), errors.Is(err, notifications.ErrInvalid), errors.Is(err, communication.ErrInvalid), errors.Is(err, moderation.ErrInvalid):
 		status, code, message = http.StatusBadRequest, "validation_failed", "Dữ liệu gửi lên không hợp lệ."
+	default:
+		logger := routes.Logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.Error("unhandled domain error", "request_id", RequestID(r.Context()), "method", r.Method, "path", r.URL.Path, "error", err.Error())
 	}
 	WriteError(w, r, status, code, message)
 }
