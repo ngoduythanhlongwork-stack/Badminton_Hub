@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"badmintonhub/internal/platform/clock"
+	"badmintonhub/internal/platform/cursor"
 	"badmintonhub/internal/platform/id"
 	"context"
 	"errors"
@@ -301,4 +302,111 @@ func null(v string) any {
 		return nil
 	}
 	return v
+}
+
+// CasePage is one keyset page of cases ordered by created_at, id.
+type CasePage struct {
+	Items      []Case
+	NextCursor string
+}
+
+type AuditEntry struct {
+	ActorID, Action, BeforeState, AfterState, Reason string
+	CreatedAt                                        time.Time
+}
+
+type CaseDetail struct {
+	Case  Case
+	Audit []AuditEntry
+}
+
+// ListCases pages the moderation queue. An empty status returns every case;
+// limit defaults to 20 and is capped at 100.
+func (s *Service) ListCases(ctx context.Context, status string, limit int, pageCursor string) (CasePage, error) {
+	if status != "" && !oneOf(status, "SUBMITTED", "IN_REVIEW", "DECIDED", "RESOLVED", "REOPENED") {
+		return CasePage{}, ErrInvalid
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	var after *time.Time
+	var afterID string
+	if pageCursor != "" {
+		at, cursorID, err := cursor.Decode(pageCursor)
+		if err != nil {
+			return CasePage{}, ErrInvalid
+		}
+		after, afterID = &at, cursorID
+	}
+	rows, err := s.pool.Query(ctx, `SELECT id::text,subject_type,subject_id::text,reporter_id::text,coalesce(target_actor_id::text,''),reason,description,coalesce(evidence_ref,''),status,coalesce(linked_case_id::text,''),coalesce(assignee_id::text,''),decision,created_at,updated_at FROM moderation.cases WHERE ($1='' OR status=$1) AND ($2::timestamptz IS NULL OR (created_at,id::text)>($2,$3::text)) ORDER BY created_at,id LIMIT $4`, status, after, afterID, limit+1)
+	if err != nil {
+		return CasePage{}, err
+	}
+	defer rows.Close()
+	items := []Case{}
+	for rows.Next() {
+		var c Case
+		if err = rows.Scan(&c.ID, &c.SubjectType, &c.SubjectID, &c.ReporterID, &c.TargetActorID, &c.Reason, &c.Description, &c.EvidenceRef, &c.Status, &c.LinkedCaseID, &c.AssigneeID, &c.Decision, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			return CasePage{}, err
+		}
+		items = append(items, c)
+	}
+	if err = rows.Err(); err != nil {
+		return CasePage{}, err
+	}
+	page := CasePage{Items: items}
+	if len(items) > limit {
+		page.Items = items[:limit]
+		last := page.Items[limit-1]
+		page.NextCursor = cursor.Encode(last.CreatedAt, last.ID)
+	}
+	return page, nil
+}
+
+// CaseDetail returns one case with its audit trail, oldest entry first.
+func (s *Service) CaseDetail(ctx context.Context, caseID string) (CaseDetail, error) {
+	if !validUUID(caseID) {
+		return CaseDetail{}, ErrNotFound
+	}
+	c, err := caseByID(ctx, s.pool, caseID, false)
+	if err != nil {
+		return CaseDetail{}, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT actor_id::text,action,before_state,after_state,reason,created_at FROM moderation.case_audit WHERE case_id=$1 ORDER BY created_at,id`, caseID)
+	if err != nil {
+		return CaseDetail{}, err
+	}
+	defer rows.Close()
+	entries := []AuditEntry{}
+	for rows.Next() {
+		var a AuditEntry
+		if err = rows.Scan(&a.ActorID, &a.Action, &a.BeforeState, &a.AfterState, &a.Reason, &a.CreatedAt); err != nil {
+			return CaseDetail{}, err
+		}
+		entries = append(entries, a)
+	}
+	if err = rows.Err(); err != nil {
+		return CaseDetail{}, err
+	}
+	return CaseDetail{Case: c, Audit: entries}, nil
+}
+
+func validUUID(v string) bool {
+	if len(v) != 36 {
+		return false
+	}
+	for i, r := range v {
+		switch {
+		case i == 8 || i == 13 || i == 18 || i == 23:
+			if r != '-' {
+				return false
+			}
+		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
+			return false
+		}
+	}
+	return true
 }

@@ -21,6 +21,8 @@ func (routes R1Routes) registerR3(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/me/blocks", routes.auth(http.HandlerFunc(routes.listBlocks)))
 	mux.Handle("PUT /api/v1/me/blocks/{accountID}", routes.auth(http.HandlerFunc(routes.blockAccount)))
 	mux.Handle("DELETE /api/v1/me/blocks/{accountID}", routes.auth(http.HandlerFunc(routes.unblockAccount)))
+	mux.Handle("GET /api/v1/admin/moderation/cases", routes.auth(http.HandlerFunc(routes.listCases)))
+	mux.Handle("GET /api/v1/admin/moderation/cases/{caseID}", routes.auth(http.HandlerFunc(routes.caseDetail)))
 	mux.Handle("POST /api/v1/admin/moderation/cases/{caseID}/assign", routes.auth(http.HandlerFunc(routes.assignCase)))
 	mux.Handle("POST /api/v1/admin/moderation/cases/{caseID}/decide", routes.auth(http.HandlerFunc(routes.decideCase)))
 	mux.Handle("POST /api/v1/moderation/cases/{caseID}/appeal", routes.auth(http.HandlerFunc(routes.appealCase)))
@@ -131,6 +133,38 @@ func (routes R1Routes) unblockAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+func (routes R1Routes) listCases(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFromContext(r.Context())
+	if !routes.requireAdmin(w, r, p.AccountID) {
+		return
+	}
+	limit, ok := pageLimit(w, r)
+	if !ok {
+		return
+	}
+	page, e := routes.Moderation.ListCases(r.Context(), r.URL.Query().Get("status"), limit, r.URL.Query().Get("cursor"))
+	if e != nil {
+		routes.writeDomainError(w, r, e)
+		return
+	}
+	writeJSON(w, map[string]any{"items": page.Items, "nextCursor": page.NextCursor})
+}
+func (routes R1Routes) caseDetail(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFromContext(r.Context())
+	if !routes.requireAdmin(w, r, p.AccountID) {
+		return
+	}
+	detail, e := routes.Moderation.CaseDetail(r.Context(), r.PathValue("caseID"))
+	if e != nil {
+		routes.writeDomainError(w, r, e)
+		return
+	}
+	audit := make([]map[string]any, 0, len(detail.Audit))
+	for _, entry := range detail.Audit {
+		audit = append(audit, map[string]any{"actorId": entry.ActorID, "action": entry.Action, "beforeState": entry.BeforeState, "afterState": entry.AfterState, "reason": entry.Reason, "createdAt": entry.CreatedAt})
+	}
+	writeJSON(w, map[string]any{"case": detail.Case, "audit": audit})
 }
 func (routes R1Routes) assignCase(w http.ResponseWriter, r *http.Request) {
 	p, _ := PrincipalFromContext(r.Context())

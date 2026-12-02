@@ -57,6 +57,9 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 
 	mux.Handle("POST /api/v1/organizer-applications", routes.auth(http.HandlerFunc(routes.applyOrganizer)))
 	mux.Handle("POST /api/v1/admin/organizer-applications/{applicationID}/review", routes.auth(http.HandlerFunc(routes.reviewOrganizer)))
+	mux.Handle("GET /api/v1/admin/organizer-applications", routes.auth(http.HandlerFunc(routes.listOrganizerApplications)))
+	mux.Handle("POST /api/v1/admin/accounts/{accountID}/state", routes.auth(http.HandlerFunc(routes.setAccountState)))
+	mux.Handle("GET /api/v1/admin/venues", routes.auth(http.HandlerFunc(routes.listManagedVenues)))
 	mux.Handle("POST /api/v1/admin/organizers/{accountID}/revoke", routes.auth(http.HandlerFunc(routes.revokeOrganizer)))
 
 	mux.HandleFunc("GET /api/v1/venues", routes.listVenues)
@@ -392,6 +395,67 @@ func (routes R1Routes) reviewOrganizer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// pageLimit reads ?limit=; it defaults to 20 and must be within 1..100.
+func pageLimit(w http.ResponseWriter, r *http.Request) (int, bool) {
+	limit, ok := queryInt(r, "limit", 20)
+	if !ok {
+		WriteError(w, r, http.StatusBadRequest, "validation_failed", "Giới hạn phải từ 1 đến 100.")
+	}
+	return limit, ok
+}
+
+func (routes R1Routes) listOrganizerApplications(w http.ResponseWriter, r *http.Request) {
+	limit, ok := pageLimit(w, r)
+	if !ok {
+		return
+	}
+	principal, _ := PrincipalFromContext(r.Context())
+	page, err := routes.Identity.ListOrganizerApplications(r.Context(), principal.AccountID, r.URL.Query().Get("status"), limit, r.URL.Query().Get("cursor"))
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	items := make([]map[string]any, 0, len(page.Items))
+	for _, application := range page.Items {
+		items = append(items, organizerResponse(application))
+	}
+	writeJSON(w, map[string]any{"items": items, "nextCursor": page.NextCursor})
+}
+
+func (routes R1Routes) setAccountState(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		State     string `json:"state"`
+		Rationale string `json:"rationale"`
+	}
+	if !DecodeJSON(w, r, &body) {
+		return
+	}
+	principal, _ := PrincipalFromContext(r.Context())
+	if err := routes.Identity.SetAccountState(r.Context(), r.PathValue("accountID"), principal.AccountID, identity.AccountState(body.State), body.Rationale); err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (routes R1Routes) listManagedVenues(w http.ResponseWriter, r *http.Request) {
+	limit, ok := pageLimit(w, r)
+	if !ok {
+		return
+	}
+	principal, _ := PrincipalFromContext(r.Context())
+	page, err := routes.Venues.ListManaged(r.Context(), principal.AccountID, venues.Status(r.URL.Query().Get("status")), limit, r.URL.Query().Get("cursor"))
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	items := make([]map[string]any, 0, len(page.Venues))
+	for _, venue := range page.Venues {
+		items = append(items, venueResponse(venue))
+	}
+	writeJSON(w, map[string]any{"items": items, "nextCursor": page.NextCursor})
 }
 
 func (routes R1Routes) revokeOrganizer(w http.ResponseWriter, r *http.Request) {

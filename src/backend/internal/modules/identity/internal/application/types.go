@@ -105,6 +105,12 @@ type OrganizerApplication struct {
 	ReviewRationale string
 }
 
+// OrganizerApplicationPage is one keyset page ordered by submitted_at, id.
+type OrganizerApplicationPage struct {
+	Items      []OrganizerApplication
+	NextCursor string
+}
+
 type RegisterRequest struct{ Email, Password, SourceKey string }
 type LoginRequest struct{ Email, Password, SourceKey string }
 type OrganizerRequest struct{ AccountID, Reason, Contact string }
@@ -139,6 +145,9 @@ type Store interface {
 	OrganizerApplication(context.Context, string) (OrganizerApplication, error)
 	LatestOrganizerApplication(context.Context, string) (OrganizerApplication, error)
 	ActivePermissions(context.Context, string) ([]PermissionGrant, error)
+	// ListOrganizerApplications returns up to limit rows ordered by (submitted_at, id)
+	// strictly after the keyset position when after is non-nil. An empty status means all.
+	ListOrganizerApplications(ctx context.Context, status string, after *time.Time, afterID string, limit int) ([]OrganizerApplication, error)
 	ReviewOrganizerApplication(context.Context, OrganizerApplication, *PermissionGrant) error
 	SetAccountState(context.Context, string, AccountState, string, string, time.Time) error
 	BootstrapAdmin(context.Context, string, string, time.Time) error
