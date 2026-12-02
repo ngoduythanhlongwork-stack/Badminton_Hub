@@ -81,6 +81,16 @@ Set DATABASE_URL and REDIS_URL using the local values above or your own services
 The API connects to PostgreSQL and Redis; `GET /ready` checks their availability.
 See [backend setup and verification](src/backend/README.md). Never commit credentials.
 
+### End-to-end tests
+
+Registration is limited to 10 per hour per source; forgot-password to 30 requests per hour per source
+and one request per 60 seconds for each (email, source) pair. Every local request comes from `127.0.0.1`. For end-to-end runs,
+start the API with `$env:TRUSTED_PROXY_CIDRS="127.0.0.0/8"` and have each test worker send a distinct
+`X-Forwarded-For` address outside `127.0.0.0/8` (for example `198.51.100.N`), so workers get separate
+rate-limit sources. Use unique emails per run
+(for example with a run ID), because the forgot-password gap and the limits are stored in PostgreSQL
+and survive API restarts.
+
 ## Current status
 
 Business specification 1.0 is PO-approved. Backend R3 is verified through `/api/v1`: the complete

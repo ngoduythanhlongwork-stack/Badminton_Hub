@@ -210,6 +210,15 @@ maintenance pass. `badminton_outbox_pending`, `badminton_outbox_dead` and
 and `OutboxBacklogStale` alerts. Logs carry message ID, topic and attempt only, never payloads or
 handler error text (ADR-010).
 
+Note — 2026-12-02: the API constructs its worker with `MaxAttempts: 20`. The default backoff starts at
+1 second, doubles and is capped at 5 minutes, so a message that keeps failing is retried after attempts
+1–19: 511 seconds for attempts 1–9 plus 10 × 300 seconds, about 58.5 minutes (plus poll interval and
+handler time) before it is dead-lettered. This covers a relay outage or an SMTP credential fixed after
+the first deploy. A handler may lengthen one retry by returning `outbox.RetryAfter(err, delay)`; the
+worker then waits the longer of that delay and its own backoff, and claiming, leases, attempt counting
+and dead-lettering are unchanged. Notification email uses it to space its three attempts about 1 and
+10 minutes apart (ADR-017).
+
 ## ADR-017 — Independent paid-join lifecycles and transactional notification
 
 Status: **Accepted — 2026-10-05**
@@ -257,8 +266,18 @@ Both endpoints record attempts in `identity.action_attempts` inside one transact
 advisory lock on action, subject and source, so concurrent requests cannot exceed the limit.
 `forgot-password` allows 5 attempts per 24 hours and at least 60 seconds apart for each
 (normalized email, source) pair, and also counts unknown emails so the limit does not reveal which
-accounts exist. `register` allows 10 attempts per hour per source. Exceeding a limit returns HTTP 429
+accounts exist. `forgot-password` also allows at most 30 requests per hour per source across all
+emails (pending product confirmation), so one source cannot spray reset mail at many addresses.
+`register` allows 10 attempts per hour per source. Exceeding a limit returns HTTP 429
 `rate_limited`. Redis is not involved; PostgreSQL stays authoritative.
+
+Note — 2026-12-02: with `TRUSTED_PROXY_CIDRS` empty behind a proxy or the Next.js BFF (whose server
+is then the API's TCP peer), every caller shares one source key: after 10 sign-ups in an hour
+registration returns 429 for everyone, and the per-source forgot-password cap is shared too. The API
+logs a startup warning when `APP_ENV=production` and the list is empty, but does not fail, because a
+deployment with no proxy is legitimate. The maintenance loop deletes `identity.action_attempts` rows
+older than 48 hours (the longest window is 24 hours), so the canonical emails they hold are not kept
+indefinitely.
 
 ## ADR-020 — SMTP email delivery and production guard
 
@@ -279,8 +298,10 @@ releases the outbox worker. Subjects use RFC 2047 encoding and bodies are UTF-8 
 Mailpit from `infra/compose.yaml` (SMTP `localhost:1025`, inbox `http://localhost:8025`).
 
 Delivery is at-least-once (ADR-016): a redelivered outbox message can send a duplicate. `Message-ID`
-is derived from the idempotency key so duplicates are recognisable. Credentials, tokens and message
-bodies are never logged (ADR-010).
+is `<id@domain>`, where `domain` is the domain of `EMAIL_FROM` and `id` is the outbox message ID for
+identity mail or the notification ID for notification mail, so a redelivery of the same message
+carries the same header and duplicates are recognisable. Credentials, tokens and message bodies are
+never logged (ADR-010).
 
 ## Open decisions
 

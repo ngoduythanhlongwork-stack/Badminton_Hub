@@ -91,16 +91,20 @@ Commands that may duplicate effects require `Idempotency-Key`.
 Post-R3 hardening adds Admin review correction backed by a decided Moderation case, one appeal within
 seven days by the reporter/target, correction-aware trust revisions, whitelisted interaction events,
 funnel reporting and retention cleanup. Apply migrations 14–15 before deploying these routes.
+Pilot hardening adds migration 16 (`identity.action_attempts`, the forgot-password and registration
+rate limits) and migration 17 (outbox dead-lettering). The current binary requires both: run
+`go run ./cmd/migrate` before starting it.
 
 Paid matches keep participation, hold and money states independent. A Player transfer report does
 not confirm receipt or joining. Hosts acknowledge actual receipts; Matches then rechecks the live
 hold, capacity and schedule. Payment instructions/evidence are returned only to the payer, payee or
 an authorized future case workflow. Refunds remain open until the Player confirms or disputes them.
 
-The API maintenance loop expires holds, completes matches after `end+24h`, marks unresolved
-attendance as `UNKNOWN`, marks 48-hour refunds overdue and dispatches due 24h/2h reminders.
-PostgreSQL remains authoritative when Redis is unavailable. Local development uses an
-in-memory capture adapter for notification email; select and verify a production provider before pilot.
+The API maintenance loop runs every minute. It expires holds, completes matches after `end+24h`, marks
+unresolved attendance as `UNKNOWN`, marks 48-hour refunds overdue, dispatches due 24h/2h reminders,
+applies analytics retention, purges processed outbox messages older than 30 days and deletes
+`identity.action_attempts` rows older than 48 hours (the longest rate-limit window is 24 hours).
+PostgreSQL remains authoritative when Redis is unavailable.
 
 Operational telemetry is available at `GET /metrics` in Prometheus text format. It intentionally omits route,
 account and payload labels. Production configuration rejects disabled PostgreSQL TLS, an HTTP public origin and
@@ -109,8 +113,19 @@ staging benchmark procedures.
 
 Verification/reset delivery uses the PostgreSQL outbox. The database stores only token hashes and
 non-secret delivery metadata; the worker derives the bearer from `IDENTITY_TOKEN_SECRET` only while
-calling the email adapter. Development uses an in-memory capture adapter. Select and verify a
-production email provider before pilot deployment.
+calling the email adapter.
+
+Email delivery is chosen by `EMAIL_DELIVERY` (ADR-020). `capture`, the default outside production,
+keeps identity and notification email in memory for tests. `smtp` sends through the stdlib SMTP
+adapter configured by `SMTP_HOST`, `SMTP_PORT` (default 587, STARTTLS), `SMTP_USERNAME`,
+`SMTP_PASSWORD` and `EMAIL_FROM`; links in the mail are built from `WEB_BASE_URL`. Locally, point it at
+Mailpit from `infra/compose.yaml` (`SMTP_HOST=localhost`, `SMTP_PORT=1025`, inbox
+`http://localhost:8025`). With `APP_ENV=production` the API refuses to start unless
+`EMAIL_DELIVERY=smtp`, `SMTP_HOST`, `EMAIL_FROM` and an HTTPS `WEB_BASE_URL` are set, and the
+adapter refuses to send unless the relay offers STARTTLS. A failed verification or reset email is
+retried by the outbox worker (up to 20 attempts, about 58 minutes) before it is dead-lettered; a
+notification email is tried three times, about 1 and 10 minutes apart, and then abandoned without
+affecting the in-app notification. See `docs/OPERATIONS_RUNBOOK.md`.
 
 After the first account is verified, an operator can grant the initial audited Admin permissions
 exactly once:
