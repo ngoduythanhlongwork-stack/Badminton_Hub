@@ -102,8 +102,9 @@ an authorized future case workflow. Refunds remain open until the Player confirm
 
 The API maintenance loop runs every minute. It expires holds, completes matches after `end+24h`, marks
 unresolved attendance as `UNKNOWN`, marks 48-hour refunds overdue, dispatches due 24h/2h reminders,
-applies analytics retention, purges processed outbox messages older than 30 days and deletes
-`identity.action_attempts` rows older than 48 hours (the longest rate-limit window is 24 hours).
+applies analytics retention, purges processed outbox messages older than 30 days, deletes
+`identity.action_attempts` rows older than 48 hours (the longest rate-limit window is 24 hours) and
+`identity.login_failures` rows older than 24 hours (the lockout window is 15 minutes).
 PostgreSQL remains authoritative when Redis is unavailable.
 
 Operational telemetry is available at `GET /metrics` in Prometheus text format. It intentionally omits route,

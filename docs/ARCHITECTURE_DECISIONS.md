@@ -277,7 +277,8 @@ registration returns 429 for everyone, and the per-source forgot-password cap is
 logs a startup warning when `APP_ENV=production` and the list is empty, but does not fail, because a
 deployment with no proxy is legitimate. The maintenance loop deletes `identity.action_attempts` rows
 older than 48 hours (the longest window is 24 hours), so the canonical emails they hold are not kept
-indefinitely.
+indefinitely. For the same reason it deletes `identity.login_failures` rows older than 24 hours (the
+lockout window is 15 minutes); failures against unknown emails are otherwise never cleared.
 
 ## ADR-020 — SMTP email delivery and production guard
 

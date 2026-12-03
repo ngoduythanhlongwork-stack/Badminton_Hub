@@ -46,6 +46,10 @@ Never log SMTP credentials, tokens or message bodies.
   dead-lettered. Notification email is tried three times, about 1 and 10 minutes apart, then marked `ABANDONED` with
   one `notification email abandoned` warning carrying only the notification ID and attempt; the in-app
   notification is unaffected.
+- A verification or reset message whose link has expired by the time it is sent (verification links last 24 hours,
+  reset links 30 minutes) is completed without sending and logged once as `identity email skipped: link expired
+  before delivery` with the message ID and kind. After an outage longer than 30 minutes, reset emails queued during it
+  are dropped this way, and so are requeued dead letters: the user has to request a new reset.
 
 ## Health, metrics and alerts
 
