@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -39,6 +40,48 @@ func TestRequireAuth(t *testing.T) {
 			handler.ServeHTTP(response, request)
 			if response.Code != tc.status {
 				t.Fatalf("status=%d, want %d", response.Code, tc.status)
+			}
+		})
+	}
+}
+
+func TestOptionalAuth(t *testing.T) {
+	authenticator := AuthenticateFunc(func(_ context.Context, token string) (Principal, error) {
+		if token != "valid-token" {
+			return Principal{}, errors.New("invalid")
+		}
+		return Principal{AccountID: "account-1"}, nil
+	})
+	for _, tc := range []struct {
+		name, header string
+		status       int
+		principal    bool
+	}{
+		{"guest", "", http.StatusNoContent, false},
+		{"valid", "Bearer valid-token", http.StatusNoContent, true},
+		{"invalid", "Bearer invalid", http.StatusUnauthorized, false},
+		{"wrong scheme", "Basic abc", http.StatusUnauthorized, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ran := false
+			handler := OptionalAuth(authenticator, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				ran = true
+				if _, ok := PrincipalFromContext(r.Context()); ok != tc.principal {
+					t.Fatalf("principal present=%v, want %v", ok, tc.principal)
+				}
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			request := httptest.NewRequest(http.MethodGet, "/", nil)
+			if tc.header != "" {
+				request.Header.Set("Authorization", tc.header)
+			}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != tc.status || ran != (tc.status == http.StatusNoContent) {
+				t.Fatalf("status=%d ran=%v", response.Code, ran)
+			}
+			if tc.status == http.StatusUnauthorized && !strings.Contains(response.Body.String(), "invalid_access_token") {
+				t.Fatalf("body=%s", response.Body.String())
 			}
 		})
 	}

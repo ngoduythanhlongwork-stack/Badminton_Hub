@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"net"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,6 +20,7 @@ import (
 	"badmintonhub/internal/modules/players"
 	"badmintonhub/internal/modules/recommendations"
 	"badmintonhub/internal/modules/venues"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type R1Routes struct {
@@ -33,6 +34,8 @@ type R1Routes struct {
 	Moderation      *moderation.Service
 	Recommendations *recommendations.Service
 	Measurement     *recommendations.Measurement
+	Logger          *slog.Logger
+	ClientIP        ClientIPResolver
 }
 
 func (routes R1Routes) Register(mux *http.ServeMux) {
@@ -45,6 +48,9 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/forgot-password", routes.forgotPassword)
 	mux.HandleFunc("POST /api/v1/auth/reset-password", routes.resetPassword)
 
+	mux.Handle("GET /api/v1/me", routes.auth(http.HandlerFunc(routes.me)))
+	mux.Handle("GET /api/v1/me/organizer-application", routes.auth(http.HandlerFunc(routes.myOrganizerApplication)))
+	mux.Handle("GET /api/v1/matches/{matchID}/participation", routes.auth(http.HandlerFunc(routes.myParticipation)))
 	mux.Handle("GET /api/v1/me/onboarding", routes.auth(http.HandlerFunc(routes.getOnboarding)))
 	mux.Handle("PUT /api/v1/me/onboarding", routes.auth(http.HandlerFunc(routes.saveOnboarding)))
 	mux.Handle("POST /api/v1/me/onboarding/complete", routes.auth(http.HandlerFunc(routes.completeOnboarding)))
@@ -52,6 +58,9 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 
 	mux.Handle("POST /api/v1/organizer-applications", routes.auth(http.HandlerFunc(routes.applyOrganizer)))
 	mux.Handle("POST /api/v1/admin/organizer-applications/{applicationID}/review", routes.auth(http.HandlerFunc(routes.reviewOrganizer)))
+	mux.Handle("GET /api/v1/admin/organizer-applications", routes.auth(http.HandlerFunc(routes.listOrganizerApplications)))
+	mux.Handle("POST /api/v1/admin/accounts/{accountID}/state", routes.auth(http.HandlerFunc(routes.setAccountState)))
+	mux.Handle("GET /api/v1/admin/venues", routes.auth(http.HandlerFunc(routes.listManagedVenues)))
 	mux.Handle("POST /api/v1/admin/organizers/{accountID}/revoke", routes.auth(http.HandlerFunc(routes.revokeOrganizer)))
 
 	mux.HandleFunc("GET /api/v1/venues", routes.listVenues)
@@ -63,7 +72,7 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 	mux.Handle("PUT /api/v1/venues/{venueID}/managers/{managerID}", routes.auth(http.HandlerFunc(routes.assignVenueManager)))
 
 	mux.HandleFunc("GET /api/v1/matches", routes.listMatches)
-	mux.HandleFunc("GET /api/v1/matches/{matchID}", routes.matchDetail)
+	mux.Handle("GET /api/v1/matches/{matchID}", routes.optionalAuth(http.HandlerFunc(routes.matchDetail)))
 	mux.Handle("POST /api/v1/matches", routes.auth(http.HandlerFunc(routes.createMatch)))
 	mux.Handle("PUT /api/v1/matches/{matchID}", routes.auth(http.HandlerFunc(routes.updateMatch)))
 	mux.Handle("POST /api/v1/matches/{matchID}/publish", routes.auth(http.HandlerFunc(routes.publishMatch)))
@@ -75,14 +84,22 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 	routes.registerR3(mux)
 }
 
-func (routes R1Routes) auth(next http.Handler) http.Handler {
-	return RequireAuth(AuthenticateFunc(func(ctx context.Context, token string) (Principal, error) {
+func (routes R1Routes) authenticator() Authenticator {
+	return AuthenticateFunc(func(ctx context.Context, token string) (Principal, error) {
 		account, err := routes.Identity.Authenticate(ctx, token)
 		if err != nil {
 			return Principal{}, err
 		}
 		return Principal{AccountID: account.ID}, nil
-	}), next)
+	})
+}
+
+func (routes R1Routes) auth(next http.Handler) http.Handler {
+	return RequireAuth(routes.authenticator(), next)
+}
+
+func (routes R1Routes) optionalAuth(next http.Handler) http.Handler {
+	return OptionalAuth(routes.authenticator(), next)
 }
 
 type credentialsRequest struct {
@@ -108,7 +125,7 @@ func (routes R1Routes) register(w http.ResponseWriter, r *http.Request) {
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
-	account, err := routes.Identity.Register(r.Context(), identity.RegisterRequest{Email: body.Email, Password: body.Password, SourceKey: sourceKey(r)})
+	account, err := routes.Identity.Register(r.Context(), identity.RegisterRequest{Email: body.Email, Password: body.Password, SourceKey: routes.sourceKey(r)})
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return
@@ -136,7 +153,7 @@ func (routes R1Routes) resendVerification(w http.ResponseWriter, r *http.Request
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
-	if err := routes.Identity.ResendVerification(r.Context(), body.Email, sourceKey(r)); err != nil {
+	if err := routes.Identity.ResendVerification(r.Context(), body.Email, routes.sourceKey(r)); err != nil {
 		routes.writeDomainError(w, r, err)
 		return
 	}
@@ -148,7 +165,7 @@ func (routes R1Routes) login(w http.ResponseWriter, r *http.Request) {
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
-	tokens, err := routes.Identity.Login(r.Context(), identity.LoginRequest{Email: body.Email, Password: body.Password, SourceKey: sourceKey(r)})
+	tokens, err := routes.Identity.Login(r.Context(), identity.LoginRequest{Email: body.Email, Password: body.Password, SourceKey: routes.sourceKey(r)})
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return
@@ -185,7 +202,7 @@ func (routes R1Routes) forgotPassword(w http.ResponseWriter, r *http.Request) {
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
-	if err := routes.Identity.ForgotPassword(r.Context(), body.Email); err != nil {
+	if err := routes.Identity.ForgotPassword(r.Context(), body.Email, routes.sourceKey(r)); err != nil {
 		routes.writeDomainError(w, r, err)
 		return
 	}
@@ -204,6 +221,45 @@ func (routes R1Routes) resetPassword(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (routes R1Routes) me(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	account, err := routes.Identity.Account(r.Context(), principal.AccountID)
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	grants, err := routes.Identity.Permissions(r.Context(), principal.AccountID)
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	permissions := make([]map[string]any, 0, len(grants))
+	for _, grant := range grants {
+		permissions = append(permissions, map[string]any{"permission": grant.Permission, "scopeType": grant.ScopeType, "scopeId": grant.ScopeID})
+	}
+	writeJSON(w, map[string]any{"account": accountResponse(account), "permissions": permissions})
+}
+
+func (routes R1Routes) myOrganizerApplication(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	application, err := routes.Identity.MyOrganizerApplication(r.Context(), principal.AccountID)
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	writeJSON(w, organizerResponse(application))
+}
+
+func (routes R1Routes) myParticipation(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	participation, err := routes.Matches.MyParticipation(r.Context(), principal.AccountID, r.PathValue("matchID"))
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	writeJSON(w, participationResponse(participation))
+}
+
 func accountResponse(account identity.Account) map[string]any {
 	return map[string]any{"id": account.ID, "email": account.Email, "state": account.State, "emailVerifiedAt": account.EmailVerifiedAt}
 }
@@ -212,12 +268,8 @@ func tokensResponse(tokens identity.Tokens) map[string]any {
 	return map[string]any{"accessToken": tokens.AccessToken, "accessExpiresAt": tokens.AccessExpiresAt, "refreshToken": tokens.RefreshToken, "refreshExpiresAt": tokens.RefreshExpiresAt}
 }
 
-func sourceKey(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	sum := sha256.Sum256([]byte(strings.TrimSpace(host)))
+func (routes R1Routes) sourceKey(r *http.Request) string {
+	sum := sha256.Sum256([]byte(routes.ClientIP.ClientIP(r)))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -352,6 +404,67 @@ func (routes R1Routes) reviewOrganizer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// pageLimit reads ?limit=; it defaults to 20 and must be within 1..100.
+func pageLimit(w http.ResponseWriter, r *http.Request) (int, bool) {
+	limit, ok := queryInt(r, "limit", 20)
+	if !ok {
+		WriteError(w, r, http.StatusBadRequest, "validation_failed", "Giới hạn phải từ 1 đến 100.")
+	}
+	return limit, ok
+}
+
+func (routes R1Routes) listOrganizerApplications(w http.ResponseWriter, r *http.Request) {
+	limit, ok := pageLimit(w, r)
+	if !ok {
+		return
+	}
+	principal, _ := PrincipalFromContext(r.Context())
+	page, err := routes.Identity.ListOrganizerApplications(r.Context(), principal.AccountID, r.URL.Query().Get("status"), limit, r.URL.Query().Get("cursor"))
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	items := make([]map[string]any, 0, len(page.Items))
+	for _, application := range page.Items {
+		items = append(items, organizerResponse(application))
+	}
+	writeJSON(w, map[string]any{"items": items, "nextCursor": page.NextCursor})
+}
+
+func (routes R1Routes) setAccountState(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		State     string `json:"state"`
+		Rationale string `json:"rationale"`
+	}
+	if !DecodeJSON(w, r, &body) {
+		return
+	}
+	principal, _ := PrincipalFromContext(r.Context())
+	if err := routes.Identity.SetAccountState(r.Context(), r.PathValue("accountID"), principal.AccountID, identity.AccountState(body.State), body.Rationale); err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (routes R1Routes) listManagedVenues(w http.ResponseWriter, r *http.Request) {
+	limit, ok := pageLimit(w, r)
+	if !ok {
+		return
+	}
+	principal, _ := PrincipalFromContext(r.Context())
+	page, err := routes.Venues.ListManaged(r.Context(), principal.AccountID, venues.Status(r.URL.Query().Get("status")), limit, r.URL.Query().Get("cursor"))
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	items := make([]map[string]any, 0, len(page.Venues))
+	for _, venue := range page.Venues {
+		items = append(items, venueResponse(venue))
+	}
+	writeJSON(w, map[string]any{"items": items, "nextCursor": page.NextCursor})
 }
 
 func (routes R1Routes) revokeOrganizer(w http.ResponseWriter, r *http.Request) {
@@ -653,7 +766,11 @@ func (routes R1Routes) listMatches(w http.ResponseWriter, r *http.Request) {
 }
 
 func (routes R1Routes) matchDetail(w http.ResponseWriter, r *http.Request) {
-	match, err := routes.Matches.Detail(r.Context(), r.PathValue("matchID"))
+	viewerID := ""
+	if principal, ok := PrincipalFromContext(r.Context()); ok {
+		viewerID = principal.AccountID
+	}
+	match, err := routes.Matches.Detail(r.Context(), viewerID, r.PathValue("matchID"))
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return
@@ -743,7 +860,7 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 		status, code, message = http.StatusUnprocessableEntity, "adult_eligibility_required", "Pilot chỉ dành cho người chơi từ 18 tuổi."
 	case errors.Is(err, players.ErrDateOfBirthFixed):
 		status, code, message = http.StatusConflict, "date_of_birth_locked", "Ngày sinh sau khi hoàn tất onboarding chỉ có thể sửa qua quy trình hỗ trợ."
-	case errors.Is(err, players.ErrNotFound), errors.Is(err, venues.ErrNotFound), errors.Is(err, venues.ErrNotPublished), errors.Is(err, matches.ErrNotFound), errors.Is(err, payments.ErrNotFound), errors.Is(err, notifications.ErrNotFound), errors.Is(err, moderation.ErrNotFound):
+	case errors.Is(err, identity.ErrNotFound), errors.Is(err, players.ErrNotFound), errors.Is(err, venues.ErrNotFound), errors.Is(err, venues.ErrNotPublished), errors.Is(err, matches.ErrNotFound), errors.Is(err, payments.ErrNotFound), errors.Is(err, notifications.ErrNotFound), errors.Is(err, moderation.ErrNotFound):
 		status, code, message = http.StatusNotFound, "not_found", "Không tìm thấy dữ liệu yêu cầu."
 	case errors.Is(err, matches.ErrFull):
 		status, code, message = http.StatusConflict, "match_full", "Kèo đã hết chỗ."
@@ -767,6 +884,36 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 		status, code, message = http.StatusForbidden, "forbidden", "Bạn không có quyền thực hiện thao tác này."
 	case errors.Is(err, identity.ErrInvalidInput), errors.Is(err, players.ErrInvalidProfile), errors.Is(err, venues.ErrInvalid), errors.Is(err, matches.ErrInvalid), errors.Is(err, payments.ErrInvalid), errors.Is(err, notifications.ErrInvalid), errors.Is(err, communication.ErrInvalid), errors.Is(err, moderation.ErrInvalid):
 		status, code, message = http.StatusBadRequest, "validation_failed", "Dữ liệu gửi lên không hợp lệ."
+	case isInvalidTextRepresentation(err):
+		// A malformed id or cursor reached a typed column. The text is
+		// attacker-chosen, so only the route and SQLSTATE are logged (ADR-010).
+		status, code, message = http.StatusBadRequest, "validation_failed", "Dữ liệu gửi lên không hợp lệ."
+		routes.logger().Warn("malformed input rejected by database", "method", r.Method, "route", r.Pattern, "sqlstate", invalidTextRepresentation)
+	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
+		// The client went away; nothing on the server failed.
+		status, code, message = statusClientClosedRequest, "request_cancelled", "Yêu cầu đã bị hủy."
+		routes.logger().Debug("request cancelled by client", "method", r.Method, "route", r.Pattern)
+	default:
+		routes.logger().Error("unhandled domain error", "request_id", RequestID(r.Context()), "method", r.Method, "path", r.URL.Path, "error", err.Error())
 	}
 	WriteError(w, r, status, code, message)
+}
+
+// statusClientClosedRequest is the de-facto status for a request the client
+// abandoned before the response was written.
+const statusClientClosedRequest = 499
+
+// invalidTextRepresentation is PostgreSQL SQLSTATE 22P02.
+const invalidTextRepresentation = "22P02"
+
+func isInvalidTextRepresentation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == invalidTextRepresentation
+}
+
+func (routes R1Routes) logger() *slog.Logger {
+	if routes.Logger == nil {
+		return slog.Default()
+	}
+	return routes.Logger
 }

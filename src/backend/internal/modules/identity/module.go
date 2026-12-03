@@ -16,25 +16,26 @@ import (
 )
 
 type (
-	Service                = application.Service
-	Account                = application.Account
-	AccountState           = application.AccountState
-	Tokens                 = application.Tokens
-	EmailMessage           = application.EmailMessage
-	EmailSender            = application.EmailSender
-	PasswordHasher         = application.PasswordHasher
-	Eligibility            = application.Eligibility
-	OrganizerEligibility   = application.OrganizerEligibility
-	Permission             = application.Permission
-	PermissionQuery        = application.PermissionQuery
-	PermissionGrant        = application.PermissionGrant
-	OrganizerApplication   = application.OrganizerApplication
-	RegisterRequest        = application.RegisterRequest
-	LoginRequest           = application.LoginRequest
-	OrganizerRequest       = application.OrganizerRequest
-	ReviewOrganizerRequest = application.ReviewOrganizerRequest
-	RevokeOrganizerRequest = application.RevokeOrganizerRequest
-	BootstrapAdminRequest  = application.BootstrapAdminRequest
+	Service                  = application.Service
+	Account                  = application.Account
+	AccountState             = application.AccountState
+	Tokens                   = application.Tokens
+	EmailMessage             = application.EmailMessage
+	EmailSender              = application.EmailSender
+	PasswordHasher           = application.PasswordHasher
+	Eligibility              = application.Eligibility
+	OrganizerEligibility     = application.OrganizerEligibility
+	Permission               = application.Permission
+	PermissionQuery          = application.PermissionQuery
+	PermissionGrant          = application.PermissionGrant
+	OrganizerApplication     = application.OrganizerApplication
+	OrganizerApplicationPage = application.OrganizerApplicationPage
+	RegisterRequest          = application.RegisterRequest
+	LoginRequest             = application.LoginRequest
+	OrganizerRequest         = application.OrganizerRequest
+	ReviewOrganizerRequest   = application.ReviewOrganizerRequest
+	RevokeOrganizerRequest   = application.RevokeOrganizerRequest
+	BootstrapAdminRequest    = application.BootstrapAdminRequest
 )
 
 const (
@@ -58,6 +59,7 @@ var (
 	ErrAccountUnavailable = application.ErrAccountUnavailable
 	ErrForbidden          = application.ErrForbidden
 	ErrConflict           = application.ErrConflict
+	ErrNotFound           = application.ErrNotFound
 )
 
 type Config struct {

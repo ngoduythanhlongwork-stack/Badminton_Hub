@@ -40,8 +40,10 @@ func (f *fakeRepo) Publish(context.Context, string, string, time.Time) (Match, e
 	f.published = true
 	return Match{}, nil
 }
-func (f *fakeRepo) PublicList(context.Context, Filters) (Page, error)   { return Page{}, nil }
-func (f *fakeRepo) PublicDetail(context.Context, string) (Match, error) { return f.match, nil }
+func (f *fakeRepo) PublicList(context.Context, Filters) (Page, error) { return Page{}, nil }
+func (f *fakeRepo) PublicDetail(context.Context, string, string) (Match, error) {
+	return f.match, nil
+}
 func (f *fakeRepo) Participation(context.Context, string) (Participation, error) {
 	return Participation{MatchID: "m", PlayerID: "p", Status: ParticipationRequested}, nil
 }

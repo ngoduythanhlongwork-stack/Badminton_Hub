@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -19,6 +20,14 @@ type Config struct {
 	RedisURL            string
 	IdentityTokenSecret string
 	DependencyTimeout   time.Duration
+	TrustedProxies      []netip.Prefix
+	EmailDelivery       string
+	SMTPHost            string
+	SMTPPort            int
+	SMTPUsername        string
+	SMTPPassword        string
+	EmailFrom           string
+	WebBaseURL          string
 }
 
 func Load() (Config, error) {
@@ -81,7 +90,58 @@ func Load() (Config, error) {
 		}
 		timeout = parsed
 	}
-	return Config{Environment: environment, HTTPAddr: addr, PublicBaseURL: strings.TrimRight(publicBaseURL, "/"), DatabaseURL: databaseURL, RedisURL: redisURL, IdentityTokenSecret: identityTokenSecret, DependencyTimeout: timeout}, nil
+	var trustedProxies []netip.Prefix
+	for _, item := range strings.Split(os.Getenv("TRUSTED_PROXY_CIDRS"), ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		prefix, err := netip.ParsePrefix(item)
+		if err != nil {
+			return Config{}, fmt.Errorf("TRUSTED_PROXY_CIDRS must be a comma-separated list of CIDR ranges: %w", err)
+		}
+		trustedProxies = append(trustedProxies, prefix.Masked())
+	}
+	emailDelivery := strings.ToLower(strings.TrimSpace(os.Getenv("EMAIL_DELIVERY")))
+	if emailDelivery == "" && environment != "production" {
+		emailDelivery = "capture"
+	}
+	if emailDelivery != "capture" && emailDelivery != "smtp" {
+		return Config{}, fmt.Errorf("EMAIL_DELIVERY must be capture or smtp")
+	}
+	if environment == "production" && emailDelivery != "smtp" {
+		return Config{}, fmt.Errorf("EMAIL_DELIVERY must be smtp in production")
+	}
+	smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST"))
+	emailFrom := strings.TrimSpace(os.Getenv("EMAIL_FROM"))
+	smtpPort := 587
+	if value := strings.TrimSpace(os.Getenv("SMTP_PORT")); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 65535 {
+			return Config{}, fmt.Errorf("SMTP_PORT must be between 1 and 65535")
+		}
+		smtpPort = parsed
+	}
+	if emailDelivery == "smtp" {
+		if smtpHost == "" {
+			return Config{}, fmt.Errorf("SMTP_HOST is required when EMAIL_DELIVERY=smtp")
+		}
+		if emailFrom == "" {
+			return Config{}, fmt.Errorf("EMAIL_FROM is required when EMAIL_DELIVERY=smtp")
+		}
+	}
+	webBaseURL := strings.TrimSpace(os.Getenv("WEB_BASE_URL"))
+	if webBaseURL == "" {
+		webBaseURL = "http://localhost:3000"
+	}
+	webURL, err := url.Parse(webBaseURL)
+	if err != nil || webURL.Host == "" || webURL.User != nil || webURL.RawQuery != "" || webURL.Fragment != "" || (webURL.Scheme != "http" && webURL.Scheme != "https") || strings.TrimRight(webURL.Path, "/") != "" {
+		return Config{}, fmt.Errorf("WEB_BASE_URL must be an HTTP(S) origin without a path")
+	}
+	if environment == "production" && webURL.Scheme != "https" {
+		return Config{}, fmt.Errorf("WEB_BASE_URL must use HTTPS in production")
+	}
+	return Config{Environment: environment, HTTPAddr: addr, PublicBaseURL: strings.TrimRight(publicBaseURL, "/"), DatabaseURL: databaseURL, RedisURL: redisURL, IdentityTokenSecret: identityTokenSecret, DependencyTimeout: timeout, TrustedProxies: trustedProxies, EmailDelivery: emailDelivery, SMTPHost: smtpHost, SMTPPort: smtpPort, SMTPUsername: os.Getenv("SMTP_USERNAME"), SMTPPassword: os.Getenv("SMTP_PASSWORD"), EmailFrom: emailFrom, WebBaseURL: strings.TrimRight(webBaseURL, "/")}, nil
 }
 
 func validURL(value string, schemes ...string) bool {

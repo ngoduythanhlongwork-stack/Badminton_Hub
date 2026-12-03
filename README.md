@@ -20,6 +20,8 @@ Read these documents before changing product behavior:
 6. [`docs/specs/README.md`](docs/specs/README.md) — PO-approved business specifications, decisions and acceptance traceability.
 7. [`docs/BACKEND_IMPLEMENTATION_PLAN.md`](docs/BACKEND_IMPLEMENTATION_PLAN.md) — backend vertical slices, technical gates and Definition of Done.
 
+The HTTP API contract is [`docs/api/openapi.json`](docs/api/openapi.json) (OpenAPI 3.1, `/api/v1`); `go test ./internal/httpapi` fails when it drifts from the registered routes.
+
 If documents conflict, use this order: `PRD` for MVP behavior, `PRODUCT_BLUEPRINT` for product intent, then `ROADMAP`. Record any intentional change as a new architecture/product decision; do not silently widen scope.
 
 ## Repository layout
@@ -66,12 +68,28 @@ Default local URLs:
 - API health: `http://localhost:5080/health`
 - PostgreSQL: `localhost:54320` (container port `5432`)
 - Redis: `localhost:6379`
+- Mailpit (development email inbox): `http://localhost:8025`, SMTP `localhost:1025`
+
+To receive verification and reset emails locally, set `EMAIL_DELIVERY=smtp`, `SMTP_HOST=localhost`,
+`SMTP_PORT=1025`, `EMAIL_FROM=no-reply@badmintonhub.local` and `WEB_BASE_URL=http://localhost:3000`
+(see `.env.example`), then open `http://localhost:8025`. Without `EMAIL_DELIVERY=smtp` the API only
+captures email in memory.
 
 The Go API reads process environment variables, not `.env` files automatically.
 For example, set `$env:HTTP_ADDR="127.0.0.1:5080"` before starting the API.
 Set DATABASE_URL and REDIS_URL using the local values above or your own services.
 The API connects to PostgreSQL and Redis; `GET /ready` checks their availability.
 See [backend setup and verification](src/backend/README.md). Never commit credentials.
+
+### End-to-end tests
+
+Registration is limited to 10 per hour per source; forgot-password to 30 requests per hour per source
+and one request per 60 seconds for each (email, source) pair. Every local request comes from `127.0.0.1`. For end-to-end runs,
+start the API with `$env:TRUSTED_PROXY_CIDRS="127.0.0.0/8"` and have each test worker send a distinct
+`X-Forwarded-For` address outside `127.0.0.0/8` (for example `198.51.100.N`), so workers get separate
+rate-limit sources. Use unique emails per run
+(for example with a run ID), because the forgot-password gap and the limits are stored in PostgreSQL
+and survive API restarts.
 
 ## Current status
 

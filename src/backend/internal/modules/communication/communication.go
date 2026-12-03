@@ -2,6 +2,7 @@ package communication
 
 import (
 	"badmintonhub/internal/platform/clock"
+	"badmintonhub/internal/platform/cursor"
 	"badmintonhub/internal/platform/id"
 	"context"
 	"crypto/sha256"
@@ -91,13 +92,33 @@ func (s *Service) Send(ctx context.Context, actor, matchID, key, body string) (M
 	}
 	return message, nil
 }
-func (s *Service) List(ctx context.Context, actor, matchID string, limit int) ([]Message, error) {
+
+// Page is one page of room messages in ascending time order. NextCursor points
+// at messages older than the first message of the page; it is empty on the
+// oldest page.
+type Page struct {
+	Messages   []Message
+	NextCursor string
+}
+
+// List returns the newest limit messages (oldest first within the page). A
+// cursor from a previous page continues towards older messages.
+func (s *Service) List(ctx context.Context, actor, matchID string, limit int, pageCursor string) (Page, error) {
+	var before *time.Time
+	var beforeID string
+	if pageCursor != "" {
+		at, cursorID, err := cursor.Decode(pageCursor)
+		if err != nil {
+			return Page{}, ErrInvalid
+		}
+		before, beforeID = &at, cursorID
+	}
 	a, err := s.access.RoomAccess(ctx, actor, matchID)
 	if err != nil {
-		return nil, err
+		return Page{}, err
 	}
 	if !a.CanRead {
-		return nil, ErrForbidden
+		return Page{}, ErrForbidden
 	}
 	if limit <= 0 || limit > 100 {
 		limit = 50
@@ -106,20 +127,33 @@ func (s *Service) List(ctx context.Context, actor, matchID string, limit int) ([
 	if a.ReadThrough != nil {
 		cutoff = *a.ReadThrough
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id,match_id,sender_id,body,created_at FROM communication.messages WHERE match_id=$1 AND created_at<=$2 AND moderation_state='VISIBLE' ORDER BY created_at,id LIMIT $3`, matchID, cutoff, limit)
+	rows, err := s.pool.Query(ctx, `SELECT id::text,match_id::text,sender_id::text,body,created_at FROM communication.messages WHERE match_id=$1 AND created_at<=$2 AND moderation_state='VISIBLE' AND ($3::timestamptz IS NULL OR (created_at,id::text)<($3,$4::text)) ORDER BY created_at DESC,id::text DESC LIMIT $5`, matchID, cutoff, before, beforeID, limit+1)
 	if err != nil {
-		return nil, err
+		return Page{}, fmt.Errorf("listing room messages: %w", err)
 	}
 	defer rows.Close()
-	var result []Message
+	newestFirst := make([]Message, 0, limit+1)
 	for rows.Next() {
 		var m Message
 		if err = rows.Scan(&m.ID, &m.MatchID, &m.SenderID, &m.Body, &m.CreatedAt); err != nil {
-			return nil, err
+			return Page{}, fmt.Errorf("scanning room message: %w", err)
 		}
-		result = append(result, m)
+		newestFirst = append(newestFirst, m)
 	}
-	return result, rows.Err()
+	if err = rows.Err(); err != nil {
+		return Page{}, fmt.Errorf("listing room messages: %w", err)
+	}
+	page := Page{}
+	if len(newestFirst) > limit {
+		newestFirst = newestFirst[:limit]
+		oldest := newestFirst[limit-1]
+		page.NextCursor = cursor.Encode(oldest.CreatedAt, oldest.ID)
+	}
+	page.Messages = make([]Message, 0, len(newestFirst))
+	for i := len(newestFirst) - 1; i >= 0; i-- {
+		page.Messages = append(page.Messages, newestFirst[i])
+	}
+	return page, nil
 }
 
 type rowQuerier interface {

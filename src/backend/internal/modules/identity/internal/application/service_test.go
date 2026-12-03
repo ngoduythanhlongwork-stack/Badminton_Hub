@@ -50,6 +50,9 @@ func (f *fakeStore) CompleteLoginAttempt(_ context.Context, _, _ string, _ time.
 	f.loginSucceeded = succeeded
 	return f.loginAllowed, nil
 }
+func (f *fakeStore) CheckAndRecordAction(context.Context, string, string, string, int, time.Duration, time.Duration, time.Time) error {
+	return nil
+}
 func (f *fakeStore) RotateRefresh(context.Context, []byte, SessionRecord, time.Time) (Account, time.Time, error) {
 	return f.account, f.rotatedExpiry, nil
 }
@@ -84,7 +87,7 @@ func TestCanonicalEmailOnlyTrimsAndFoldsCase(t *testing.T) {
 func TestRegisterPersistsCanonicalEmailAndMetadataOnlyObligation(t *testing.T) {
 	store := &fakeStore{}
 	service := newTestService(t, store, &fakeHasher{})
-	account, err := service.Register(context.Background(), RegisterRequest{Email: " User+tag@Example.COM ", Password: "long-enough-password"})
+	account, err := service.Register(context.Background(), RegisterRequest{Email: " User+tag@Example.COM ", Password: "long-enough-password", SourceKey: "test-source"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,6 +96,38 @@ func TestRegisterPersistsCanonicalEmailAndMetadataOnlyObligation(t *testing.T) {
 	}
 	if store.obligation.TokenID == "" || store.obligation.AccountID == "" || store.obligation.Purpose != "VERIFY_EMAIL" {
 		t.Fatalf("obligation=%+v", store.obligation)
+	}
+}
+
+func TestRegisterAcceptsOnlyAddressesTheMailerCanDeliver(t *testing.T) {
+	for email, wantOK := range map[string]bool{
+		"a..b@example.com":               false,
+		"a,b@example.com":                false,
+		"a;b@example.com":                false,
+		".a@example.com":                 false,
+		"a@example..com":                 false,
+		`"victim"@example.com`:           false,
+		"<victim@example.com>":           false,
+		"ngườichơi@example.com":          false,
+		"user@exämple.com":               false,
+		"user@example.com":               true,
+		"first.last+tag@sub.example.com": true,
+	} {
+		store := &fakeStore{}
+		service := newTestService(t, store, &fakeHasher{})
+		account, err := service.Register(context.Background(), RegisterRequest{Email: email, Password: "long-enough-password", SourceKey: "test-source"})
+		if wantOK {
+			if err != nil || account.Email != email {
+				t.Errorf("%q: account=%+v err=%v, want accepted", email, account, err)
+			}
+			continue
+		}
+		if !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("%q: err=%v, want ErrInvalidInput", email, err)
+		}
+		if store.created.ID != "" {
+			t.Errorf("%q: account persisted despite rejection", email)
+		}
 	}
 }
 

@@ -1,12 +1,23 @@
 package metrics
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestHTTPMetricsExtraIsWrittenLast(t *testing.T) {
+	metrics := &HTTP{Extra: func(w io.Writer) { _, _ = io.WriteString(w, "badminton_extra 7\n") }}
+	response := httptest.NewRecorder()
+	metrics.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	body := response.Body.String()
+	if !strings.HasSuffix(body, "badminton_extra 7\n") || !strings.Contains(body, "badminton_http_requests_total 0") {
+		t.Fatalf("unexpected body %s", body)
+	}
+}
 
 func TestHTTPMetrics(t *testing.T) {
 	metrics := &HTTP{}

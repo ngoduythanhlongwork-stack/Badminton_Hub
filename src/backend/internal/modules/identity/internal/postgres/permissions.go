@@ -78,6 +78,49 @@ func (s *Store) OrganizerApplication(ctx context.Context, applicationID string) 
 	return a, err
 }
 
+func (s *Store) LatestOrganizerApplication(ctx context.Context, accountID string) (application.OrganizerApplication, error) {
+	var a application.OrganizerApplication
+	err := s.pool.QueryRow(ctx, `SELECT id,account_id,reason,contact,status,submitted_at,COALESCE(reviewed_by::text,''),reviewed_at,COALESCE(review_rationale,'') FROM identity.organizer_applications WHERE account_id=$1 ORDER BY submitted_at DESC,id DESC LIMIT 1`, accountID).Scan(&a.ID, &a.AccountID, &a.Reason, &a.Contact, &a.Status, &a.SubmittedAt, &a.ReviewedBy, &a.ReviewedAt, &a.ReviewRationale)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a, application.ErrNotFound
+	}
+	return a, err
+}
+
+func (s *Store) ListOrganizerApplications(ctx context.Context, status string, after *time.Time, afterID string, limit int) ([]application.OrganizerApplication, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id,account_id,reason,contact,status,submitted_at,COALESCE(reviewed_by::text,''),reviewed_at,COALESCE(review_rationale,'') FROM identity.organizer_applications WHERE ($1='' OR status=$1) AND ($2::timestamptz IS NULL OR (submitted_at,id)>($2,$3)) ORDER BY submitted_at,id LIMIT $4`, status, after, afterID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []application.OrganizerApplication{}
+	for rows.Next() {
+		var a application.OrganizerApplication
+		if err = rows.Scan(&a.ID, &a.AccountID, &a.Reason, &a.Contact, &a.Status, &a.SubmittedAt, &a.ReviewedBy, &a.ReviewedAt, &a.ReviewRationale); err != nil {
+			return nil, err
+		}
+		items = append(items, a)
+	}
+	return items, rows.Err()
+}
+
+func (s *Store) ActivePermissions(ctx context.Context, accountID string) ([]application.PermissionGrant, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id,account_id,permission,scope_type,scope_id,COALESCE(granted_by::text,''),rationale,granted_at FROM identity.permission_assignments WHERE account_id=$1 AND revoked_at IS NULL ORDER BY permission,scope_type,scope_id`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	grants := []application.PermissionGrant{}
+	for rows.Next() {
+		var g application.PermissionGrant
+		if err = rows.Scan(&g.ID, &g.AccountID, &g.Permission, &g.ScopeType, &g.ScopeID, &g.GrantedBy, &g.Rationale, &g.GrantedAt); err != nil {
+			return nil, err
+		}
+		grants = append(grants, g)
+	}
+	return grants, rows.Err()
+}
+
 func (s *Store) ReviewOrganizerApplication(ctx context.Context, a application.OrganizerApplication, g *application.PermissionGrant) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

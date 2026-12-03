@@ -3,9 +3,13 @@
 package notifications
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,7 +40,7 @@ func notificationIntegrationService(t *testing.T, now time.Time, sender EmailSen
 	if err = runner.Up(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	service, err := NewService(pool, fakeDirectory{email: "player@example.com"}, sender, clock.Fixed{Time: now})
+	service, err := NewService(pool, fakeDirectory{email: "player@example.com"}, sender, clock.Fixed{Time: now}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +63,8 @@ func TestEventRedeliveryCreatesOneObligationPerChannelAndReadIsIdempotent(t *tes
 	if err := service.pool.QueryRow(context.Background(), `SELECT count(*) FROM notifications.notifications WHERE source_event_id='receipt-1'`).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("count=%d error=%v", count, err)
 	}
-	items, err := service.List(context.Background(), "10000000-0000-4000-8000-000000000001", 20)
+	page, err := service.List(context.Background(), "10000000-0000-4000-8000-000000000001", 20, "")
+	items := page.Items
 	if err != nil || len(items) != 1 {
 		t.Fatalf("items=%+v error=%v", items, err)
 	}
@@ -85,15 +90,34 @@ func TestEmailFailureRetriesThreeTimesWithoutChangingInAppOutcome(t *testing.T) 
 	if err := service.pool.QueryRow(context.Background(), `SELECT id FROM notifications.notifications WHERE source_event_id='transfer-1' AND channel='EMAIL'`).Scan(&emailID); err != nil {
 		t.Fatal(err)
 	}
+	var logs bytes.Buffer
+	service.logger = slog.New(slog.NewJSONHandler(&logs, nil))
 	emailPayload, _ := json.Marshal(map[string]string{"notificationId": emailID})
 	handler := service.EmailDeliveryHandler()
-	for attempt := 1; attempt <= 2; attempt++ {
-		if err := handler(context.Background(), outbox.Message{Payload: emailPayload, Attempt: attempt}); err == nil {
+	for attempt, wantDelay := range map[int]time.Duration{1: time.Minute, 2: 10 * time.Minute} {
+		err := handler(context.Background(), outbox.Message{Payload: emailPayload, Attempt: attempt})
+		if err == nil {
 			t.Fatalf("attempt %d unexpectedly succeeded", attempt)
 		}
+		if !errors.Is(err, sender.err) {
+			t.Fatalf("attempt %d error does not wrap the delivery failure: %v", attempt, err)
+		}
+		if delay, ok := outbox.RequestedDelay(err); !ok || delay != wantDelay {
+			t.Fatalf("attempt %d requested delay=%s ok=%v, want %s", attempt, delay, ok, wantDelay)
+		}
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("retryable failures must not log: %s", logs.String())
 	}
 	if err := handler(context.Background(), outbox.Message{Payload: emailPayload, Attempt: 3}); err != nil {
 		t.Fatalf("third attempt should abandon cleanly: %v", err)
+	}
+	logged := logs.String()
+	if strings.Count(logged, "\n") != 1 || !strings.Contains(logged, `"level":"WARN"`) || !strings.Contains(logged, `"notification_id":"`+emailID+`"`) || !strings.Contains(logged, `"attempt":3`) {
+		t.Fatalf("abandonment log=%s", logged)
+	}
+	if strings.Contains(logged, "player@example.com") || strings.Contains(logged, "mail unavailable") || strings.Contains(logged, "Có báo chuyển khoản mới") {
+		t.Fatalf("abandonment log leaks recipient, error or content: %s", logged)
 	}
 	var emailStatus, inAppStatus string
 	if err := service.pool.QueryRow(context.Background(), `SELECT delivery_status FROM notifications.notifications WHERE id=$1`, emailID).Scan(&emailStatus); err != nil {
@@ -141,5 +165,35 @@ func TestReminderEmailOptOutKeepsInAppReminders(t *testing.T) {
 	}
 	if reminderEmail != 0 || reminderInApp != 2 {
 		t.Fatalf("email=%d in_app=%d", reminderEmail, reminderInApp)
+	}
+}
+
+func TestNotificationListPaginates(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	service := notificationIntegrationService(t, now, &CaptureEmailSender{})
+	recipient := "90000000-0000-4000-8000-000000000001"
+	for i := 1; i <= 3; i++ {
+		service.clock = clock.Fixed{Time: now.Add(time.Duration(i) * time.Minute)}
+		payload, _ := json.Marshal(map[string]any{"eventId": fmt.Sprintf("page-%d", i), "kind": "RECEIPT_ACKNOWLEDGED", "recipientId": recipient, "matchId": "91000000-0000-4000-8000-000000000001", "occurredAt": now})
+		if err := service.PaymentEventHandler()(context.Background(), outbox.Message{ID: "page-message", Payload: payload}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := service.List(context.Background(), recipient, 2, "")
+	if err != nil || len(first.Items) != 2 || first.NextCursor == "" {
+		t.Fatalf("first=%+v error=%v", first, err)
+	}
+	if !first.Items[0].CreatedAt.After(first.Items[1].CreatedAt) {
+		t.Fatalf("not newest first: %+v", first.Items)
+	}
+	second, err := service.List(context.Background(), recipient, 2, first.NextCursor)
+	if err != nil || len(second.Items) != 1 || second.NextCursor != "" {
+		t.Fatalf("second=%+v error=%v", second, err)
+	}
+	if !second.Items[0].CreatedAt.Before(first.Items[1].CreatedAt) {
+		t.Fatalf("second page overlaps: %+v", second.Items)
+	}
+	if _, err = service.List(context.Background(), recipient, 2, "garbage"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("garbage cursor err=%v", err)
 	}
 }

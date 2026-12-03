@@ -146,7 +146,19 @@ func (s *Service) recordDeliveryFailure(ctx context.Context, notificationID stri
 		return err
 	}
 	if status == "ABANDONED" {
+		// Only ids and counts: never the recipient, subject or body (ADR-010).
+		s.logger.Warn("notification email abandoned", "notification_id", notificationID, "attempt", attempt)
 		return nil
 	}
-	return fmt.Errorf("email delivery failed: %w", deliveryErr)
+	// D-20 allows three attempts; spacing them lets a relay outage of minutes pass.
+	delay := deliveryRetrySecond
+	if attempt >= 2 {
+		delay = deliveryRetryThird
+	}
+	return outbox.RetryAfter(fmt.Errorf("email delivery failed: %w", deliveryErr), delay)
 }
+
+const (
+	deliveryRetrySecond = time.Minute
+	deliveryRetryThird  = 10 * time.Minute
+)

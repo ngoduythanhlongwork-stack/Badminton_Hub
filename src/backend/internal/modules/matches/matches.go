@@ -169,7 +169,7 @@ type Repository interface {
 	OwnedDraft(context.Context, string, string) (Match, error)
 	Publish(context.Context, string, string, time.Time) (Match, error)
 	PublicList(context.Context, Filters) (Page, error)
-	PublicDetail(context.Context, string) (Match, error)
+	PublicDetail(context.Context, string, string) (Match, error)
 	Participation(context.Context, string) (Participation, error)
 	Join(context.Context, string, string, string, time.Time) (Participation, error)
 	Decide(context.Context, string, string, string, string, ParticipationStatus, string, time.Time) (Participation, error)
@@ -254,6 +254,7 @@ type ParticipantSummary struct {
 type ActivityRepository interface {
 	ListActivity(context.Context, string, string, time.Time, int) ([]ActivityItem, error)
 	ListParticipants(context.Context, string, string) ([]ParticipantSummary, error)
+	LatestParticipation(ctx context.Context, accountID, matchID string) (Participation, error)
 }
 
 type Service struct {
@@ -334,8 +335,8 @@ func (s Service) List(ctx context.Context, f Filters) (Page, error) {
 	}
 	return s.repo.PublicList(ctx, f)
 }
-func (s Service) Detail(ctx context.Context, mid string) (Match, error) {
-	return s.repo.PublicDetail(ctx, mid)
+func (s Service) Detail(ctx context.Context, viewerID, mid string) (Match, error) {
+	return s.repo.PublicDetail(ctx, viewerID, mid)
 }
 func (s Service) Join(ctx context.Context, player, mid, key string) (Participation, error) {
 	if key == "" {
@@ -348,7 +349,7 @@ func (s Service) Join(ctx context.Context, player, mid, key string) (Participati
 	if !pe.Eligible {
 		return Participation{}, ErrForbidden
 	}
-	m, e := s.repo.PublicDetail(ctx, mid)
+	m, e := s.repo.PublicDetail(ctx, "", mid)
 	if e != nil {
 		return Participation{}, e
 	}
@@ -505,7 +506,7 @@ func (s Service) SubmitReview(ctx context.Context, reviewer, matchID, targetPlay
 	if !ok {
 		return Review{}, ErrInvalid
 	}
-	return repo.SubmitReview(ctx, Review{MatchID: matchID, ReviewerID: reviewer, TargetPlayerID: targetPlayerID, MatchQuality: quality, HostRating: hostRating, Tags: tags, SkillFeedback: feedback}, key, s.now().UTC())
+	return repo.SubmitReview(ctx, Review{MatchID: matchID, ReviewerID: reviewer, TargetPlayerID: targetPlayerID, MatchQuality: quality, HostRating: hostRating, Tags: nonNilTags(tags), SkillFeedback: feedback}, key, s.now().UTC())
 }
 
 func (s Service) CorrectReview(ctx context.Context, admin, reviewID, caseID, key string, quality, hostRating int, tags []string, feedback, reason string) (Review, error) {
@@ -517,7 +518,16 @@ func (s Service) CorrectReview(ctx context.Context, admin, reviewID, caseID, key
 	if !ok {
 		return Review{}, ErrInvalid
 	}
-	return repo.CorrectReview(ctx, admin, reviewID, caseID, key, Review{MatchQuality: quality, HostRating: hostRating, Tags: tags, SkillFeedback: feedback}, reason, s.now().UTC())
+	return repo.CorrectReview(ctx, admin, reviewID, caseID, key, Review{MatchQuality: quality, HostRating: hostRating, Tags: nonNilTags(tags), SkillFeedback: feedback}, reason, s.now().UTC())
+}
+
+// nonNilTags stores an omitted tag list as an empty array: the tags columns are
+// NOT NULL and a nil slice is encoded as SQL NULL.
+func nonNilTags(tags []string) []string {
+	if tags == nil {
+		return []string{}
+	}
+	return tags
 }
 
 func validReview(quality, hostRating int, tags []string, feedback string) bool {
@@ -582,6 +592,15 @@ func (s Service) Participants(ctx context.Context, hostID, matchID string) ([]Pa
 		return nil, ErrInvalid
 	}
 	return repo.ListParticipants(ctx, hostID, matchID)
+}
+
+// MyParticipation returns the account's most recent participation in a match, or ErrNotFound.
+func (s Service) MyParticipation(ctx context.Context, accountID, matchID string) (Participation, error) {
+	repo, ok := s.repo.(ActivityRepository)
+	if !ok {
+		return Participation{}, ErrInvalid
+	}
+	return repo.LatestParticipation(ctx, accountID, matchID)
 }
 
 func (s Service) fromDraft(ctx context.Context, host string, d Draft) (Match, error) {

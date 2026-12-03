@@ -25,7 +25,7 @@ func TestComposeAcceptsFutureModuleWithoutPlatformImportingIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 2 || items[0].Owner != "platform" || items[1].Owner != "future" {
+	if len(items) != 3 || items[0].Owner != "platform" || items[1].Version != 17 || items[2].Owner != "future" {
 		t.Fatalf("unexpected composed catalog: %+v", items)
 	}
 }

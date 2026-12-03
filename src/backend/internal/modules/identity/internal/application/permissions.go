@@ -3,7 +3,9 @@ package application
 import (
 	"context"
 	"strings"
+	"time"
 
+	"badmintonhub/internal/platform/cursor"
 	"badmintonhub/internal/platform/id"
 )
 
@@ -19,6 +21,68 @@ func (s *Service) HasPermission(ctx context.Context, query PermissionQuery) (boo
 		return false, nil
 	}
 	return s.store.HasPermission(ctx, query, s.clock.Now().UTC())
+}
+
+// Permissions lists the account's grants that have not been revoked.
+func (s *Service) Permissions(ctx context.Context, accountID string) ([]PermissionGrant, error) {
+	if strings.TrimSpace(accountID) == "" {
+		return nil, ErrInvalidInput
+	}
+	return s.store.ActivePermissions(ctx, accountID)
+}
+
+// MyOrganizerApplication returns the account's most recent application, or ErrNotFound.
+func (s *Service) MyOrganizerApplication(ctx context.Context, accountID string) (OrganizerApplication, error) {
+	if strings.TrimSpace(accountID) == "" {
+		return OrganizerApplication{}, ErrInvalidInput
+	}
+	return s.store.LatestOrganizerApplication(ctx, accountID)
+}
+
+// ListOrganizerApplications pages applications for an admin holding
+// PermissionOrganizerReview at GLOBAL scope. limit defaults to 20 and is capped at 100.
+func (s *Service) ListOrganizerApplications(ctx context.Context, adminID, status string, limit int, pageCursor string) (OrganizerApplicationPage, error) {
+	if strings.TrimSpace(adminID) == "" {
+		return OrganizerApplicationPage{}, ErrInvalidInput
+	}
+	allowed, err := s.HasPermission(ctx, PermissionQuery{AccountID: adminID, Permission: PermissionOrganizerReview, ScopeType: "GLOBAL"})
+	if err != nil {
+		return OrganizerApplicationPage{}, err
+	}
+	if !allowed {
+		return OrganizerApplicationPage{}, ErrForbidden
+	}
+	switch status {
+	case "", "PENDING", "APPROVED", "REJECTED", "REVOKED":
+	default:
+		return OrganizerApplicationPage{}, ErrInvalidInput
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	var after *time.Time
+	var afterID string
+	if pageCursor != "" {
+		at, cursorID, err := cursor.Decode(pageCursor)
+		if err != nil {
+			return OrganizerApplicationPage{}, ErrInvalidInput
+		}
+		after, afterID = &at, cursorID
+	}
+	items, err := s.store.ListOrganizerApplications(ctx, status, after, afterID, limit+1)
+	if err != nil {
+		return OrganizerApplicationPage{}, err
+	}
+	page := OrganizerApplicationPage{Items: items}
+	if len(items) > limit {
+		page.Items = items[:limit]
+		last := page.Items[limit-1]
+		page.NextCursor = cursor.Encode(last.SubmittedAt, last.ID)
+	}
+	return page, nil
 }
 
 func (s *Service) GrantPermission(ctx context.Context, grant PermissionGrant) error {

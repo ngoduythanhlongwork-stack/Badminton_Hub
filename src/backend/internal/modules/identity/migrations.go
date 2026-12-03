@@ -11,11 +11,23 @@ var migrationFiles embed.FS
 
 // Migrations returns Identity's globally allocated, forward-only migrations.
 func Migrations() []migrations.Migration {
-	sql, err := migrationFiles.ReadFile("migrations/0002_identity.sql")
-	if err != nil {
-		panic(err)
+	files := []struct {
+		version int64
+		name    string
+		file    string
+	}{
+		{2, "identity_foundation", "migrations/0002_identity.sql"},
+		{16, "action_attempts", "migrations/0016_action_attempts.sql"},
 	}
-	return []migrations.Migration{migrations.New(2, "identity", "identity_foundation", string(sql))}
+	result := make([]migrations.Migration, 0, len(files))
+	for _, item := range files {
+		sql, err := migrationFiles.ReadFile(item.file)
+		if err != nil {
+			panic(err)
+		}
+		result = append(result, migrations.New(item.version, "identity", item.name, string(sql)))
+	}
+	return result
 }
 
 // Catalog is an alias for composition roots that call module manifests catalogs.

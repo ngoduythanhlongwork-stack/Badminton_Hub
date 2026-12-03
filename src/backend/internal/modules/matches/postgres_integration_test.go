@@ -231,3 +231,118 @@ func TestPublishedCapacityCannotDropBelowOccupied(t *testing.T) {
 		t.Fatalf("updated=%+v error=%v", updated, err)
 	}
 }
+
+func TestPublicListOrdersByStartAndPaginates(t *testing.T) {
+	r := integrationRepo(t)
+	ctx := context.Background()
+	base := time.Now().UTC().Truncate(time.Second)
+	host := "b1000000-0000-4000-8000-000000000001"
+	// Created out of start order on purpose; ids sort opposite to start time.
+	seededOpen(t, r, "b2000000-0000-4000-8000-000000000001", host, base.Add(72*time.Hour), base.Add(73*time.Hour), 4)
+	hostPlays := Match{ID: "b2000000-0000-4000-8000-000000000002", HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: base.Add(24 * time.Hour), EndAt: base.Add(25 * time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, HostPlays: true, CourtAttested: true, CourtAttestedAt: base, Status: StatusDraft, CreatedAt: base, UpdatedAt: base}
+	if _, e := r.Create(ctx, hostPlays); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := r.Publish(ctx, host, hostPlays.ID, base); e != nil {
+		t.Fatal(e)
+	}
+	seededOpen(t, r, "b2000000-0000-4000-8000-000000000003", host, base.Add(48*time.Hour), base.Add(49*time.Hour), 4)
+	first, e := r.PublicList(ctx, Filters{Limit: 2})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(first.Matches) != 2 || first.Matches[0].ID != "b2000000-0000-4000-8000-000000000002" || first.Matches[1].ID != "b2000000-0000-4000-8000-000000000003" || first.NextCursor == "" {
+		t.Fatalf("first page = %+v", first)
+	}
+	if first.Matches[0].Occupied != 1 || first.Matches[1].Occupied != 0 {
+		t.Fatalf("occupied = %d, %d", first.Matches[0].Occupied, first.Matches[1].Occupied)
+	}
+	second, e := r.PublicList(ctx, Filters{Limit: 2, Cursor: first.NextCursor})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(second.Matches) != 1 || second.Matches[0].ID != "b2000000-0000-4000-8000-000000000001" || second.NextCursor != "" {
+		t.Fatalf("second page = %+v", second)
+	}
+	if _, e = r.PublicList(ctx, Filters{Limit: 2, Cursor: "abc"}); !errors.Is(e, ErrInvalid) {
+		t.Fatalf("garbage cursor error = %v", e)
+	}
+}
+
+func seededDraft(t *testing.T, r *PostgresRepository, id, host string, start time.Time, mode JoinMode) Match {
+	t.Helper()
+	now := time.Now().UTC()
+	m := Match{ID: id, HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: start.Add(time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 2, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: mode, CourtAttested: true, CourtAttestedAt: now, Status: StatusDraft, CreatedAt: now, UpdatedAt: now}
+	if _, e := r.Create(context.Background(), m); e != nil {
+		t.Fatal(e)
+	}
+	return m
+}
+
+func TestDetailVisibility(t *testing.T) {
+	r := integrationRepo(t)
+	ctx := context.Background()
+	service, e := NewService(r, fakeEligibility{allowed: true}, fakeEligibility{allowed: true, level: 3}, fakeVenue{}, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	host := "c1000000-0000-4000-8000-000000000001"
+	mid := "c2000000-0000-4000-8000-000000000001"
+	seededDraft(t, r, mid, host, time.Now().UTC().Add(24*time.Hour), JoinInstant)
+	if _, e = service.Detail(ctx, "", mid); !errors.Is(e, ErrNotFound) {
+		t.Fatalf("guest draft error=%v", e)
+	}
+	if _, e = service.Detail(ctx, "c3000000-0000-4000-8000-000000000001", mid); !errors.Is(e, ErrNotFound) {
+		t.Fatalf("stranger draft error=%v", e)
+	}
+	if got, e := service.Detail(ctx, host, mid); e != nil || got.Status != StatusDraft {
+		t.Fatalf("host draft=%+v error=%v", got, e)
+	}
+	if _, e = r.Publish(ctx, host, mid, time.Now().UTC()); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = service.CancelMatch(ctx, host, mid, "cancel-visible", "Sân đóng cửa"); e != nil {
+		t.Fatal(e)
+	}
+	got, e := service.Detail(ctx, "", mid)
+	if e != nil || got.Status != StatusCancelled {
+		t.Fatalf("cancelled detail=%+v error=%v", got, e)
+	}
+}
+
+func TestJoinFullMatchReturnsErrFull(t *testing.T) {
+	r := integrationRepo(t)
+	t0 := time.Now().UTC()
+	mid := "c4000000-0000-4000-8000-000000000001"
+	seededOpen(t, r, mid, "c5000000-0000-4000-8000-000000000001", t0.Add(24*time.Hour), t0.Add(25*time.Hour), 1)
+	if _, e := r.Join(context.Background(), "c6000000-0000-4000-8000-000000000001", mid, "first", t0); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := r.Join(context.Background(), "c6000000-0000-4000-8000-000000000002", mid, "second", t0); !errors.Is(e, ErrFull) {
+		t.Fatalf("second join error=%v", e)
+	}
+}
+
+func TestApproveAfterStartIsRejected(t *testing.T) {
+	r := integrationRepo(t)
+	ctx := context.Background()
+	t0 := time.Now().UTC()
+	start := t0.Add(24 * time.Hour)
+	host := "c7000000-0000-4000-8000-000000000001"
+	mid := "c8000000-0000-4000-8000-000000000001"
+	seededDraft(t, r, mid, host, start, JoinApproval)
+	if _, e := r.Publish(ctx, host, mid, t0); e != nil {
+		t.Fatal(e)
+	}
+	p, e := r.Join(ctx, "c9000000-0000-4000-8000-000000000001", mid, "request", t0)
+	if e != nil || p.Status != ParticipationRequested {
+		t.Fatalf("participation=%+v error=%v", p, e)
+	}
+	if _, e = r.Decide(ctx, host, mid, p.ID, "approve-late", ParticipationJoined, "", start.Add(time.Minute)); !errors.Is(e, ErrNotOpen) {
+		t.Fatalf("late approve error=%v", e)
+	}
+	stored, e := r.Participation(ctx, p.ID)
+	if e != nil || stored.Status != ParticipationRequested {
+		t.Fatalf("stored=%+v error=%v", stored, e)
+	}
+}

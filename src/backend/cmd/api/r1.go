@@ -57,8 +57,11 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 	if err != nil {
 		return r1Composition{}, err
 	}
-	notificationEmail := &notifications.CaptureEmailSender{}
-	notificationService, err := notifications.NewService(pool, accountDirectory{identity: identityService}, notificationEmail, clock.System{})
+	identitySender, notificationSender, capturedIdentity, capturedNotifications, err := selectEmailSenders(cfg)
+	if err != nil {
+		return r1Composition{}, err
+	}
+	notificationService, err := notifications.NewService(pool, accountDirectory{identity: identityService}, notificationSender, clock.System{}, logger)
 	if err != nil {
 		return r1Composition{}, err
 	}
@@ -75,13 +78,12 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 		return r1Composition{}, err
 	}
 	measurement := recommendations.NewMeasurement(pool, clock.System{})
-	email := &identity.CaptureEmailSender{}
-	emailHandler, err := identity.NewEmailOutboxHandler(email, []byte(cfg.IdentityTokenSecret))
+	emailHandler, err := identity.NewEmailOutboxHandler(identitySender, []byte(cfg.IdentityTokenSecret))
 	if err != nil {
 		return r1Composition{}, err
 	}
 	return r1Composition{
-		routes: httpapi.R1Routes{Identity: identityService, Players: playerService, Venues: venueService, Matches: matchService, Payments: paymentService, Notifications: notificationService, Communication: communicationService, Moderation: moderationService, Recommendations: recommendationService, Measurement: measurement},
+		routes: httpapi.R1Routes{Identity: identityService, Players: playerService, Venues: venueService, Matches: matchService, Payments: paymentService, Notifications: notificationService, Communication: communicationService, Moderation: moderationService, Recommendations: recommendationService, Measurement: measurement, Logger: logger, ClientIP: httpapi.NewClientIPResolver(cfg.TrustedProxies)},
 		handlers: map[string]outbox.Handler{
 			"identity.email":              emailHandler,
 			"matches.payment-required":    paymentService.PaymentRequiredHandler(),
@@ -94,8 +96,8 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			"matches.trust-signal":        combineHandlers(trustProcessor.Handler(), measurement.TrustSignalHandler()),
 			"matches.completed":           measurement.OutcomeHandler("MatchCompleted"),
 		},
-		email:             email,
-		notificationEmail: notificationEmail,
+		email:             capturedIdentity,
+		notificationEmail: capturedNotifications,
 		maintenance: func(ctx context.Context) error {
 			if _, err := matchService.CompleteDueMatches(ctx, 100); err != nil {
 				return fmt.Errorf("complete due matches: %w", err)
@@ -111,6 +113,13 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			}
 			if err := measurement.ApplyRetention(ctx); err != nil {
 				return fmt.Errorf("apply analytics retention: %w", err)
+			}
+			if _, err := outbox.Purge(ctx, pool, time.Now().UTC().Add(-30*24*time.Hour), 1000); err != nil {
+				return fmt.Errorf("purge processed outbox messages: %w", err)
+			}
+			// The longest rate-limit window is 24 hours; the rows hold emails (ADR-010).
+			if _, err := identityService.PurgeActionAttempts(ctx, 48*time.Hour); err != nil {
+				return fmt.Errorf("purge identity action attempts: %w", err)
 			}
 			return nil
 		},

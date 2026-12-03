@@ -18,8 +18,11 @@ func (routes R1Routes) registerR3(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/matches/{matchID}/room/messages", routes.auth(http.HandlerFunc(routes.listRoomMessages)))
 	mux.Handle("POST /api/v1/matches/{matchID}/room/messages", routes.auth(http.HandlerFunc(routes.sendRoomMessage)))
 	mux.Handle("POST /api/v1/moderation/reports", routes.auth(http.HandlerFunc(routes.reportAbuse)))
+	mux.Handle("GET /api/v1/me/blocks", routes.auth(http.HandlerFunc(routes.listBlocks)))
 	mux.Handle("PUT /api/v1/me/blocks/{accountID}", routes.auth(http.HandlerFunc(routes.blockAccount)))
 	mux.Handle("DELETE /api/v1/me/blocks/{accountID}", routes.auth(http.HandlerFunc(routes.unblockAccount)))
+	mux.Handle("GET /api/v1/admin/moderation/cases", routes.auth(http.HandlerFunc(routes.listCases)))
+	mux.Handle("GET /api/v1/admin/moderation/cases/{caseID}", routes.auth(http.HandlerFunc(routes.caseDetail)))
 	mux.Handle("POST /api/v1/admin/moderation/cases/{caseID}/assign", routes.auth(http.HandlerFunc(routes.assignCase)))
 	mux.Handle("POST /api/v1/admin/moderation/cases/{caseID}/decide", routes.auth(http.HandlerFunc(routes.decideCase)))
 	mux.Handle("POST /api/v1/moderation/cases/{caseID}/appeal", routes.auth(http.HandlerFunc(routes.appealCase)))
@@ -61,17 +64,22 @@ func (routes R1Routes) listMatchParticipants(w http.ResponseWriter, r *http.Requ
 
 func (routes R1Routes) listRoomMessages(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
-	messages, err := routes.Communication.List(r.Context(), principal.AccountID, r.PathValue("matchID"), 50)
+	limit, ok := queryInt(r, "limit", 50)
+	if !ok {
+		WriteError(w, r, http.StatusBadRequest, "invalid_filter", "A query filter is invalid.")
+		return
+	}
+	page, err := routes.Communication.List(r.Context(), principal.AccountID, r.PathValue("matchID"), limit, r.URL.Query().Get("cursor"))
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, map[string]any{"items": messages})
+	writeJSON(w, map[string]any{"items": page.Messages, "nextCursor": page.NextCursor})
 }
 func (routes R1Routes) sendRoomMessage(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	var body struct {
@@ -89,18 +97,37 @@ func (routes R1Routes) sendRoomMessage(w http.ResponseWriter, r *http.Request) {
 	writeJSONStatus(w, http.StatusCreated, message)
 }
 func (routes R1Routes) reportAbuse(w http.ResponseWriter, r *http.Request) {
-	var body moderation.Case
+	var body struct {
+		SubjectType   string `json:"subjectType"`
+		SubjectID     string `json:"subjectId"`
+		TargetActorID string `json:"targetActorId"`
+		Reason        string `json:"reason"`
+		Description   string `json:"description"`
+		EvidenceRef   string `json:"evidenceRef"`
+	}
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
 	p, _ := PrincipalFromContext(r.Context())
-	body.ReporterID = p.AccountID
-	c, e := routes.Moderation.Report(r.Context(), body)
+	c, e := routes.Moderation.Report(r.Context(), moderation.ReportRequest{ReporterID: p.AccountID, SubjectType: body.SubjectType, SubjectID: body.SubjectID, TargetActorID: body.TargetActorID, Reason: body.Reason, Description: body.Description, EvidenceRef: body.EvidenceRef})
 	if e != nil {
 		routes.writeDomainError(w, r, e)
 		return
 	}
 	writeJSONStatus(w, http.StatusCreated, c)
+}
+func (routes R1Routes) listBlocks(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFromContext(r.Context())
+	blocks, e := routes.Moderation.Blocks(r.Context(), p.AccountID)
+	if e != nil {
+		routes.writeDomainError(w, r, e)
+		return
+	}
+	items := make([]map[string]any, 0, len(blocks))
+	for _, b := range blocks {
+		items = append(items, map[string]any{"accountId": b.AccountID, "createdAt": b.CreatedAt})
+	}
+	writeJSON(w, map[string]any{"items": items})
 }
 func (routes R1Routes) blockAccount(w http.ResponseWriter, r *http.Request) {
 	p, _ := PrincipalFromContext(r.Context())
@@ -117,6 +144,38 @@ func (routes R1Routes) unblockAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+func (routes R1Routes) listCases(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFromContext(r.Context())
+	if !routes.requireAdmin(w, r, p.AccountID) {
+		return
+	}
+	limit, ok := pageLimit(w, r)
+	if !ok {
+		return
+	}
+	page, e := routes.Moderation.ListCases(r.Context(), r.URL.Query().Get("status"), limit, r.URL.Query().Get("cursor"))
+	if e != nil {
+		routes.writeDomainError(w, r, e)
+		return
+	}
+	writeJSON(w, map[string]any{"items": page.Items, "nextCursor": page.NextCursor})
+}
+func (routes R1Routes) caseDetail(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFromContext(r.Context())
+	if !routes.requireAdmin(w, r, p.AccountID) {
+		return
+	}
+	detail, e := routes.Moderation.CaseDetail(r.Context(), r.PathValue("caseID"))
+	if e != nil {
+		routes.writeDomainError(w, r, e)
+		return
+	}
+	audit := make([]map[string]any, 0, len(detail.Audit))
+	for _, entry := range detail.Audit {
+		audit = append(audit, map[string]any{"actorId": entry.ActorID, "action": entry.Action, "beforeState": entry.BeforeState, "afterState": entry.AfterState, "reason": entry.Reason, "createdAt": entry.CreatedAt})
+	}
+	writeJSON(w, map[string]any{"case": detail.Case, "audit": audit})
 }
 func (routes R1Routes) assignCase(w http.ResponseWriter, r *http.Request) {
 	p, _ := PrincipalFromContext(r.Context())
@@ -231,7 +290,7 @@ func (routes R1Routes) recordAnalyticsEvent(w http.ResponseWriter, r *http.Reque
 func (routes R1Routes) recordAttendance(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	var body struct {
@@ -253,7 +312,7 @@ func (routes R1Routes) recordAttendance(w http.ResponseWriter, r *http.Request) 
 func (routes R1Routes) submitReview(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	var body struct {
@@ -278,7 +337,7 @@ func (routes R1Routes) submitReview(w http.ResponseWriter, r *http.Request) {
 func (routes R1Routes) correctAttendance(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	principal, _ := PrincipalFromContext(r.Context())
@@ -318,7 +377,7 @@ func (routes R1Routes) correctAttendance(w http.ResponseWriter, r *http.Request)
 func (routes R1Routes) correctReview(w http.ResponseWriter, r *http.Request) {
 	key, ok := idempotencyKey(r)
 	if !ok {
-		WriteError(w, r, http.StatusBadRequest, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.")
+		WriteError(w, r, http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required.")
 		return
 	}
 	p, _ := PrincipalFromContext(r.Context())

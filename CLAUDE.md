@@ -301,16 +301,16 @@ Claude Code can message your other live sessions. **Serena is the mailbox; a mes
 
 #### go
 
-## Stack: Go 1.24 + stdlib net/http
+## Stack: Go 1.26 + stdlib net/http
 
 | Layer | Tech |
 |---|---|
-| Language | Go 1.24+ |
+| Language | Go 1.26+ |
 | HTTP | stdlib `net/http` (ServeMux from 1.22+) |
 | DB | pgx (PostgreSQL) |
-| Migrations | golang-migrate |
+| Migrations | embedded forward-only SQL + cmd/migrate (ADR-015) |
 | Logging | stdlib `log/slog` |
-| Testing | stdlib `testing` + `testify/assert` only for assertions |
+| Testing | stdlib `testing` |
 
 ### Conventions
 
@@ -324,10 +324,10 @@ Claude Code can message your other live sessions. **Serena is the mailbox; a mes
 
 ```bash
 go mod tidy
-go run ./cmd/server
+go run ./cmd/api
 go test ./...
 go vet ./...
-go build -o bin/server ./cmd/server
+go build -o bin/server ./cmd/api
 ```
 
 
@@ -369,7 +369,7 @@ npm run lint         # eslint
 <!-- BEGIN:nextjs-agent-rules -->
 # This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Tra context7 `/vercel/next.js` version 16; Next 16 dùng `proxy.ts` thay `middleware.ts`. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
 <!-- ennam-agents-scaffold:end -->

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -19,6 +20,26 @@ func TestSkillRankUsesApprovedOrdering(t *testing.T) {
 	}
 	if got := skillRank(players.SkillLevel("UNKNOWN")); got != 0 {
 		t.Fatalf("unknown rank=%d", got)
+	}
+}
+
+func TestWarnMissingTrustedProxiesOnlyInProductionWithoutProxies(t *testing.T) {
+	proxies := []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}
+	for _, tc := range []struct {
+		environment string
+		proxies     []netip.Prefix
+		want        bool
+	}{
+		{"production", nil, true},
+		{"production", []netip.Prefix{}, true},
+		{"production", proxies, false},
+		{"staging", nil, false},
+		{"development", nil, false},
+		{"test", nil, false},
+	} {
+		if got := warnMissingTrustedProxies(tc.environment, tc.proxies); got != tc.want {
+			t.Errorf("environment=%q proxies=%v: warn=%v, want %v", tc.environment, tc.proxies, got, tc.want)
+		}
 	}
 }
 

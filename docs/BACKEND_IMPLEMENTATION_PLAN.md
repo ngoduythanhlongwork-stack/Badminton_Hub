@@ -13,7 +13,11 @@ moderation appeal/reopen, interaction funnel metrics and analytics retention are
 by the R3 HTTP E2E. Forward migrations 14–15 are additive; deploy them before the new API binary. The
 D-24 local-Docker load gate passes with 500 accounts, 10,000 historical matches, 1,000 active candidates
 and 50 concurrent recommendation requests after concurrent warm-up: latest verification measured candidate
-query p95 **100.4ms** and end-to-end recommendation p95 **137.5ms**, below the 1s target. Production-equivalent staging must still
+query p95 **100.4ms** and end-to-end recommendation p95 **137.5ms**, below the 1s target. The test was re-run on local Docker on
+2026-12-02 after the Task 8 change: candidate query p95 **39.1ms** and end-to-end p95 **79.7ms**. The D-24 test
+wires no interaction policy, so it does not exercise the block check and the difference from the earlier figures
+is run-to-run variance, not evidence of the batching change; the batching is covered by
+`TestRecommendChecksBlocksOnce`. Production-equivalent staging must still
 repeat the measurement before the pilot readiness claim.
 
 ## 1. Mục tiêu và nguyên tắc thực thi

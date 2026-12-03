@@ -159,6 +159,13 @@ Commands whose retry could duplicate an effect require `Idempotency-Key` and sto
 the transaction boundary owned by their module. These endpoint-specific stores are added with the
 owning slice, not as a generic repository in Slice 0.
 
+Amendment — 2026-12-02: the machine-readable contract is [`docs/api/openapi.json`](api/openapi.json)
+(OpenAPI 3.1, `/api/v1` routes only; health and metrics endpoints are not part of it). Each
+operation's `operationId` equals the Go handler method name, and `ErrorBody.error.code` lists every
+error code the HTTP layer can emit. `internal/httpapi/openapi_test.go` guards drift: it fails when a
+registered route, an `operationId`, an error code or a `$ref` differs between the code and the file.
+Web types are generated from this file, so change it in the same commit as the route or schema.
+
 ## ADR-015 — Module-owned forward SQL migrations
 
 Status: **Accepted — 2026-10-04**
@@ -188,11 +195,29 @@ same deployable. Producers insert a message using the business `pgx.Tx`, so stat
 obligation commit atomically. `(topic, idempotency_key)` is unique. Workers claim bounded batches
 with `FOR UPDATE SKIP LOCKED`, a lease token and expiry; completion/retry is conditional on that
 lease. A crash may cause redelivery, so every handler must be idempotent using message ID or its
-domain idempotency key. Redis and an external broker are not correctness dependencies.
+domain idempotency key. Redis and an external broker are not correctness dependencies. Email
+handlers send through the SMTP adapter of ADR-020, so a redelivery may duplicate an email.
 
 The API owns worker startup and cancellation and stops workers during graceful shutdown. Retry is
-bounded exponential backoff; domain-specific attempt limits/dead-letter operations are added with
-the first real notification/job workflow, when their operational requirements are known.
+bounded exponential backoff. A handler call is cut off after `HandlerTimeout` (default 20s, always
+shorter than the lease) and the worker re-stamps a message's lease immediately before running its
+handler, so slow earlier handlers cannot expire the leases of later messages in the same batch. After
+`MaxAttempts` failed deliveries (default 10) a message moves to the `dead` state with `dead_at` set
+and stops being claimed, so a poison message cannot block others. Operators requeue it manually after
+fixing the cause (see the runbook). Processed messages older than 30 days are purged by the
+maintenance pass. `badminton_outbox_pending`, `badminton_outbox_dead` and
+`badminton_outbox_oldest_pending_seconds` are exposed on `/metrics` and drive the `OutboxDeadMessages`
+and `OutboxBacklogStale` alerts. Logs carry message ID, topic and attempt only, never payloads or
+handler error text (ADR-010).
+
+Note — 2026-12-02: the API constructs its worker with `MaxAttempts: 20`. The default backoff starts at
+1 second, doubles and is capped at 5 minutes, so a message that keeps failing is retried after attempts
+1–19: 511 seconds for attempts 1–9 plus 10 × 300 seconds, about 58.5 minutes (plus poll interval and
+handler time) before it is dead-lettered. This covers a relay outage or an SMTP credential fixed after
+the first deploy. A handler may lengthen one retry by returning `outbox.RetryAfter(err, delay)`; the
+worker then waits the longer of that delay and its own backoff, and claiming, leases, attempt counting
+and dead-lettering are unchanged. Notification email uses it to space its three attempts about 1 and
+10 minutes apart (ADR-017).
 
 ## ADR-017 — Independent paid-join lifecycles and transactional notification
 
@@ -226,9 +251,61 @@ applies hard filters before the D-23 weighted scorer, persists scoring version/r
 changes eligibility. Measurement consumes versioned outcomes and keeps a correction-aware current
 projection alongside immutable analytics events. PostgreSQL remains authoritative for all four flows.
 
+## ADR-019 — Trusted-proxy client IP and abuse limits for password reset and registration
+
+Status: **Accepted — 2026-12-02** (limits pending PO confirmation; D-10 only covers resend and login)
+
+ADR-011 requires a reverse proxy, so `RemoteAddr` is the proxy's address in production and every
+caller would share one rate-limit bucket. The API trusts `X-Forwarded-For` only when the TCP peer
+falls inside `TRUSTED_PROXY_CIDRS` (comma-separated CIDRs, empty by default, invalid values fail
+startup). For a trusted peer it walks the header right to left and uses the first valid entry that is
+not itself trusted; a malformed header or an all-trusted chain falls back to the peer address, and
+an untrusted peer's header is ignored. Rate-limit source keys are the SHA-256 of that address.
+
+Both endpoints record attempts in `identity.action_attempts` inside one transaction guarded by an
+advisory lock on action, subject and source, so concurrent requests cannot exceed the limit.
+`forgot-password` allows 5 attempts per 24 hours and at least 60 seconds apart for each
+(normalized email, source) pair, and also counts unknown emails so the limit does not reveal which
+accounts exist. `forgot-password` also allows at most 30 requests per hour per source across all
+emails (pending product confirmation), so one source cannot spray reset mail at many addresses.
+`register` allows 10 attempts per hour per source. Exceeding a limit returns HTTP 429
+`rate_limited`. Redis is not involved; PostgreSQL stays authoritative.
+
+Note — 2026-12-02: with `TRUSTED_PROXY_CIDRS` empty behind a proxy or the Next.js BFF (whose server
+is then the API's TCP peer), every caller shares one source key: after 10 sign-ups in an hour
+registration returns 429 for everyone, and the per-source forgot-password cap is shared too. The API
+logs a startup warning when `APP_ENV=production` and the list is empty, but does not fail, because a
+deployment with no proxy is legitimate. The maintenance loop deletes `identity.action_attempts` rows
+older than 48 hours (the longest window is 24 hours), so the canonical emails they hold are not kept
+indefinitely.
+
+## ADR-020 — SMTP email delivery and production guard
+
+Status: **Accepted — 2026-12-02**
+
+The API previously always wired in-memory capture senders, so verification and reset emails were
+never delivered. `platform/smtpmail` is a stdlib SMTP adapter (no new dependency) behind the existing
+Identity and Notifications `EmailSender` ports; `cmd/api` owns two thin adapters that build the
+Vietnamese subject/body and the frontend links `{WEB_BASE_URL}/verify-email?token=…`,
+`{WEB_BASE_URL}/reset-password?token=…` and `{WEB_BASE_URL}{ActionPath}`. `smtp.SendMail` is not used
+because it ignores `context`: the sender dials with the caller's context, applies the earlier of the
+context deadline and `Timeout` to the connection, and closes it on cancellation, so a hung relay
+releases the outbox worker. Subjects use RFC 2047 encoding and bodies are UTF-8 base64.
+
+`EMAIL_DELIVERY` is `capture` (default outside production) or `smtp`. `smtp` requires `SMTP_HOST` and
+`EMAIL_FROM`. `APP_ENV=production` requires `smtp`, an HTTPS `WEB_BASE_URL`, and STARTTLS on the relay
+(`RequireTLS`), so a production deployment cannot start silently dropping mail. Local development uses
+Mailpit from `infra/compose.yaml` (SMTP `localhost:1025`, inbox `http://localhost:8025`).
+
+Delivery is at-least-once (ADR-016): a redelivered outbox message can send a duplicate. `Message-ID`
+is `<id@domain>`, where `domain` is the domain of `EMAIL_FROM` and `id` is the outbox message ID for
+identity mail or the notification ID for notification mail, so a redelivery of the same message
+carries the same header and duplicates are recognisable. Credentials, tokens and message bodies are
+never logged (ADR-010).
+
 ## Open decisions
 
-1. Production email delivery provider (the port and local adapter direction are decided).
+1. Production email relay/provider (the SMTP adapter and production guard are decided in ADR-020).
 2. Direct-to-Host transfers are chosen for the pilot; provider/settlement integration is future scope.
 3. Map/geocoding provider and cost/privacy constraints.
 4. Production hosting and object storage.

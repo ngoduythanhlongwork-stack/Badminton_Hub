@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/mail"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -20,6 +21,20 @@ const (
 	resetTTL        = 30 * time.Minute
 	accessTTL       = 15 * time.Minute
 	refreshTTL      = 30 * 24 * time.Hour
+
+	actionForgotPassword        = "forgot_password"
+	actionForgotPasswordSource  = "forgot_password_source"
+	forgotPasswordSourceSubject = "*"
+	actionRegister              = "register"
+	registerSubject             = "*"
+
+	forgotPasswordLimit        = 5
+	forgotPasswordWindow       = 24 * time.Hour
+	forgotPasswordMinGap       = 60 * time.Second
+	forgotPasswordSourceLimit  = 30
+	forgotPasswordSourceWindow = time.Hour
+	registerLimit              = 10
+	registerWindow             = time.Hour
 )
 
 type Service struct {
@@ -57,18 +72,40 @@ func CanonicalEmail(value string) (string, error) {
 	return strings.ToLower(trimmed), nil
 }
 
+// deliverableEmail reports whether value is a bare ASCII addr-spec that the
+// SMTP adapter (net/mail.ParseAddress) will accept and send to unchanged. It
+// rejects display names, angle brackets and quoted local parts, so two
+// spellings can never register separately and share one mailbox. Only
+// registration applies it: existing accounts keep logging in with
+// CanonicalEmail alone.
+func deliverableEmail(value string) bool {
+	for i := 0; i < len(value); i++ {
+		if value[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	parsed, err := mail.ParseAddress(value)
+	return err == nil && parsed.Address == value
+}
+
 func validPassword(value string) bool { n := utf8.RuneCountInString(value); return n >= 12 && n <= 128 }
 
 func (s *Service) Register(ctx context.Context, request RegisterRequest) (Account, error) {
 	canonical, err := CanonicalEmail(request.Email)
-	if err != nil || !validPassword(request.Password) {
+	if err != nil || !deliverableEmail(strings.TrimSpace(request.Email)) || !validPassword(request.Password) {
 		return Account{}, ErrInvalidInput
+	}
+	if request.SourceKey == "" {
+		return Account{}, ErrInvalidInput
+	}
+	now := s.clock.Now().UTC()
+	if err := s.store.CheckAndRecordAction(ctx, actionRegister, registerSubject, request.SourceKey, registerLimit, registerWindow, 0, now); err != nil {
+		return Account{}, err
 	}
 	encoded, err := s.hasher.Hash(request.Password)
 	if err != nil {
 		return Account{}, fmt.Errorf("hash password: %w", err)
 	}
-	now := s.clock.Now().UTC()
 	accountID, err := id.New()
 	if err != nil {
 		return Account{}, err
@@ -232,10 +269,21 @@ func (s *Service) Account(ctx context.Context, accountID string) (Account, error
 }
 
 // ForgotPassword deliberately returns nil for unknown emails.
-func (s *Service) ForgotPassword(ctx context.Context, email string) error {
+func (s *Service) ForgotPassword(ctx context.Context, email, sourceKey string) error {
 	canonical, err := CanonicalEmail(email)
 	if err != nil {
 		return nil
+	}
+	if sourceKey == "" {
+		return ErrInvalidInput
+	}
+	// Both limits apply to unknown emails too so they do not reveal which accounts
+	// exist. The per-source cap stops one source spraying many addresses.
+	if err := s.store.CheckAndRecordAction(ctx, actionForgotPasswordSource, forgotPasswordSourceSubject, sourceKey, forgotPasswordSourceLimit, forgotPasswordSourceWindow, 0, s.clock.Now().UTC()); err != nil {
+		return err
+	}
+	if err := s.store.CheckAndRecordAction(ctx, actionForgotPassword, canonical, sourceKey, forgotPasswordLimit, forgotPasswordWindow, forgotPasswordMinGap, s.clock.Now().UTC()); err != nil {
+		return err
 	}
 	account, _, err := s.store.AccountByCanonicalEmail(ctx, canonical)
 	if err != nil {
@@ -255,6 +303,16 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 	}
 	record := TokenRecord{ID: tokenID, AccountID: account.ID, Purpose: "RESET_PASSWORD", Hash: hash, ExpiresAt: now.Add(resetTTL), CreatedAt: now}
 	return s.store.ReplaceActionToken(ctx, record, EmailObligation{Kind: "RESET_PASSWORD", Recipient: account.Email, TokenID: tokenID, AccountID: account.ID, Purpose: record.Purpose, ExpiresAt: record.ExpiresAt})
+}
+
+// PurgeActionAttempts deletes rate-limit attempts older than olderThan. The rows
+// hold canonical emails, so they are kept only as long as the longest limit
+// window needs them; callers pass a value above that window.
+func (s *Service) PurgeActionAttempts(ctx context.Context, olderThan time.Duration) (int64, error) {
+	if olderThan <= 0 {
+		return 0, ErrInvalidInput
+	}
+	return s.store.PurgeActionAttempts(ctx, s.clock.Now().UTC().Add(-olderThan))
 }
 
 func (s *Service) ResetPassword(ctx context.Context, token, password string) error {

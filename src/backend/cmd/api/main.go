@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"syscall"
@@ -16,6 +18,7 @@ import (
 	"badmintonhub/internal/platform/connections"
 	"badmintonhub/internal/platform/metrics"
 	"badmintonhub/internal/platform/outbox"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -46,11 +49,14 @@ func run(logger *slog.Logger) (runErr error) {
 	}
 	cancelPing()
 	logger.Info("PostgreSQL connected")
+	if warnMissingTrustedProxies(cfg.Environment, cfg.TrustedProxies) {
+		logger.Warn("TRUSTED_PROXY_CIDRS is empty: every client behind a proxy or the web BFF will share one rate-limit bucket")
+	}
 	r1, err := composeR1(clients.Postgres, cfg, logger)
 	if err != nil {
 		return fmt.Errorf("compose R1 modules: %w", err)
 	}
-	httpMetrics := &metrics.HTTP{}
+	httpMetrics := &metrics.HTTP{Extra: outboxMetrics(clients.Postgres)}
 	server := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpapi.NewHandlerWithOptions(httpapi.Options{
@@ -66,7 +72,9 @@ func run(logger *slog.Logger) (runErr error) {
 	}
 	result := make(chan error, 1)
 	go func() { result <- server.ListenAndServe() }()
-	worker := startWorker(ctx, outbox.Worker{Pool: clients.Postgres, Handlers: r1.handlers, Logger: logger})
+	// 20 attempts give about 58 minutes of default backoff (ADR-016), so a relay
+	// outage or a credential fix at first deploy does not dead-letter mail.
+	worker := startWorker(ctx, outbox.Worker{Pool: clients.Postgres, Handlers: r1.handlers, Logger: logger, MaxAttempts: 20})
 	maintenance := startMaintenance(ctx, r1.maintenance, logger)
 	defer func() {
 		if err := worker.Stop(10 * time.Second); err != nil {
@@ -112,6 +120,29 @@ func run(logger *slog.Logger) (runErr error) {
 		return errors.New("maintenance worker stopped unexpectedly")
 	case <-ctx.Done():
 		return shutdownServer(server, result, logger)
+	}
+}
+
+// warnMissingTrustedProxies reports whether startup should warn that client IPs
+// cannot be resolved behind a proxy. A production deployment without a proxy is
+// legitimate, so this only warns and never fails startup (ADR-019).
+func warnMissingTrustedProxies(environment string, proxies []netip.Prefix) bool {
+	return environment == "production" && len(proxies) == 0
+}
+
+// outboxMetrics writes the outbox backlog gauges. A failed or slow query omits
+// the gauges rather than reporting misleading zeros.
+func outboxMetrics(pool *pgxpool.Pool) func(io.Writer) {
+	return func(w io.Writer) {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		stats, err := outbox.ReadStats(ctx, pool, time.Now().UTC())
+		if err != nil {
+			return
+		}
+		_, _ = fmt.Fprintf(w, "# HELP badminton_outbox_pending Outbox messages waiting for delivery.\n# TYPE badminton_outbox_pending gauge\nbadminton_outbox_pending %d\n", stats.Pending)
+		_, _ = fmt.Fprintf(w, "# HELP badminton_outbox_dead Outbox messages dead-lettered after exhausting attempts.\n# TYPE badminton_outbox_dead gauge\nbadminton_outbox_dead %d\n", stats.Dead)
+		_, _ = fmt.Fprintf(w, "# HELP badminton_outbox_oldest_pending_seconds Age of the oldest due pending outbox message.\n# TYPE badminton_outbox_oldest_pending_seconds gauge\nbadminton_outbox_oldest_pending_seconds %.0f\n", stats.OldestPendingSeconds)
 	}
 }
 

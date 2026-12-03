@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"badmintonhub/internal/platform/cursor"
 	"badmintonhub/internal/platform/id"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -83,6 +84,7 @@ type Repository interface {
 	SetStatus(context.Context, string, Status, Actor, time.Time) (Venue, error)
 	AssignManager(context.Context, string, string, Actor, time.Time) error
 	PublicList(context.Context, Filters) (Page, error)
+	ManagedList(context.Context, Actor, Status, int, string) (Page, error)
 	PublicDetail(context.Context, string) (Venue, error)
 }
 type Service struct {
@@ -167,6 +169,28 @@ func (s Service) List(ctx context.Context, f Filters) (Page, error) {
 		f.Limit = 20
 	}
 	return s.repo.PublicList(ctx, f)
+}
+
+// ListManaged lists venues of any status for the caller: every venue under
+// ALL_VENUES scope, otherwise only venues assigned to the caller. An empty
+// status means every status; limit defaults to 20 and is capped at 100.
+func (s Service) ListManaged(ctx context.Context, userID string, status Status, limit int, pageCursor string) (Page, error) {
+	actor, e := s.actor(ctx, userID)
+	if e != nil {
+		return Page{}, e
+	}
+	switch status {
+	case "", StatusDraft, StatusPublished, StatusHidden:
+	default:
+		return Page{}, fmt.Errorf("%w: unknown status", ErrInvalid)
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	return s.repo.ManagedList(ctx, actor, status, limit, pageCursor)
 }
 func (s Service) Detail(ctx context.Context, id string) (Venue, error) {
 	return s.repo.PublicDetail(ctx, id)
@@ -361,6 +385,66 @@ func (r *PostgresRepository) PublicList(ctx context.Context, f Filters) (Page, e
 	if len(out.Venues) > f.Limit {
 		out.NextCursor = out.Venues[f.Limit-1].ID
 		out.Venues = out.Venues[:f.Limit]
+	}
+	return out, nil
+}
+
+func (r *PostgresRepository) ManagedList(ctx context.Context, a Actor, status Status, limit int, pageCursor string) (Page, error) {
+	if a.UserID == "" {
+		return Page{}, ErrForbidden
+	}
+	var after *time.Time
+	var afterID string
+	if pageCursor != "" {
+		at, cursorID, err := cursor.Decode(pageCursor)
+		if err != nil {
+			return Page{}, fmt.Errorf("%w: cursor", ErrInvalid)
+		}
+		after, afterID = &at, cursorID
+	}
+	if a.Scope != ScopeAllVenues {
+		var assigned bool
+		if err := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM venues.manager_assignments WHERE manager_id=$1 AND revoked_at IS NULL)`, a.UserID).Scan(&assigned); err != nil {
+			return Page{}, err
+		}
+		if !assigned {
+			return Page{}, ErrForbidden
+		}
+	}
+	rows, err := r.pool.Query(ctx, `SELECT v.id::text,v.created_at FROM venues.venues v WHERE ($1='' OR v.status=$1) AND ($2::boolean OR EXISTS(SELECT 1 FROM venues.manager_assignments m WHERE m.venue_id=v.id AND m.manager_id=$3 AND m.revoked_at IS NULL)) AND ($4::timestamptz IS NULL OR (v.created_at,v.id::text)>($4,$5::text)) ORDER BY v.created_at,v.id LIMIT $6`, string(status), a.Scope == ScopeAllVenues, a.UserID, after, afterID, limit+1)
+	if err != nil {
+		return Page{}, err
+	}
+	type key struct {
+		id string
+		at time.Time
+	}
+	var keys []key
+	for rows.Next() {
+		var k key
+		if err = rows.Scan(&k.id, &k.at); err != nil {
+			rows.Close()
+			return Page{}, err
+		}
+		keys = append(keys, k)
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return Page{}, err
+	}
+	rows.Close()
+	out := Page{Venues: []Venue{}}
+	for _, k := range keys {
+		v, e := r.get(ctx, r.pool, k.id, false)
+		if e != nil {
+			return Page{}, e
+		}
+		out.Venues = append(out.Venues, v)
+	}
+	if len(out.Venues) > limit {
+		last := out.Venues[limit-1]
+		out.NextCursor = cursor.Encode(last.CreatedAt, last.ID)
+		out.Venues = out.Venues[:limit]
 	}
 	return out, nil
 }
