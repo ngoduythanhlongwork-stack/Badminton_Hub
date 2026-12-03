@@ -78,7 +78,7 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 		return r1Composition{}, err
 	}
 	measurement := recommendations.NewMeasurement(pool, clock.System{})
-	emailHandler, err := identity.NewEmailOutboxHandler(identitySender, []byte(cfg.IdentityTokenSecret))
+	emailHandler, err := identity.NewEmailOutboxHandler(identitySender, []byte(cfg.IdentityTokenSecret), clock.System{}, logger)
 	if err != nil {
 		return r1Composition{}, err
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"sync"
 
 	"badmintonhub/internal/modules/identity/internal/application"
@@ -90,7 +91,10 @@ func NewService(config Config) (*Service, error) {
 
 // NewEmailOutboxHandler delivers the durable identity.email obligations created
 // in the same transaction as their action token. The worker supplies retries.
-func NewEmailOutboxHandler(sender EmailSender, tokenSecret []byte) (outbox.Handler, error) {
+// An obligation whose link has already expired (for example after a long SMTP
+// outage) is completed without sending: the recipient could not use the link.
+// A nil clock means the system clock; a nil logger discards the skip notice.
+func NewEmailOutboxHandler(sender EmailSender, tokenSecret []byte, clk clock.Clock, logger *slog.Logger) (outbox.Handler, error) {
 	if sender == nil {
 		return nil, errors.New("identity email sender is required")
 	}
@@ -98,10 +102,20 @@ func NewEmailOutboxHandler(sender EmailSender, tokenSecret []byte) (outbox.Handl
 	if err != nil {
 		return nil, err
 	}
+	if clk == nil {
+		clk = clock.System{}
+	}
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
 	return func(ctx context.Context, message outbox.Message) error {
 		var obligation application.EmailObligation
 		if err := json.Unmarshal(message.Payload, &obligation); err != nil {
 			return errors.New("decode identity email obligation")
+		}
+		if !obligation.ExpiresAt.IsZero() && !obligation.ExpiresAt.After(clk.Now()) {
+			logger.Warn("identity email skipped: link expired before delivery", "message_id", message.ID, "kind", obligation.Kind, "expires_at", obligation.ExpiresAt)
+			return nil
 		}
 		token, _, err := deriver.Derive(obligation.TokenID, obligation.AccountID, obligation.Purpose)
 		if err != nil {

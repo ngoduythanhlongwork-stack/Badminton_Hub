@@ -158,7 +158,7 @@ func deliverLatest(t *testing.T, pool *pgxpool.Pool, secret []byte, recipient, k
 		t.Fatal("raw bearer token persisted in outbox")
 	}
 	capture := &CaptureEmailSender{}
-	handler, err := NewEmailOutboxHandler(capture, secret)
+	handler, err := NewEmailOutboxHandler(capture, secret, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
