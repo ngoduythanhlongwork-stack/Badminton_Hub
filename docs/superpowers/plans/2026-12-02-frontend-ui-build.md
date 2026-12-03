@@ -33,6 +33,8 @@
 
 ## Vai trò của hai skill
 
+> **Cập nhật 2026-12-03 — không dùng taste-skill.** Khi cài, bản quét bảo mật của `skills` CLI xếp `design-taste-frontend` 2.5.1 ở mức **CRITICAL** (Gen Agent Trust Hub: domain trong danh sách đen, nguy cơ prompt injection khi đọc trang web bất kỳ); gói nặng 38 MB, 1.631 file kèm script chạy được. Skill đã được gỡ và không commit. **impeccable đảm nhận cả landing `/`**: F0 Step 3 bỏ qua; F1 Step 3 dựng landing bằng `/impeccable shape` → build → `/impeccable critique` + `polish`, giữ nguyên ý đồ "chuyển động vừa phải, mật độ thấp, hợp điện thoại tầm trung". Bảng và các đoạn về taste-skill bên dưới giữ lại làm lịch sử quyết định.
+
 | | taste-skill (`design-taste-frontend`) | impeccable |
 | --- | --- | --- |
 | Dùng cho | Trang landing `/` và đề xuất hướng thị giác ban đầu (bảng màu, cặp font, mức chuyển động) | Toàn bộ màn hình sản phẩm: auth, tìm kèo, tham gia, thanh toán, phòng chat, admin |
@@ -116,16 +118,16 @@ F0 và F1 chạy song song với plan backend ngay được. F2 trở đi cần 
 - Create: `PRODUCT.md` (gốc repo, do `/impeccable init` ghi), file skill do trình cài đặt tạo dưới `.claude/skills/` và `.agents/skills/`
 - Modify: `src/web/package.json` (`engines.node` → `>=22`)
 
-- [ ] **Step 1: Chuyển máy local sang Node 22 LTS**
+- [x] **Step 1: Chuyển máy local sang Node 22 LTS** — xong 2026-12-03 (22.23.5 qua nvm).
 
 Run: `node --version` → Expected: `v22.x`.
 
-- [ ] **Step 2: Cài impeccable ở phạm vi dự án**
+- [x] **Step 2: Cài impeccable ở phạm vi dự án** — xong 2026-12-03 (impeccable 4.13.1, nhánh `infra/agents-scaffold-refresh`; hook chuyển vào `.claude/settings.json`; telemetry tắt).
 
 Run (gốc repo): `npx impeccable install --providers=claude,codex --scope=project`
 Rồi tải lại Claude Code và chạy `/impeccable doctor` → Expected: không báo lỗi cài đặt.
 
-- [ ] **Step 3: Cài taste-skill cho Claude Code**
+- [x] **Step 3: ~~Cài taste-skill cho Claude Code~~** — bỏ qua (xem cập nhật 2026-12-03 ở mục "Vai trò của hai skill").
 
 Run: `npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"`
 Expected: skill `design-taste-frontend` xuất hiện trong danh sách skill sau khi tải lại. (Hiện skill chỉ có ở `~/.codex/skills`, là bản cũ.) Đọc `SKILL.md` của bản vừa cài để dùng đúng tên lệnh/tham số của phiên bản đó.
@@ -163,7 +165,7 @@ Run: `npm audit --omit=dev` → Expected: không còn lỗ hổng mức high/cri
 
 `e2e/landing.spec.ts`: ở cả ba viewport, `/` có đúng một `h1`; có liên kết "Tìm kèo" dẫn tới `/matches` và "Đăng ký" dẫn tới `/register` (hai nút hiện tại là nút chết); `expectNoHorizontalOverflow`; quét axe không có vi phạm `serious`/`critical`.
 
-- [ ] **Step 3: Dùng taste-skill dựng landing** với thiết lập ở mục "Vai trò của hai skill". Nội dung lấy từ `docs/PRODUCT_BLUEPRINT.md`; không bịa số liệu, lời chứng thực hay logo đối tác. Màu khởi điểm là xanh `#0b6e4f` đang dùng; skill được đề xuất điều chỉnh.
+- [ ] **Step 3: Dùng impeccable dựng landing** (`/impeccable shape` cho `/`, rồi `critique` và `polish`; taste-skill không còn dùng, xem cập nhật 2026-12-03). Nội dung lấy từ `docs/PRODUCT_BLUEPRINT.md`; không bịa số liệu, lời chứng thực hay logo đối tác. Màu khởi điểm là xanh `#0b6e4f` đang dùng; skill được đề xuất điều chỉnh.
 
 - [ ] **Step 4: Chạy `/impeccable document`** để ghi token và nguyên tắc vào `DESIGN.md`; đưa token vào `app/globals.css`. Kiểm tra font đã chọn có `subsets: ['vietnamese']`.
 
