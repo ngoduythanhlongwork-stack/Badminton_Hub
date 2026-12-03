@@ -1,15 +1,5 @@
 {
   "mcpServers": {
-    "figma": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@ennamjsc/figma-mcp"
-      ],
-      "env": {
-        "FIGMA_TOKEN": "${FIGMA_TOKEN}"
-      }
-    },
     "serena": {
       "command": "uvx",
       "args": [
@@ -18,9 +8,8 @@
         "serena",
         "start-mcp-server",
         "--context",
-        "ide-assistant",
-        "--project",
-        "D:\\WorkSpace\\Badminton_Hub"
+        "claude-code",
+        "--project-from-cwd"
       ]
     },
     "context7": {
@@ -29,17 +18,6 @@
         "-y",
         "@upstash/context7-mcp"
       ]
-    },
-    "jira": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@ennamjsc/jira-mcp"
-      ],
-      "env": {
-        "JIRA_URL": "${JIRA_URL}",
-        "JIRA_TOKEN": "${JIRA_TOKEN}"
-      }
     }
   }
 }
