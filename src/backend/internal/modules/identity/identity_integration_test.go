@@ -44,7 +44,7 @@ func TestTokenExpiryRefreshReuseAndResetRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expiredToken := deliverLatest(t, pool, secret, "expired@example.com", "VERIFY_EMAIL")
+	expiredToken := deliverLatest(t, pool, secret, now, "expired@example.com", "VERIFY_EMAIL")
 	if _, err = pool.Exec(ctx, `UPDATE identity.action_tokens SET expires_at=$1 WHERE account_id=$2`, now.Add(-time.Second), expired.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestTokenExpiryRefreshReuseAndResetRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	verifyToken := deliverLatest(t, pool, secret, "active@example.com", "VERIFY_EMAIL")
+	verifyToken := deliverLatest(t, pool, secret, now, "active@example.com", "VERIFY_EMAIL")
 	if _, err = service.VerifyEmail(ctx, verifyToken); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestTokenExpiryRefreshReuseAndResetRevocation(t *testing.T) {
 	if err = service.ForgotPassword(ctx, "active@example.com", "test-source"); err != nil {
 		t.Fatal(err)
 	}
-	resetToken := deliverLatest(t, pool, secret, "active@example.com", "RESET_PASSWORD")
+	resetToken := deliverLatest(t, pool, secret, now, "active@example.com", "RESET_PASSWORD")
 	if err = service.ResetPassword(ctx, resetToken, "replacement-password"); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestConcurrentLoginFailuresStopAtTen(t *testing.T) {
 	}
 }
 
-func deliverLatest(t *testing.T, pool *pgxpool.Pool, secret []byte, recipient, kind string) string {
+func deliverLatest(t *testing.T, pool *pgxpool.Pool, secret []byte, at time.Time, recipient, kind string) string {
 	t.Helper()
 	var raw json.RawMessage
 	var messageID string
@@ -158,7 +158,7 @@ func deliverLatest(t *testing.T, pool *pgxpool.Pool, secret []byte, recipient, k
 		t.Fatal("raw bearer token persisted in outbox")
 	}
 	capture := &CaptureEmailSender{}
-	handler, err := NewEmailOutboxHandler(capture, secret, nil, nil)
+	handler, err := NewEmailOutboxHandler(capture, secret, clock.Fixed{Time: at}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
