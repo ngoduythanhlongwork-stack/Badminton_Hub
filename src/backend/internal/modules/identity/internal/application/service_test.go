@@ -110,7 +110,17 @@ func TestRegisterAcceptsOnlyAddressesTheMailerCanDeliver(t *testing.T) {
 		"<victim@example.com>":           false,
 		"ngườichơi@example.com":          false,
 		"user@exämple.com":               false,
+		"user@[127.0.0.1]":               false,
+		"user@[IPv6:::1]":                false,
+		"user@localhost":                 false,
+		"user@127.0.0.1":                 false,
+		"user@example.":                  false,
+		"user@-example.com":              false,
+		"user@example-.com":              false,
+		"user@exa_mple.com":              false,
 		"user@example.com":               true,
+		"user@my-club.vn":                true,
+		"user@123.example.com":           true,
 		"first.last+tag@sub.example.com": true,
 	} {
 		store := &fakeStore{}
