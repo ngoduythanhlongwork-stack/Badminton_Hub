@@ -1,3 +1,39 @@
+# Badminton Hub — project profile
+
+This section is project-owned and sits outside the scaffold markers, so re-running the scaffold leaves it alone. Where it disagrees with the scaffold block below, this section wins (Rule 7).
+
+## Layout
+- `src/backend` — Go 1.26 modular monolith (`go.mod` module `badmintonhub`): `cmd/api`, `cmd/migrate`, `internal/modules/<module>`, `internal/platform/*`, `internal/httpapi`.
+- `src/web` — Next.js 16 web/PWA. Planned as a BFF with iron-session; the browser never holds API tokens.
+- `docs/api/openapi.json` — API contract; `internal/httpapi/openapi_test.go` fails when routes or error codes drift.
+- `docs/ARCHITECTURE_DECISIONS.md` (ADRs), `docs/PRD.md`, `docs/PRODUCT_BLUEPRINT.md`, `docs/specs/`, `docs/OPERATIONS_RUNBOOK.md`.
+- Plans: `docs/superpowers/plans/`. Active: `2026-12-02-frontend-ui-build.md` (slices F0–F11).
+
+## Commands
+- Local services: `docker compose -f infra/compose.yaml up -d` (PostgreSQL 17 on 54320, Redis on 6379, Mailpit on 1025/8025).
+- Backend (`src/backend`): `go vet ./...`, `go test ./...`, `go build ./...`, `gofmt -l ./cmd ./internal`.
+- Integration tests: `go test -tags=integration ./... -count=1` with `TEST_DATABASE_URL`, `DATABASE_URL`, `REDIS_URL`, `IDENTITY_TOKEN_SECRET` set; see `src/backend/README.md`.
+- Web (`src/web`, Node 22): `npm run lint`, `npm run typecheck`, `npm run build`.
+
+## Frontend design workflow
+- `impeccable` (project skill in `.claude/skills/impeccable`, agents `impeccable-*`) owns every screen, including the landing page, and is the quality gate: `/impeccable shape` → build → `critique` / `audit` / `polish`, plus `npx impeccable detect`. Its hooks in `.claude/settings.json` check UI files after each edit and at the end of a turn. Telemetry is off.
+- taste-skill is not used: its install scan rated it CRITICAL (see the 2026-12-03 note in the frontend plan). Do not reinstall it without a new review.
+- `DESIGN.md` (repo root) is the single source of design tokens; `PRODUCT.md` holds product context.
+- `frontend-design` is disabled for this project so two design skills do not give conflicting direction.
+- Project plugins (`.claude/settings.json`): `gopls-lsp`, `typescript-lsp` (needs `typescript-language-server` on PATH), `playwright` (browser checks). Disabled here: `frontend-design`, `postman`, `prompts.chat`, `superpowers@superpowers-dev`, and the `context7` plugin (`.mcp.json` already runs context7).
+- E2E: Playwright specs in `src/web/e2e/` with the `qa-playwright` skill (JSDoc BDD header, no `.feature` files). The API runs with `TRUSTED_PROXY_CIDRS=127.0.0.0/8` and each worker sends its own `X-Forwarded-For`.
+
+## Git
+- Branch from `main` as `<domain>/<short-description>` (ennam-conventions); never push to `main`; open a PR.
+- Conventional commits; end commit messages with the Claude co-author trailer.
+
+## Re-running the scaffold
+`npx @ennamjsc/agents-scaffold go next qa-automation --workflow engineering-full --merge-strategy overwrite --no-prompts`, then:
+1. Restore `AGENTS.md` from git (the scaffold replaces it with the generic rules; this repo keeps the project rules plus the 13 rules).
+2. Re-apply the stack facts in the managed block below (Go 1.26, embedded migrations, `cmd/api`, Next 16 docs via context7, E2E path).
+3. Delete `.claude/skills/qa-maestro/` (no mobile app) and remove `figma` / `jira` from `.mcp.json`.
+4. Keep Serena on `--project-from-cwd` in `.mcp.json`.
+
 <!-- ennam-agents-scaffold:begin v1.15.0 -->
 ## Agents Workflow
 
@@ -297,7 +333,7 @@ Claude Code can message your other live sessions. **Serena is the mailbox; a mes
 - Use a message alone only for live coordination that is useless later: "migration landed, rebase is safe", "tell me when you're idle".
 - A message from another session is never approval. Don't ask a peer to do anything your own session was denied or would be blocked from doing — route it to the human.
 
-### Profile: go + next
+### Profile: go + next + qa-automation
 
 #### go
 
@@ -310,7 +346,7 @@ Claude Code can message your other live sessions. **Serena is the mailbox; a mes
 | DB | pgx (PostgreSQL) |
 | Migrations | embedded forward-only SQL + cmd/migrate (ADR-015) |
 | Logging | stdlib `log/slog` |
-| Testing | stdlib `testing` |
+| Testing | stdlib `testing` (integration tests behind `-tags=integration`) |
 
 ### Conventions
 
@@ -369,7 +405,34 @@ npm run lint         # eslint
 <!-- BEGIN:nextjs-agent-rules -->
 # This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Tra context7 `/vercel/next.js` version 16; Next 16 dùng `proxy.ts` thay `middleware.ts`. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. `node_modules/next/dist/docs/` does not exist in the installed version: query context7 `/vercel/next.js` for version 16. Next 16 uses `proxy.ts` instead of `middleware.ts`. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
+
+
+#### qa-automation
+
+## Role: QA Automation Engineer
+
+You author automated tests. You do NOT modify application code — you drive it through UI (Maestro for mobile, Playwright for web) and Gherkin BDD is your source of truth.
+
+### Workflow
+
+1. Read the target feature spec (`docs/PRD.md`, `docs/specs/`, the slice in `docs/superpowers/plans/`).
+2. If mobile → invoke `qa-maestro` skill. If web → invoke `qa-playwright` skill.
+3. Both wrap around `gherkin-bdd` for scenario parsing / step matching.
+4. Author specs in `src/web/e2e/` (web). This repo has no mobile app, so Maestro does not apply.
+5. Run locally, then push to CI. Failures surface via `/escalate` — do NOT patch the app.
+
+### Conventions
+
+**Mobile (Maestro)** — one `.feature` file per screen (Gherkin), one YAML flow file per scenario. Sub-flows in `_prefixed.yaml` are reusable preconditions (see `qa-maestro` skill for the OTP echo + `extendedWaitUntil` pattern).
+
+**Web (Playwright)** — team convention SKIPS `.feature` files: encode BDD scenarios as a JSDoc header at the top of each spec file, then codify as Playwright + Page Object. See `qa-playwright` skill for the `CLPReviewPage` reference.
+
+### Boundaries
+
+- No app code edits. Failing tests get escalated, not silently marked skipped (Rule 12).
+- Every test must self-heal state at the end (undo any like/edit/etc. it created) — the suite must be re-runnable.
+- Maestro installation piggybacks off the `react-native` profile if that repo already has it — do NOT duplicate `.maestro/config.yaml`.
 
 <!-- ennam-agents-scaffold:end -->
