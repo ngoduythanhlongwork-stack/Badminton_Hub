@@ -346,6 +346,17 @@ func (s *Service) PurgeActionAttempts(ctx context.Context, olderThan time.Durati
 	return s.store.PurgeActionAttempts(ctx, s.clock.Now().UTC().Add(-olderThan))
 }
 
+// PurgeLoginFailures deletes login failures older than olderThan. A successful
+// login clears its own rows, but failures against unknown emails are never
+// cleared that way, and the rows hold canonical emails. Callers pass a value
+// above the 15-minute lockout window.
+func (s *Service) PurgeLoginFailures(ctx context.Context, olderThan time.Duration) (int64, error) {
+	if olderThan <= 0 {
+		return 0, ErrInvalidInput
+	}
+	return s.store.PurgeLoginFailures(ctx, s.clock.Now().UTC().Add(-olderThan))
+}
+
 func (s *Service) ResetPassword(ctx context.Context, token, password string) error {
 	if !validPassword(password) {
 		return ErrInvalidInput

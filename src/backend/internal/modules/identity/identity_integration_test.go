@@ -294,6 +294,46 @@ func TestPurgeActionAttemptsDeletesOnlyOldRows(t *testing.T) {
 	}
 }
 
+func TestPurgeLoginFailuresDeletesOnlyOldRows(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.Open(t)
+	runner, err := migrations.NewRunner(pool, Migrations())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = runner.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)
+	service, err := NewService(Config{Pool: pool, Hasher: fastHasher{}, TokenSecret: []byte("01234567890123456789012345678901"), Clock: clock.Fixed{Time: now}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Unknown emails never log in successfully, so nothing else clears their rows.
+	for _, age := range []time.Duration{72 * time.Hour, 24*time.Hour + time.Second, 23 * time.Hour, 10 * time.Minute} {
+		if _, err = pool.Exec(ctx, `INSERT INTO identity.login_failures(canonical_email,source_key,created_at) VALUES('nobody@example.com','source-a',$1)`, now.Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = service.PurgeLoginFailures(ctx, 0); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("non-positive age: %v", err)
+	}
+	deleted, err := service.PurgeLoginFailures(ctx, 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deleted != 2 {
+		t.Fatalf("deleted=%d, want the two rows older than 24h", deleted)
+	}
+	var remaining int
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM identity.login_failures`).Scan(&remaining); err != nil {
+		t.Fatal(err)
+	}
+	if remaining != 2 {
+		t.Fatalf("remaining=%d, want 2", remaining)
+	}
+}
+
 func TestRegisterIsRateLimitedPerSource(t *testing.T) {
 	ctx := context.Background()
 	pool := testdb.Open(t)

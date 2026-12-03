@@ -121,6 +121,10 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			if _, err := identityService.PurgeActionAttempts(ctx, 48*time.Hour); err != nil {
 				return fmt.Errorf("purge identity action attempts: %w", err)
 			}
+			// The lockout window is 15 minutes; failures for unknown emails are never cleared by a login.
+			if _, err := identityService.PurgeLoginFailures(ctx, 24*time.Hour); err != nil {
+				return fmt.Errorf("purge identity login failures: %w", err)
+			}
 			return nil
 		},
 	}, nil
