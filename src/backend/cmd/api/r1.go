@@ -78,7 +78,7 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 		return r1Composition{}, err
 	}
 	measurement := recommendations.NewMeasurement(pool, clock.System{})
-	emailHandler, err := identity.NewEmailOutboxHandler(identitySender, []byte(cfg.IdentityTokenSecret))
+	emailHandler, err := identity.NewEmailOutboxHandler(identitySender, []byte(cfg.IdentityTokenSecret), clock.System{}, logger)
 	if err != nil {
 		return r1Composition{}, err
 	}
@@ -120,6 +120,10 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			// The longest rate-limit window is 24 hours; the rows hold emails (ADR-010).
 			if _, err := identityService.PurgeActionAttempts(ctx, 48*time.Hour); err != nil {
 				return fmt.Errorf("purge identity action attempts: %w", err)
+			}
+			// The lockout window is 15 minutes; failures for unknown emails are never cleared by a login.
+			if _, err := identityService.PurgeLoginFailures(ctx, 24*time.Hour); err != nil {
+				return fmt.Errorf("purge identity login failures: %w", err)
 			}
 			return nil
 		},

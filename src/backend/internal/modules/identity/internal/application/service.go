@@ -77,7 +77,8 @@ func CanonicalEmail(value string) (string, error) {
 // rejects display names, angle brackets and quoted local parts, so two
 // spellings can never register separately and share one mailbox. Only
 // registration applies it: existing accounts keep logging in with
-// CanonicalEmail alone.
+// CanonicalEmail alone. The domain must also be a public DNS host name (see
+// publicHostName), so domain literals and single-label hosts are refused.
 func deliverableEmail(value string) bool {
 	for i := 0; i < len(value); i++ {
 		if value[i] >= utf8.RuneSelf {
@@ -85,7 +86,37 @@ func deliverableEmail(value string) bool {
 		}
 	}
 	parsed, err := mail.ParseAddress(value)
-	return err == nil && parsed.Address == value
+	if err != nil || parsed.Address != value {
+		return false
+	}
+	return publicHostName(value[strings.LastIndexByte(value, '@')+1:])
+}
+
+// publicHostName reports whether domain is a multi-label LDH host name
+// (RFC 1123) whose top-level label is not numeric. That rejects domain
+// literals such as [127.0.0.1], bare IPv4 addresses and dot-less hosts such
+// as localhost, none of which a pilot user can legitimately register with.
+func publicHostName(domain string) bool {
+	if len(domain) > 253 {
+		return false
+	}
+	labels := strings.Split(domain, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	tld := labels[len(labels)-1]
+	return strings.Trim(tld, "0123456789") != ""
 }
 
 func validPassword(value string) bool { n := utf8.RuneCountInString(value); return n >= 12 && n <= 128 }
@@ -313,6 +344,17 @@ func (s *Service) PurgeActionAttempts(ctx context.Context, olderThan time.Durati
 		return 0, ErrInvalidInput
 	}
 	return s.store.PurgeActionAttempts(ctx, s.clock.Now().UTC().Add(-olderThan))
+}
+
+// PurgeLoginFailures deletes login failures older than olderThan. A successful
+// login clears its own rows, but failures against unknown emails are never
+// cleared that way, and the rows hold canonical emails. Callers pass a value
+// above the 15-minute lockout window.
+func (s *Service) PurgeLoginFailures(ctx context.Context, olderThan time.Duration) (int64, error) {
+	if olderThan <= 0 {
+		return 0, ErrInvalidInput
+	}
+	return s.store.PurgeLoginFailures(ctx, s.clock.Now().UTC().Add(-olderThan))
 }
 
 func (s *Service) ResetPassword(ctx context.Context, token, password string) error {

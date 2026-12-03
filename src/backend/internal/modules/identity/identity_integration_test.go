@@ -44,7 +44,7 @@ func TestTokenExpiryRefreshReuseAndResetRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expiredToken := deliverLatest(t, pool, secret, "expired@example.com", "VERIFY_EMAIL")
+	expiredToken := deliverLatest(t, pool, secret, now, "expired@example.com", "VERIFY_EMAIL")
 	if _, err = pool.Exec(ctx, `UPDATE identity.action_tokens SET expires_at=$1 WHERE account_id=$2`, now.Add(-time.Second), expired.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestTokenExpiryRefreshReuseAndResetRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	verifyToken := deliverLatest(t, pool, secret, "active@example.com", "VERIFY_EMAIL")
+	verifyToken := deliverLatest(t, pool, secret, now, "active@example.com", "VERIFY_EMAIL")
 	if _, err = service.VerifyEmail(ctx, verifyToken); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestTokenExpiryRefreshReuseAndResetRevocation(t *testing.T) {
 	if err = service.ForgotPassword(ctx, "active@example.com", "test-source"); err != nil {
 		t.Fatal(err)
 	}
-	resetToken := deliverLatest(t, pool, secret, "active@example.com", "RESET_PASSWORD")
+	resetToken := deliverLatest(t, pool, secret, now, "active@example.com", "RESET_PASSWORD")
 	if err = service.ResetPassword(ctx, resetToken, "replacement-password"); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestConcurrentLoginFailuresStopAtTen(t *testing.T) {
 	}
 }
 
-func deliverLatest(t *testing.T, pool *pgxpool.Pool, secret []byte, recipient, kind string) string {
+func deliverLatest(t *testing.T, pool *pgxpool.Pool, secret []byte, at time.Time, recipient, kind string) string {
 	t.Helper()
 	var raw json.RawMessage
 	var messageID string
@@ -158,7 +158,7 @@ func deliverLatest(t *testing.T, pool *pgxpool.Pool, secret []byte, recipient, k
 		t.Fatal("raw bearer token persisted in outbox")
 	}
 	capture := &CaptureEmailSender{}
-	handler, err := NewEmailOutboxHandler(capture, secret)
+	handler, err := NewEmailOutboxHandler(capture, secret, clock.Fixed{Time: at}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,6 +291,46 @@ func TestPurgeActionAttemptsDeletesOnlyOldRows(t *testing.T) {
 	}
 	if _, err = service.Register(ctx, RegisterRequest{Email: "purge10@example.com", Password: "long-enough-password", SourceKey: "source-a"}); !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("register after purge must still count recent attempts: %v", err)
+	}
+}
+
+func TestPurgeLoginFailuresDeletesOnlyOldRows(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.Open(t)
+	runner, err := migrations.NewRunner(pool, Migrations())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = runner.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)
+	service, err := NewService(Config{Pool: pool, Hasher: fastHasher{}, TokenSecret: []byte("01234567890123456789012345678901"), Clock: clock.Fixed{Time: now}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Unknown emails never log in successfully, so nothing else clears their rows.
+	for _, age := range []time.Duration{72 * time.Hour, 24*time.Hour + time.Second, 23 * time.Hour, 10 * time.Minute} {
+		if _, err = pool.Exec(ctx, `INSERT INTO identity.login_failures(canonical_email,source_key,created_at) VALUES('nobody@example.com','source-a',$1)`, now.Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = service.PurgeLoginFailures(ctx, 0); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("non-positive age: %v", err)
+	}
+	deleted, err := service.PurgeLoginFailures(ctx, 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deleted != 2 {
+		t.Fatalf("deleted=%d, want the two rows older than 24h", deleted)
+	}
+	var remaining int
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM identity.login_failures`).Scan(&remaining); err != nil {
+		t.Fatal(err)
+	}
+	if remaining != 2 {
+		t.Fatalf("remaining=%d, want 2", remaining)
 	}
 }
 

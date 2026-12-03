@@ -220,6 +220,15 @@ func (s *Store) PurgeActionAttempts(ctx context.Context, cutoff time.Time) (int6
 	return tag.RowsAffected(), nil
 }
 
+// PurgeLoginFailures deletes login failures recorded before cutoff.
+func (s *Store) PurgeLoginFailures(ctx context.Context, cutoff time.Time) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM identity.login_failures WHERE created_at<$1`, cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("purge login failures: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
 func (s *Store) LoginFailureCount(ctx context.Context, email, source string, since time.Time) (int, error) {
 	var n int
 	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM identity.login_failures WHERE canonical_email=$1 AND source_key=$2 AND created_at>=$3`, email, source, since).Scan(&n)

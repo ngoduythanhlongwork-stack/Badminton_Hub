@@ -131,6 +131,8 @@ type Store interface {
 	CheckAndRecordAction(ctx context.Context, action, subjectKey, sourceKey string, limit int, window, minGap time.Duration, now time.Time) error
 	// PurgeActionAttempts deletes attempts recorded before cutoff and returns how many.
 	PurgeActionAttempts(ctx context.Context, cutoff time.Time) (int64, error)
+	// PurgeLoginFailures deletes login failures recorded before cutoff and returns how many.
+	PurgeLoginFailures(ctx context.Context, cutoff time.Time) (int64, error)
 	LoginFailureCount(context.Context, string, string, time.Time) (int, error)
 	RecordLoginFailure(context.Context, string, string, time.Time) error
 	ClearLoginFailures(context.Context, string, string) error

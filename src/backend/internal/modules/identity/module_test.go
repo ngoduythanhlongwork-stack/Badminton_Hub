@@ -21,7 +21,7 @@ func TestEmailOutboxPayloadStoresNoBearerAndHandlerIsIdempotent(t *testing.T) {
 		t.Fatalf("payload contains bearer token: %s", payload)
 	}
 	sender := &CaptureEmailSender{}
-	handler, err := NewEmailOutboxHandler(sender, []byte("test_identity_token_secret_32_bytes_minimum"))
+	handler, err := NewEmailOutboxHandler(sender, []byte("test_identity_token_secret_32_bytes_minimum"), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
