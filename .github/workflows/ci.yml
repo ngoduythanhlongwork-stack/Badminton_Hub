@@ -66,4 +66,19 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test
       - run: npm run build
+      # The runner image already has Chromium's system libraries; `--with-deps` runs apt and
+      # hung for over 20 minutes on the first run. The headless shell is all the spec needs.
+      - run: npx playwright install --only-shell chromium
+        timeout-minutes: 5
+      - run: npm run e2e
+        timeout-minutes: 10
+        env:
+          E2E_PORT: 3100
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: src/web/playwright-report
+          retention-days: 7

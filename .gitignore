@@ -36,3 +36,6 @@ Thumbs.db
 # Agent worktrees and plan-execution scratch
 .claude/worktrees/
 .superpowers/
+# Playwright output
+**/playwright-report/
+**/test-results/

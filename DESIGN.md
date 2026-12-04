@@ -1,0 +1,278 @@
+---
+name: Badminton Hub
+description: "Muốn đánh cầu — luôn có kèo phù hợp." Recreational badminton matchmaking, drawn as a court seen from above.
+colors:
+  court: "oklch(0.42 0.075 168)"
+  court-deep: "oklch(0.34 0.065 168)"
+  court-ink: "oklch(0.99 0.005 168)"
+  court-muted: "oklch(0.88 0.03 168)"
+  line: "oklch(1 0 0)"
+  floor: "oklch(0.95 0.01 160)"
+  card: "oklch(1 0 0)"
+  border: "oklch(0.86 0.015 160)"
+  ink: "oklch(0.22 0.02 165)"
+  ink-muted: "oklch(0.43 0.02 165)"
+  shuttle: "oklch(0.84 0.15 88)"
+  shuttle-ink: "oklch(0.22 0.03 80)"
+typography:
+  display:
+    fontFamily: "Barlow Condensed, Arial Narrow, sans-serif"
+    fontSize: "clamp(2.75rem, 4.4vw, 5rem)"
+    fontWeight: 700
+    lineHeight: 0.98
+  headline:
+    fontFamily: "Barlow Condensed, Arial Narrow, sans-serif"
+    fontSize: "3rem"
+    fontWeight: 700
+    lineHeight: 1
+  title:
+    fontFamily: "Barlow Condensed, Arial Narrow, sans-serif"
+    fontSize: "1.875rem"
+    fontWeight: 700
+    lineHeight: 1
+  numeral:
+    fontFamily: "Barlow Condensed, Arial Narrow, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 700
+    lineHeight: 1
+    fontFeature: "tnum"
+  action:
+    fontFamily: "Barlow Condensed, Arial Narrow, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 700
+    lineHeight: 1
+  body-lg:
+    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.625
+  body:
+    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 600
+    lineHeight: 1.25
+  caption:
+    fontFamily: "Be Vietnam Pro, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 500
+    lineHeight: 1.4
+rounded:
+  none: "0px"
+  md: "6px"
+spacing:
+  gutter-mobile: "16px"
+  gutter: "32px"
+  tile: "14px"
+  tile-featured: "20px"
+  stack: "24px"
+  section: "80px"
+  section-lg: "112px"
+  container: "1344px"
+components:
+  button-primary:
+    backgroundColor: "{colors.shuttle}"
+    textColor: "{colors.shuttle-ink}"
+    typography: "{typography.action}"
+    rounded: "{rounded.none}"
+    padding: "0 20px"
+    height: "48px"
+  button-primary-hover:
+    backgroundColor: "oklch(0.8 0.15 88)"
+  button-court:
+    backgroundColor: "{colors.court}"
+    textColor: "{colors.court-ink}"
+    typography: "{typography.action}"
+    rounded: "{rounded.none}"
+    padding: "0 20px"
+    height: "48px"
+  button-court-hover:
+    backgroundColor: "{colors.court-deep}"
+  button-outline-on-court:
+    textColor: "{colors.court-ink}"
+    typography: "{typography.action}"
+    rounded: "{rounded.none}"
+    padding: "0 20px"
+    height: "48px"
+  match-tile:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "{spacing.tile}"
+  match-tile-featured:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "{spacing.tile-featured}"
+  slot-badge:
+    backgroundColor: "{colors.shuttle}"
+    textColor: "{colors.shuttle-ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "4px 8px"
+  reason-chip:
+    backgroundColor: "{colors.floor}"
+    textColor: "{colors.court}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "4px 8px"
+  nav-link-on-court:
+    textColor: "{colors.court-ink}"
+    typography: "{typography.label}"
+    padding: "8px 12px"
+---
+
+# Design System: Badminton Hub
+
+## Overview
+
+**Creative North Star: "Mặt sân" (the court surface)**
+
+Every surface is a badminton court seen from above, or the pale hall floor around it. Court-mat green is laid as whole regions, not as cards or gradients, and it is ruled with exact white court markings at true BWF proportions (1340 × 610). Things a player acts on sit on the court like floor stickers: flat white tiles with square corners. The cork of the shuttle supplies the one warm colour, and it marks only what the player should do next or what is still open.
+
+The system is dense with facts and sparse with ornament. Time, venue, distance, level, open slots and fee come first, set in a condensed marking face so numbers read at a glance on a mid-range phone outdoors; everything that is read rather than scanned is set in a Vietnamese-native humanist sans. Depth comes from paint and contrast, never from shadow. Motion is a single authored moment (the lines are painted, the shuttle flies to the game that fits) and otherwise stays out of the way.
+
+The pilot ships a light theme only. Token names are semantic (`court`, `floor`, `ink`, `shuttle`) so a dark theme can be added later without renaming. The landing `/` is the first expression of the world; product surfaces after it (auth, match search, payments, Host tools, admin) are Operate-mode screens that inherit the tokens, the type pair, the square corners, the flat tiles and the single shuttle accent, and use court lines sparingly as structure.
+
+**Key Characteristics:**
+- Court-mat green as whole regions, ruled with white court lines at true proportions.
+- One accent only: shuttle-cork yellow, for the primary action, open slots and the recommended match.
+- Flat white tiles with square corners, like floor stickers on the mat.
+- Barlow Condensed for markings and numerals; Be Vietnam Pro for every line of reading text.
+- No shadows, no gradients, no radius on tiles or actions.
+- Vietnamese product copy; illustrative data always labelled "Ví dụ minh họa".
+
+## Colors
+
+A cool court green and its pale floor, warmed by a single shuttle-cork yellow.
+
+### Primary
+- **Court Mat Green** (`court`, ≈ #175a45): the playing surface. Whole sections (hero, terms, closing) and the Host action button; also the colour of check icons and reason-chip text on white. It maps to the shadcn `primary` role and to the browser `themeColor`.
+- **Under-Net Shade** (`court-deep`, ≈ #074231): the net's mesh band and the hover state of court-coloured buttons.
+
+### Secondary
+- **Shuttle Cork** (`shuttle`, ≈ #f3c443): the one accent. Primary action ("Tìm kèo"), open-slot badges ("Còn 2/8 chỗ"), the 3px outline of the recommended match, the focus ring on court sections, text selection, the shuttle's dashed flight path and cork. Maps to the shadcn `accent` role.
+- **Cork Ink** (`shuttle-ink`, ≈ #22190a): text and icons set on shuttle yellow (10.6:1).
+
+### Neutral
+- **Court Paint** (`line`, white): court markings, the net's tape and posts, 2–3px rules and outline-button borders inside court sections.
+- **Court Ink** (`court-ink`, ≈ #f9fdfb): headlines and primary text on court (7.9:1).
+- **Court Muted** (`court-muted`, ≈ #c5ded4): supporting text and captions on court (5.7:1).
+- **Hall Floor** (`floor`, ≈ #e9f1ec): the page background off the court, and the fill of reason chips inside white tiles.
+- **Tile White** (`card`, white): match tiles, the roster panel, popovers.
+- **Floor Seam** (`border`): 1px dividers inside tiles and around white panels on the floor.
+- **Ink** (`ink`, ≈ #121e18): body text on floor and white (14.9:1 on floor).
+- **Ink Muted** (`ink-muted`, ≈ #46534d): secondary text, end times, metadata (7.0:1 on floor, 8.1:1 on white).
+
+The shadcn roles `secondary`, `muted`, `input` and `destructive` are defined in `src/web/app/globals.css` but no shipped surface uses them yet; measure their contrast when the first Operate surface does.
+
+### Named Rules
+**The One Cork Rule.** Shuttle yellow is the only accent and it always means "act here" or "still open": the primary action, open slots, the recommended match, focus on court. It is never decoration, never a background region, and no second accent hue is introduced.
+
+**The Court-Or-Floor Rule.** A region is either court (green, with `court-ink` text and the yellow focus ring) or floor (pale, with `ink` text and the ink focus ring). White tiles sit on either. Text on court never uses `ink`; text on floor never uses `court-ink`.
+
+## Typography
+
+**Display Font:** Barlow Condensed 600/700 (`--font-display`, latin + vietnamese subsets via next/font)
+**Body Font:** Be Vietnam Pro 400–700 (`--font-text`, latin + vietnamese subsets via next/font)
+
+**Character:** The condensed face is the court's painted markings: tall, tight, numeric, read from across the hall. The humanist sans is the voice of the app: Vietnamese-native, with diacritics designed in rather than bolted on.
+
+### Hierarchy
+- **Display** (700, 2.625rem mobile → 3.75rem from 640px → clamp(2.75rem, 4.4vw, 5rem) from 1024px, line-height 0.98, max 16ch): the single h1 promise, painted over the court lines.
+- **Headline** (700, 2.25rem → 3rem from 640px, line-height 1): section h2s; the closing question goes one step larger (3rem → 3.75rem).
+- **Title** (700, 1.875rem, line-height 1): term labels in the lanes; roster header at 1.5rem.
+- **Numeral** (700, 1.5rem compact tile / 2rem featured tile, 2.25rem from 640px / 2.5rem → 3rem explained tile, tabular figures): match start and end times; the end time is set in `ink-muted`.
+- **Action** (700, 1.25rem): labels on 48px action buttons.
+- **Body large** (400, 1.125rem, line-height 1.375–1.625, 34–60ch): section support copy and term explanations.
+- **Body** (400–600, 0.9375rem–1rem): tile facts, nav links (600), list items.
+- **Label** (500–600, 0.875rem): slot badges, reason chips, statuses, Host record.
+- **Caption** (500, 0.8125rem): "Ví dụ minh họa" labels on court.
+
+Headings use `text-wrap: balance`; paragraphs use `text-wrap: pretty`.
+
+### Named Rules
+**The Markings Rule.** Barlow Condensed is for markings only: headlines, numerals, action labels and the wordmark. Every sentence a person reads is Be Vietnam Pro. Times and money in tiles use tabular figures.
+
+## Layout
+
+Mobile-first from 360px with no horizontal scroll. Content sits in a centred container capped at 1344px (84rem) with 16px side gutters, 32px from 640px. Breakpoints are Tailwind's defaults (640 / 768 / 1024 / 1280).
+
+The court is a real grid, not a backdrop. Below 1024px a court stands in portrait as two half courts with the net between them, each capped at 34rem; from 1024px it lies landscape at the true 1340:610 aspect ratio, and its columns (76 / 396 / 198 / 198 / 396 / 76) and rows (46 / 259 / 259 / 46) are the court's own zones, so content is placed into service courts and alleys through subgrid. Extra tiles appear by width (640px and up on mobile, 1280px and up on desktop) instead of shrinking.
+
+Vertical rhythm: sections 80px top and bottom, 96–112px from 1024px; 24px between a section's stacked blocks; 16px between tiles; 40–64px between a section's two columns. Floor sections use asymmetric two-column grids (4fr / 7fr, 6fr / 5fr); court sections stack full width with lanes divided by 3px white rules.
+
+## Elevation & Depth
+
+The system is flat. There are no box-shadows anywhere. Depth is conveyed by paint: white tiles on green, white panels with a 1px seam on the floor, and the recommended match lifted only by a 3px shuttle-yellow outline. Text set over court lines carries a court-coloured backing so it covers the paint beneath, as a painted logo does.
+
+### Named Rules
+**The Floor Sticker Rule.** Tiles lie on the surface; they never float. Emphasis is an outline or a colour, never a shadow or blur.
+
+## Shapes
+
+Square corners everywhere a person reads or acts: tiles, panels, action buttons, slot badges, reason chips (0px). The only round forms are native to the court: the net posts and the shuttle's cork. Court lines are 2–3px white strokes with square caps that do not scale with the drawing; the net is a 10–12px mesh band with a 2px white tape. The shuttle's flight is a 2.5px dashed path (2 on, 9 off) with round caps.
+
+The shadcn base radius (`--radius`, 6px) is the token for form controls when they are themed; nothing shipped uses it yet.
+
+### Named Rules
+**The True Proportions Rule.** Court markings are drawn at BWF proportions from `src/web/components/landing/court-lines.tsx`, never as arbitrary stripes. On Operate screens the court is structure (a header band, a section frame, a 3px rule between lanes), used sparingly; it is never a background texture behind forms or data.
+
+## Components
+
+### Buttons
+Big, square, condensed: a painted marking you can press.
+- **Shape:** square corners (0px), 48px tall, 20px side padding, Action type, optional trailing lucide arrow at 20px.
+- **Primary:** shuttle yellow with cork ink ("Tìm kèo"). One per view region.
+- **Court:** court green with court ink, for a strong action on the floor ("Đăng ký để tổ chức kèo"); hover deepens to `court-deep`.
+- **Outline on court:** transparent with a 2px white border and court-ink label ("Đăng ký" next to the primary); hover tints with court ink at 12%.
+- **Hover / Active:** background shifts over 150ms; pressing moves the button down 1px.
+- **Focus:** global 3px outline at 3px offset in `ink` on floor, `shuttle` on court.
+
+### Chips
+- **Slot badge:** shuttle fill, cork-ink label type, 4px × 8px padding (6px × 2px in compact tiles), square. States open capacity: "Còn 2/8 chỗ".
+- **Reason chip:** floor fill, court-green label with a 14–16px lucide check, square. Plain-word reasons only ("Cùng trình độ", "Cách 1,5 km", "Đúng giờ bạn hay chơi").
+
+### Cards / Containers
+- **Match tile (compact):** white, square, 14px padding; time numeral, district and distance, format and level, slot badge and fee on one row.
+- **Match tile (featured):** white, square, 16px → 20px padding, 3px shuttle outline; adds icons (map pin, users), reason chips and the Host's record under a 1px seam.
+- **Explained tile:** the featured tile at reading size (20px → 28px padding), each reason beside its explanation in a ruled list.
+- **Panel on floor:** white with a 1px `border` seam, 20–24px padding; header and footer ruled with 2px court green (the roster).
+- **Court frame:** a court-green panel with a 2px white inner border inset 10–16px, framing one tile.
+
+### Navigation
+Slim header on the court: wordmark (shuttle mark + "Badminton Hub" in Barlow Condensed 700) at left, 600-weight text links in court ink at right with 8px × 12px hit padding; underline on hover. On mobile only "Đăng nhập" remains beside the wordmark.
+
+### Status lines
+Statuses pair a lucide icon with a word, never colour alone: received is a check in court green, reported-awaiting is a clock in ink, unpaid is an X in ink-muted. A reported transfer is never styled as received.
+
+### Court and net (signature)
+The court-lines SVG and the net band (`court-lines.tsx`) are the world's signature. On load the lines paint across (700ms) and, from 1280px, the shuttle's dashed path travels to the recommended tile (700ms after 300ms) and the shuttle lands (260ms after 900ms), all on `cubic-bezier(0.16, 1, 0.3, 1)`. Under reduced motion everything is static. This is the one authored motion; other transitions are 150ms state changes.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** lay court green as whole regions with white markings at true 1340:610 proportions, and switch the focus ring to shuttle yellow inside them.
+- **Do** keep shuttle yellow for the primary action, open slots, the recommended match and focus on court, and nothing else.
+- **Do** answer time, venue, distance, level, open slots and fee first on every match tile, times in tabular Barlow Condensed numerals.
+- **Do** state every recommendation reason in plain Vietnamese words in a reason chip, never as a percentage.
+- **Do** label every illustrative match, roster or figure "Ví dụ minh họa".
+- **Do** show joined, paid or cancelled only after the server confirms; a reported transfer is its own pending state with its own icon.
+- **Do** use lucide-react for every icon, 16–20px, `aria-hidden`, paired with text.
+- **Do** write product copy in Vietnamese and identifiers in English.
+- **Do** meet WCAG 2.2 AA: use the measured pairs above (court ink, court muted and shuttle on court; ink and ink muted on floor and white) and keep layouts free of horizontal scroll from 360px.
+- **Do** carry the tokens, type pair, square corners, flat tiles and single accent into Operate screens, using court lines as structure only.
+
+### Don't:
+- **Don't** add shadows, gradients, blur or glass; emphasis is an outline or a colour.
+- **Don't** round tiles, actions, badges or chips.
+- **Don't** introduce a second accent hue or use shuttle yellow as a background region or decoration.
+- **Don't** set reading text in Barlow Condensed or headlines in Be Vietnam Pro.
+- **Don't** use emoji or a second icon family.
+- **Don't** invent user counts, testimonials, ratings, venue or partner names, or partner logos.
+- **Don't** put a kicker or eyebrow line above a heading.
+- **Don't** look like a court-booking app, a purple-gradient SaaS dashboard or a gamified app (badges, leaderboards).

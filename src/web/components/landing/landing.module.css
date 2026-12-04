@@ -1,0 +1,44 @@
+/* The page's one authored moment: the court is painted, then the shuttle flies to the game that fits. */
+@media (prefers-reduced-motion: no-preference) {
+  .paintAcross {
+    animation: paint-across 700ms var(--ease-out-expo) both;
+  }
+  .paintDown {
+    animation: paint-down 700ms var(--ease-out-expo) both;
+  }
+  .flight {
+    animation: paint-across 700ms var(--ease-out-expo) 300ms both;
+  }
+  .landing {
+    animation: land 260ms var(--ease-out-expo) 900ms both;
+  }
+}
+
+@keyframes paint-across {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes paint-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translate(-10px, -8px) rotate(-35deg) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

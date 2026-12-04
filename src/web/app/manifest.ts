@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Muốn đánh cầu — luôn có kèo phù hợp.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f4f8f5",
-    theme_color: "#0b6e4f",
+    background_color: "#e9f1ec",
+    theme_color: "#175a45",
     lang: "vi",
   };
 }

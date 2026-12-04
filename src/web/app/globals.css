@@ -1,0 +1,124 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Badminton Hub tokens. DESIGN.md documents them; change them there first.
+ * Names are semantic so a dark theme can be added later; the pilot ships light only.
+ */
+@theme inline {
+  --font-sans: var(--font-text);
+  --font-heading: var(--font-display);
+  --font-display: var(--font-display);
+
+  /* World colours */
+  --color-court: var(--court);
+  --color-court-deep: var(--court-deep);
+  --color-court-ink: var(--court-ink);
+  --color-court-muted: var(--court-muted);
+  --color-line: var(--line);
+  --color-floor: var(--floor);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-shuttle: var(--shuttle);
+  --color-shuttle-ink: var(--shuttle-ink);
+
+  /* shadcn roles */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 1.5);
+  --radius-xl: calc(var(--radius) * 2);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  /* Court mat, its shade under the net, white court paint */
+  --court: oklch(0.42 0.075 168);
+  --court-deep: oklch(0.34 0.065 168);
+  --court-ink: oklch(0.99 0.005 168);
+  --court-muted: oklch(0.88 0.03 168);
+  --line: oklch(1 0 0);
+  /* Hall floor around the court */
+  --floor: oklch(0.95 0.01 160);
+  --ink: oklch(0.22 0.02 165);
+  --ink-muted: oklch(0.43 0.02 165);
+  /* Cork of the shuttle: the one accent, for the primary action and open slots */
+  --shuttle: oklch(0.84 0.15 88);
+  --shuttle-ink: oklch(0.22 0.03 80);
+
+  --background: var(--floor);
+  --foreground: var(--ink);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--ink);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--ink);
+  --primary: var(--court);
+  --primary-foreground: var(--court-ink);
+  --secondary: oklch(0.91 0.015 160);
+  --secondary-foreground: var(--ink);
+  --muted: oklch(0.91 0.015 160);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--shuttle);
+  --accent-foreground: var(--shuttle-ink);
+  --destructive: oklch(0.53 0.2 27);
+  --border: oklch(0.86 0.015 160);
+  --input: oklch(0.8 0.015 160);
+  --ring: var(--ink);
+  --radius: 0.375rem;
+
+  /* Focus ring colour; sections on the court switch it to the shuttle yellow */
+  --focus: var(--ink);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+    scrollbar-color: var(--court) var(--floor);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--shuttle);
+    color: var(--shuttle-ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+}
