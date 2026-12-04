@@ -9,6 +9,7 @@ import { PlayerSummary } from "@/components/players/player-summary";
 import { buttonVariants } from "@/components/ui/button";
 import { EXPERIENCES, FORMATS, GENDERS, labelOf, labelsOf, PLAY_STYLES, USUAL_PERIODS } from "@/lib/players/labels";
 import { getMe, getOwnProfile } from "@/lib/players/current";
+import { PageTitle } from "@/components/app/page-title";
 
 export const metadata: Metadata = { title: "Hồ sơ của bạn · Badminton Hub" };
 
@@ -33,7 +34,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
   if (profile.status !== "COMPLETE" || !profile.displayName || !profile.skillLevel) {
     return (
       <section className="max-w-[48rem] space-y-6">
-        <h1 className="font-display text-[2.5rem] leading-none font-bold text-ink">Hồ sơ của bạn</h1>
+        <PageTitle>Hồ sơ của bạn</PageTitle>
         <OnboardingPrompt profile={profile} next="/profile" />
       </section>
     );

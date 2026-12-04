@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ProfileEditForm } from "@/components/players/profile-edit-form";
 import { getOwnProfile, getVenueAreas } from "@/lib/players/current";
+import { PageTitle } from "@/components/app/page-title";
 
 export const metadata: Metadata = { title: "Sửa hồ sơ · Badminton Hub" };
 
@@ -13,7 +14,7 @@ export default async function EditProfilePage() {
   const [year, month, day] = profile.dateOfBirth.split("-");
   return (
     <div className="max-w-[40rem]">
-      <h1 className="mb-8 font-display text-[2.5rem] leading-none font-bold text-ink">Sửa hồ sơ</h1>
+      <PageTitle className="mb-8">Sửa hồ sơ</PageTitle>
       <ProfileEditForm profile={profile} areas={await getVenueAreas()} dateOfBirth={`${day}/${month}/${year}`} />
     </div>
   );

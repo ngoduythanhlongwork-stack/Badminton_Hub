@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useRef } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { PageTitle } from "@/components/app/page-title";
 
 /**
  * When a page's data cannot be loaded (the API is down or slow), keep the app frame and say what
@@ -26,9 +27,9 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
   }, [error]);
   return (
     <section className="max-w-[40rem] space-y-4">
-      <h1 ref={heading} tabIndex={-1} className="font-display text-[2.5rem] leading-none font-bold text-ink outline-none">
+      <PageTitle ref={heading} tabIndex={-1} className="outline-none">
         Chưa tải được trang này
-      </h1>
+      </PageTitle>
       <p className="text-base leading-relaxed text-pretty text-ink-muted">
         Có thể mạng đang chập chờn hoặc hệ thống đang bận. Dữ liệu của bạn không bị mất; thử lại sau vài giây.
       </p>

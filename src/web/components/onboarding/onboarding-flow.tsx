@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { EXPERIENCES, FORMATS, GENDERS, labelOf, labelsOf, PLAY_STYLES, SKILL_LEVELS, USUAL_PERIODS } from "@/lib/players/labels";
 import { onboardingUrl, readStep, STEPS, type OwnerProfile, type StepNumber } from "@/lib/players/profile";
 import { cn } from "@/lib/utils";
+import { PageTitle } from "@/components/app/page-title";
 
 type FlowProps = { step: StepNumber; profile: OwnerProfile; areas: string[]; next: string | null };
 
@@ -29,7 +30,7 @@ export function OnboardingFlow({ step, profile, areas, next }: FlowProps) {
   }, [step]);
   return (
     <div className="max-w-[40rem]">
-      <h1 className="font-display text-[2.5rem] leading-none font-bold text-balance text-ink">Tạo hồ sơ người chơi</h1>
+      <PageTitle className="text-balance">Tạo hồ sơ người chơi</PageTitle>
       {/* Said once: on later steps the questions start higher, which matters on a phone. */}
       {step === 1 && (
         <p className="mt-3 text-base leading-relaxed text-pretty text-ink-muted">

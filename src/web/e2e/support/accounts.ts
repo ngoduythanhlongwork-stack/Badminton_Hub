@@ -53,11 +53,15 @@ export const PROFILE = {
 } as const;
 
 /** A verified account with a finished profile, made through the API. */
-export async function createPlayer(page: Page, displayName: string = PROFILE.displayName) {
+export async function createPlayer(
+  page: Page,
+  displayName: string = PROFILE.displayName,
+  overrides: Partial<Record<keyof typeof PROFILE, unknown>> = {},
+) {
   const { email, password } = await createVerifiedAccount(page);
   const { accessToken, accountId } = await apiLogin(page, email, password);
   const headers = { authorization: `Bearer ${accessToken}` };
-  const saved = await page.request.put(`${API_URL}/api/v1/me/onboarding`, { headers, data: { ...PROFILE, displayName } });
+  const saved = await page.request.put(`${API_URL}/api/v1/me/onboarding`, { headers, data: { ...PROFILE, ...overrides, displayName } });
   if (saved.status() !== 200) throw new Error(`onboarding returned ${saved.status()}: ${await saved.text()}`);
   const completed = await page.request.post(`${API_URL}/api/v1/me/onboarding/complete`, { headers });
   if (completed.status() !== 200) throw new Error(`complete returned ${completed.status()}: ${await completed.text()}`);

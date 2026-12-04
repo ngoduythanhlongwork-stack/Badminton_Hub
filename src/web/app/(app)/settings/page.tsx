@@ -11,6 +11,7 @@ import { api } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/errors";
 import { getMe, getPublicPlayer } from "@/lib/players/current";
 import { logout } from "../actions";
+import { PageTitle } from "@/components/app/page-title";
 
 export const metadata: Metadata = { title: "Cài đặt · Badminton Hub" };
 
@@ -52,7 +53,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="max-w-[40rem] space-y-12">
-      <h1 className="font-display text-[2.5rem] leading-none font-bold text-ink">Cài đặt</h1>
+      <PageTitle>Cài đặt</PageTitle>
 
       <Section id="notifications-heading" title="Thông báo">
         <EmailRemindersForm enabled={preferences.emailReminders} />

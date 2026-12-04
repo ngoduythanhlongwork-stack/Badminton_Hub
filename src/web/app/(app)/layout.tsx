@@ -3,6 +3,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import type { ReactNode } from "react";
 import { NavLink } from "@/components/app/nav-link";
+import { QueryProvider } from "@/components/app/query-provider";
 import { Wordmark } from "@/components/landing/shuttle-mark";
 import { PlayerAvatar } from "@/components/players/player-summary";
 import { getMe, getOwnProfile } from "@/lib/players/current";
@@ -71,7 +72,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           )}
         </div>
       </header>
-      <main className="mx-auto max-w-[84rem] px-4 py-10 sm:px-8">{children}</main>
+      <main className="mx-auto max-w-[84rem] px-4 py-10 sm:px-8">
+        <QueryProvider>{children}</QueryProvider>
+      </main>
     </div>
   );
 }
