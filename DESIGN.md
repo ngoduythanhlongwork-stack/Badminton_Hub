@@ -145,6 +145,25 @@ components:
     textColor: "{colors.court-ink}"
     typography: "{typography.label}"
     padding: "8px 12px"
+  time-chip:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.none}"
+    padding: "0 14px"
+    height: "44px"
+  time-chip-current:
+    backgroundColor: "{colors.court}"
+    textColor: "{colors.court-ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.none}"
+    padding: "0 14px"
+    height: "44px"
+  match-facts:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "16px 20px"
 ---
 
 # Design System: Badminton Hub
@@ -263,7 +282,9 @@ Big, square, condensed: a painted marking you can press.
 
 ### Chips
 - **Slot badge:** shuttle fill, cork-ink label type, 4px × 8px padding (6px × 2px in compact tiles), square. States open capacity: "Còn 2/8 chỗ".
-- **Reason chip:** floor fill, court-green label with a 14–16px lucide check, square. Plain-word reasons only ("Cùng trình độ", "Cách 1,5 km", "Đúng giờ bạn hay chơi").
+- **Reason chip:** floor fill, court-green label with a 14–16px lucide check, square. Plain-word reasons only ("Cùng trình độ", "Cùng khu vực", "Đúng giờ bạn hay chơi"). The backend compares areas by name and computes no distance, so the app never says "gần bạn" or "Cách … km" (the landing page's illustrative tile still shows a distance; flagged for review). Compact tiles show the first two reasons in API order plus "+n lý do khác" in `ink-muted`; the featured tile shows all of them.
+- **Time chips** (`components/matches/match-filters.tsx`): square 44px links Hôm nay / Ngày mai / Cuối tuần / Tất cả; the current one is court-filled with `aria-current`, the others white with a 1px `input` border. Below 640px they are four equal cells in one row (0.875rem), so the current chip is never scrolled off screen.
+- **Active filter chip:** white with a 1px border, the value in 600 weight and a lucide X; the link removes that one filter and says so to screen readers ("…: bỏ lọc").
 
 ### Cards / Containers
 - **Match tile (compact):** white, square, 14px padding; time numeral, district and distance, format and level, slot badge and fee on one row.
@@ -283,6 +304,20 @@ Big, square, condensed: a painted marking you can press.
 - **Date of birth:** three numeric boxes Ngày / Tháng / Năm (72px, 72px, 96px, centred tabular figures, `bday-*` autocomplete) in a fieldset; no calendar picker. Locked after onboarding: shown as text with the reason.
 - **Switch:** a setting that applies at once is a submit button with `role="switch"` and `aria-checked` (56×32 with a 2px border: court fill and a court-ink square thumb when on, white with an `ink-muted` border and thumb when off), the word Bật/Tắt under it inside the card; the result is announced with a status line. Works without JavaScript as a form post.
 - **Step progress:** "Bước n trên 4: <tên bước>" in 600 weight above four 3px segments (court when reached, `border` otherwise) with the step names under them from 640px. The step heading takes focus on each step.
+
+### Page frame
+- **Page title** (`components/app/page-title.tsx`, `PageTitle`): the single h1 of an app or auth page, Barlow Condensed 700 at 2.5rem, line-height 1, `ink`. Extra classes only for spacing or wrapping; `ref` and `tabIndex` pass through for pages that focus their title. A match's or venue's own name is larger (2.25rem → 2.75rem, line-height 1.05, balanced, breaks anywhere).
+- **Not found** (`components/app/not-found-panel.tsx`, `NotFoundPanel`): inside the app frame, a 40rem column with the page title ("Không tìm thấy kèo"), one sentence on the likely reason in `ink-muted`, and one court button back to a list.
+
+### Discovery (match list, detail, venues)
+- **Match tile** (`components/matches/match-card.tsx`): the whole white tile is one link (the title's link stretched over it); the focus ring outlines the whole tile (3px `ink` at 2px offset). Order is the order a player decides: time numeral (and the day when the list is not grouped), title (clamped to 2 lines), area then venue (lucide map pin; area first in 600 weight so a cut-off venue name never hides the district), format and level (lucide users), reasons, then slot badge and fee on the bottom row. Tiles fill their grid cell (`w-full`) so a row never goes ragged.
+- **Recommendations** ("Gợi ý cho bạn"): a 1-line explanation of where the ranking comes from with "Sửa hồ sơ", then three equal tiles (one column below 1024px). The first is the featured tile (3px shuttle outline) with "Hợp nhất với bạn" in court green beside its day, so the top pick is not told by colour alone. Hidden while any filter is set. Guests see a white panel instead: what a profile unlocks, a court "Đăng ký" button and a "Đăng nhập" text link.
+- **List:** grouped by day under h3 headings, 1/2/3 columns at 0/640/1280px, 10px gaps; more pages load on scroll with a "Xem thêm kèo" button as the fallback and a polite live count. The end says "Đã hết kèo …".
+- **Filters:** time chips always visible; the rest behind a full-width `<details>` row "Bộ lọc (n)" (lucide sliders, hint text only while nothing is set) holding a GET form of native selects (Khu vực, Thể thức, Trình độ từ / Đến, Phí mỗi người), "Áp dụng" and "Xoá bộ lọc". Everything lives in the URL with the API's parameter names.
+- **Match facts** (`components/matches/match-facts.tsx`): a ruled list on white (term 9rem column from 640px): Thời gian (the venue's zone is named when it is not Vietnam's), Sân (venue link, court, text address; no map), Trình độ, Thể thức, Chỗ ("1/8 người (tính cả Host) · còn 7 chỗ"), Phí (with the deposit), Cách tham gia. How to join and the deposit instruction show only while the match is OPEN or FULL. Directly under it, always: lucide shield + "Host tự xác nhận đã có sân; Badminton Hub không bảo đảm việc đặt sân."
+- **Match status:** in the time line under the title, never above it as a kicker. A cancelled match mutes its time numeral and carries a note with a 2px `destructive` border and a lucide circle-X.
+- **Empty list:** a white panel with a Title-size line saying what is empty and one sentence fitted to what is set (time, panel filters, or both), with the matching way out ("Xem mọi thời gian", "Xem tất cả kèo", or "Xem các sân" when nothing exists yet).
+- **Venue tile:** white, 1px border, name as the stretched link, address with the area in 600 weight, court count and the venue's price as "Giá tham khảo …" so it is not read as a match fee. The venues page names the chosen area in its title ("Sân ở Quận 11").
 
 ### Auth layout
 Below 1024px a court band carries the wordmark with the net along its lower edge, and the form hangs from it on the floor. From 1024px the page splits 5fr / 7fr: one half court at true proportions on the left with the tagline in its front court and the net at its foot, the form in a 26rem column on the floor at right. The court never sits behind the form.

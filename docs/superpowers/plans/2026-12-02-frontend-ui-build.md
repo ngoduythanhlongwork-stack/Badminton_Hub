@@ -342,9 +342,20 @@ Thêm: `messageFor` có câu tiếng Việt cho **mọi** mã trong `enum` của
 - `courtAttestation.bookingGuaranteed` luôn là `false`: hiển thị rõ "Host tự xác nhận đã có sân; Badminton Hub không bảo đảm việc đặt sân".
 - Chưa có bản đồ (nhà cung cấp chưa chọn): hiển thị địa chỉ dạng chữ.
 
-- [ ] **Step 1: Viết `e2e/discovery.spec.ts` (fail)** — khách xem được danh sách và chi tiết; danh sách sắp theo giờ bắt đầu tăng dần; lọc theo khu vực thay đổi URL và kết quả; cuộn tải trang tiếp theo không trùng kèo; kèo có tiêu đề 120 ký tự tiếng Việt có dấu không gây tràn ngang ở 360px; kèo đã hủy vẫn mở được và hiện trạng thái hủy; giờ hiển thị theo múi giờ sân khi trình duyệt đặt `timezoneId: 'America/New_York'`.
-- [ ] **Step 2–3: Design Loop** (luồng: "tìm và đánh giá một kèo"; `/impeccable onboard /matches` cho trạng thái không có kết quả).
-- [ ] **Step 4: `/impeccable extract`** rồi commit — `git commit -am "feat(web): add match and venue discovery with explained recommendations"`
+- [x] **Step 1: Viết `e2e/discovery.spec.ts` (fail)** — khách xem được danh sách và chi tiết; danh sách sắp theo giờ bắt đầu tăng dần; lọc theo khu vực thay đổi URL và kết quả; cuộn tải trang tiếp theo không trùng kèo; kèo có tiêu đề 120 ký tự tiếng Việt có dấu không gây tràn ngang ở 360px; kèo đã hủy vẫn mở được và hiện trạng thái hủy; giờ hiển thị theo múi giờ sân khi trình duyệt đặt `timezoneId: 'America/New_York'`.
+- [x] **Step 2–3: Design Loop** (luồng: "tìm và đánh giá một kèo"; `/impeccable onboard /matches` cho trạng thái không có kết quả).
+- [x] **Step 4: `/impeccable extract`** rồi commit — `git commit -am "feat(web): add match and venue discovery with explained recommendations"`
+
+**Lệch so với kế hoạch (2026-12-04):**
+- Hình dạng màn hình (người dùng chọn): chip thời gian Hôm nay / Ngày mai / Cuối tuần / Tất cả luôn hiện, các bộ lọc khác trong "Bộ lọc (n)"; 3 gợi ý đầu trang (1 nổi bật viền vàng + 2), ẩn khi đang lọc; không lọc sẵn theo trình độ, có lối tắt "Hợp trình độ của tôi" trong bảng lọc.
+- `from`/`to` trên URL là ngày theo lịch Việt Nam (`YYYY-MM-DD`, `to` tính cả ngày); BFF đổi sang mốc giờ UTC cho API. URL không chuẩn (trường rỗng, khoảng trình độ đảo ngược) được chuyển hướng về URL chuẩn; khoảng trình độ đảo ngược được đổi chỗ thay vì bỏ.
+- Trang 12 kèo; cuộn vô hạn có nút "Xem thêm kèo" dự phòng.
+- Trang sân dẫn tới `/matches?area=…` vì `GET /matches` không lọc theo sân.
+- `getVenueAreas` đọc mọi trang `/venues` (tối đa 10 trang × 100) để ô khu vực không bị cắt ở 100 sân.
+- Header chưa có mục "Sân"; `/matches` có liên kết "Xem các sân" cạnh tiêu đề. Khách thấy lời mời đăng ký ở chỗ của "Gợi ý cho bạn".
+- E2E cần dữ liệu thật: `e2e/support/global-setup.ts` tạo một admin mỗi lần chạy (`cmd/bootstrap-admin`, cần `DATABASE_URL` và `IDENTITY_TOKEN_SECRET` của API), `e2e/support/seed.ts` tạo sân, Host và kèo qua API; mỗi test dùng khu vực riêng.
+- Critique (29/40): đã sửa F1 (thẻ co theo nội dung), F2, F4–F6, F8–F11, F13, F15–F18, F20–F26. Để lại: F3 (trên điện thoại gợi ý vẫn đứng trước chip thời gian; đã ngắn hơn nhờ F4), F7 (khu vực trên `/venues` vẫn là chip, chưa thống nhất với ô chọn), F12 (vị trí nút tham gia — quyết định ở F6), F14 (giờ lặp ở đầu trang và bảng), F19 (chip "Hợp trình độ của tôi" ngoài bảng lọc), F27–F28 (thành tích Host trên thẻ nổi bật, khung sân).
+- `/impeccable extract`: `PageTitle` (h1 của 11 trang) và `NotFoundPanel` (3 trang không tìm thấy) vào `components/app/`; DESIGN.md thêm phần Page frame và Discovery.
 
 ---
 

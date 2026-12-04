@@ -6,6 +6,7 @@ import { ApiError, unwrap } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import { isLiveSession } from "@/lib/session/options";
 import { getSession } from "@/lib/session/session";
+import { isUuid } from "@/lib/ids";
 import type { OwnerProfile } from "./profile";
 
 /*
@@ -34,11 +35,18 @@ export const getOwnProfile = cache(async (): Promise<OwnerProfile | null> => {
  */
 export const getVenueAreas = cache(async (): Promise<string[]> => {
   try {
-    const page = unwrap(await (await api({ anonymous: true })).GET("/api/v1/venues", { params: { query: { limit: 100 } } }));
+    const client = await api({ anonymous: true });
     const byKey = new Map<string, string>();
-    for (const venue of page.items) {
-      const area = venue.area.trim();
-      if (area && !byKey.has(area.toLocaleLowerCase("vi"))) byKey.set(area.toLocaleLowerCase("vi"), area);
+    // Every published venue, a page at a time; ten pages (1,000 venues) is far past the pilot.
+    let cursor: string | undefined;
+    for (let page = 0; page < 10; page += 1) {
+      const result = unwrap(await client.GET("/api/v1/venues", { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } }));
+      for (const venue of result.items) {
+        const area = venue.area.trim();
+        if (area && !byKey.has(area.toLocaleLowerCase("vi"))) byKey.set(area.toLocaleLowerCase("vi"), area);
+      }
+      cursor = result.nextCursor || undefined;
+      if (!cursor) break;
     }
     return [...byKey.values()].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
   } catch (error) {
@@ -50,15 +58,13 @@ export const getVenueAreas = cache(async (): Promise<string[]> => {
 
 export type PublicPlayer = components["schemas"]["PublicPlayer"];
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * A player's public profile, or null when there is none to show: a malformed id (the API answers
  * 400 validation_failed, plan Global Constraints), an unknown account, or a profile not yet complete.
  * Asked without the session's token: the profile is public (D-09) and an expired token must not hide it.
  */
 export const getPublicPlayer = cache(async (playerId: string): Promise<PublicPlayer | null> => {
-  if (!UUID.test(playerId)) return null;
+  if (!isUuid(playerId)) return null;
   try {
     return unwrap(await (await api({ anonymous: true })).GET("/api/v1/players/{playerID}", { params: { path: { playerID: playerId } } }));
   } catch (error) {

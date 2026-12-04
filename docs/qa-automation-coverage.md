@@ -31,5 +31,20 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Settings | `e2e/onboarding.spec.ts` | TC10 | Positive | A blocked player is listed and can be unblocked | 1280 |
 | F4 routes | `e2e/onboarding.spec.ts` | TC11 | Boundary | No horizontal scroll on every F4 page with a long Vietnamese name | 360 |
 | F4 routes | `e2e/onboarding.spec.ts` | TC12 | Positive | No serious or critical axe violations on every F4 page and onboarding step | 360 |
+| Discovery | `e2e/discovery.spec.ts` | TC1 | Positive | A guest sees a published match and opens its detail: time, venue, level, fee, Host and the court note | 1280 |
+| Discovery | `e2e/discovery.spec.ts` | TC2 | Positive | The list is in start-time order, earliest first | 1280 |
+| Discovery | `e2e/discovery.spec.ts` | TC3 | Positive | Filtering by area through "Bộ lọc" changes the URL (`area=`) and the results | 1280 |
+| Discovery | `e2e/discovery.spec.ts` | TC4 | Boundary | 14 matches: scrolling loads the second page of 12; every match shows once, then "Đã hết kèo" | 1280 |
+| Match detail | `e2e/discovery.spec.ts` | TC5 | Positive | A cancelled match still opens, reads "Đã hủy", and leaves the list | 1280 |
+| Match detail | `e2e/discovery.spec.ts` | TC6 | Positive | Times are the venue's (Asia/Ho_Chi_Minh) with the browser in America/New_York | 1280 |
+| Match detail | `e2e/discovery.spec.ts` | TC7 | Negative | Unknown or malformed match id shows "Không tìm thấy kèo" | 1280 |
+| Recommendations | `e2e/discovery.spec.ts` | TC8 | Positive | A player with a finished profile sees "Gợi ý cho bạn" with reasons in plain words ("Cùng khu vực", never "gần") | 1280 |
+| Recommendations | `e2e/discovery.spec.ts` | TC9 | Positive | Recommendations are hidden while a filter is set | 1280 |
+| Venues | `e2e/discovery.spec.ts` | TC10 | Positive | A venue is listed under its area; its page links to that area's matches | 1280 |
+| F5 routes | `e2e/discovery.spec.ts` | TC11 | Boundary | A 120-character Vietnamese title causes no horizontal scroll (list and detail) | 360 |
+| F5 routes | `e2e/discovery.spec.ts` | TC12 | Positive | No serious or critical axe violations on `/matches`, a match, `/venues` and a venue | 360 |
+| Discovery | `e2e/discovery.spec.ts` | TC13 | Positive | A signed-in player without a profile sees the prompt to finish it, not recommendations | 1280 |
 
 Shared helpers: `e2e/support/layout.ts` (`VIEWPORTS`, `expectNoHorizontalOverflow`), `e2e/support/a11y.ts` (`blockingA11yViolations`). Every later slice reuses them. `e2e/support/test.ts` (per-test `X-Forwarded-For`, changed from per-worker in F4; import `test` from here), `e2e/support/mailpit.ts` (`latestLink`) and `e2e/support/accounts.ts` (`createVerifiedAccount`, `uniqueEmail`) come from F3; F4 adds `createPlayer` (verified account with a finished profile) and `apiBlock`; specs that need the API are run in CI against a real API (see `src/web/README.md`).
+
+F5 adds `e2e/support/global-setup.ts` (one admin per run, made with `cmd/bootstrap-admin`; workers log in as it from `seed.ts` and again every 10 minutes, since access tokens last 15) and `e2e/support/seed.ts` (`createHost`, `createVenue`, `createMatch`, `cancelMatch`, `createPlayerIn`, `uniqueArea`, `vietnamTime`). Discovery specs seed through the API and give each test an area of its own, so leftover data never changes what a test sees.
