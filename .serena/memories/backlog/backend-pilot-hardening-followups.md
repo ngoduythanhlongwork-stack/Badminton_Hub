@@ -4,7 +4,6 @@ Source: task reviews and the whole-branch review of branch `worktree-backend-pil
 None blocks the merge. Delete an item when done; delete this file when empty.
 
 ## Worth doing before the pilot
-- In review, PR #2 (branch `backend/prepilot-identity-followups`): expired-link email skip, domain-literal/dot-less registration check, 24 h purge of `identity.login_failures`. Delete these three once PR #2 merges.
 - Outbox: one sequential worker for all topics — a hung SMTP relay delays `matches.payment-required` / `matches.cancelled`; give email its own worker or a topic filter in `claim`. Attempts are consumed at claim time.
 - Outbox metrics: gauges disappear when the stats query fails (add an `absent()` alert); rows in `processing` with an expired lease are invisible to the backlog alert; `OutboxBacklogStale` measures from next retry time.
 - Admin: `POST /admin/accounts/{id}/state` can move UNVERIFIED to ACTIVE with `email_verified_at` NULL, and can suspend the only other admin.
