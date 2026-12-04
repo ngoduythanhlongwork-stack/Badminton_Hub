@@ -21,6 +21,7 @@
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-shuttle: var(--shuttle);
+  --color-shuttle-hover: var(--shuttle-hover);
   --color-shuttle-ink: var(--shuttle-ink);
 
   /* shadcn roles */
@@ -64,6 +65,7 @@
   --ink-muted: oklch(0.43 0.02 165);
   /* Cork of the shuttle: the one accent, for the primary action and open slots */
   --shuttle: oklch(0.84 0.15 88);
+  --shuttle-hover: oklch(0.8 0.15 88);
   --shuttle-ink: oklch(0.22 0.03 80);
 
   --background: var(--floor);
@@ -82,7 +84,8 @@
   --accent-foreground: var(--shuttle-ink);
   --destructive: oklch(0.53 0.2 27);
   --border: oklch(0.86 0.015 160);
-  --input: oklch(0.8 0.015 160);
+  /* Form control borders: at least 3:1 against white (WCAG 1.4.11) */
+  --input: oklch(0.6 0.015 160);
   --ring: var(--ink);
   --radius: 0.375rem;
 

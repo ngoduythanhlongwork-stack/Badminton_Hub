@@ -52,12 +52,17 @@ export function createApiClient({ baseUrl, accessToken, forwardedFor, fetch = gl
   return client;
 }
 
-/** The API client for the current request: the session's token, if any, and the visitor's X-Forwarded-For. */
-export async function api(): Promise<ApiClient> {
-  const [session, incoming] = await Promise.all([getSession(), headers()]);
+/**
+ * The API client for the current request: the session's token, if any, and the visitor's X-Forwarded-For.
+ * `anonymous` leaves the token off (login, registration, password reset); `accessToken` uses a token
+ * that is not in the session yet (reading /me right after login).
+ */
+export async function api(options: { anonymous?: boolean; accessToken?: string } = {}): Promise<ApiClient> {
+  const incoming = await headers();
+  const accessToken = options.accessToken ?? (options.anonymous ? undefined : (await getSession()).accessToken);
   return createApiClient({
     baseUrl: serverEnv().apiBaseUrl,
-    accessToken: session.accessToken,
+    accessToken,
     forwardedFor: incoming.get("x-forwarded-for"),
   });
 }

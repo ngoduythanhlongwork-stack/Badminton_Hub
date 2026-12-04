@@ -277,7 +277,7 @@ Thêm: `messageFor` có câu tiếng Việt cho **mọi** mã trong `enum` của
 - `/forgot-password` luôn hiện cùng một thông báo dù email có tồn tại hay không.
 - Sau đăng nhập chuyển tới `safeNext(next)`.
 
-- [ ] **Step 1: Viết `e2e/auth.spec.ts` (fail)**
+- [x] **Step 1: Viết `e2e/auth.spec.ts` (fail)**
 
 - đăng ký → lấy link từ Mailpit → mở link → đăng nhập → tới `/matches`, thấy tên tài khoản trong khung;
 - đăng nhập sai mật khẩu → thông báo lỗi tiếng Việt, vẫn ở `/login`;
@@ -286,8 +286,14 @@ Thêm: `messageFor` có câu tiếng Việt cho **mọi** mã trong `enum` của
 - đăng xuất → vào `/activity` bị chuyển về `/login?next=%2Factivity`;
 - mỗi route: `expectNoHorizontalOverflow` ở 360px và axe không có vi phạm `serious`/`critical`.
 
-- [ ] **Step 2–3: Design Loop** cho 5 route (luồng `shape`: "đăng ký và xác minh email", "đăng nhập và khôi phục mật khẩu").
-- [ ] **Step 4: Commit** — `git commit -am "feat(web): add registration, verification, login and password reset"`
+- [x] **Step 2–3: Design Loop** cho 5 route (luồng `shape`: "đăng ký và xác minh email", "đăng nhập và khôi phục mật khẩu").
+- [x] **Step 4: Commit** — `git commit -am "feat(web): add registration, verification, login and password reset"`
+
+**Lệch so với kế hoạch (2026-12-04):**
+- Một file `app/(auth)/actions.ts` dùng chung cho 5 route thay vì `actions.ts` riêng từng route: các action dùng chung kiểu `FormState` và luồng gửi lại email, tách ra chỉ nhân bản import.
+- Job E2E có API thật trên CI (Step 5 của F11) được kéo lên F3 theo quyết định của người dùng: job `web` khởi động Postgres, Redis, Mailpit và API rồi chạy `npm run e2e`.
+- Đăng xuất về `/login?logged-out=1` (có thông báo "Bạn đã đăng xuất.") thay vì về trang chủ; test vẫn kiểm tra `/activity` chuyển về `/login?next=%2Factivity`.
+- `/matches` là trang tạm (F5 thay bằng danh sách thật) để có đích sau đăng nhập.
 
 ---
 

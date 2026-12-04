@@ -4,6 +4,9 @@ Source: task reviews and the whole-branch review of branch `worktree-backend-pil
 None blocks the merge. Delete an item when done; delete this file when empty.
 
 ## Worth doing before the pilot
+- BUG (found 2026-12-04 while running the API for F3 E2E): the R2 maintenance pass fails every run with `apply analytics retention: ERROR: operator does not exist: timestamp with time zone < interval (SQLSTATE 42883)`. The retention query compares a timestamptz to an interval (likely missing `now() -`). Analytics retention never runs until fixed.
+- Login answers 403 `account_unavailable` both for an unverified email and for a locked/suspended account, so the web cannot tell the user which one applies (F3 shows a combined message). Split into distinct codes (e.g. `email_not_verified` vs `account_unavailable`), update OpenAPI, then the web copy in `src/web/app/(auth)/actions.ts`.
+- No endpoint to check a reset/verify token before submit; `/reset-password` only learns a token is bad after the user types a new password twice. Consider `GET /auth/reset-password/{token}` (or a HEAD-style validate) if the pilot shows friction.
 - Outbox: one sequential worker for all topics — a hung SMTP relay delays `matches.payment-required` / `matches.cancelled`; give email its own worker or a topic filter in `claim`. Attempts are consumed at claim time.
 - Outbox metrics: gauges disappear when the stats query fails (add an `absent()` alert); rows in `processing` with an expired lease are invisible to the backlog alert; `OutboxBacklogStale` measures from next retry time.
 - Admin: `POST /admin/accounts/{id}/state` can move UNVERIFIED to ACTIVE with `email_verified_at` NULL, and can suspend the only other admin.

@@ -53,11 +53,52 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    # The E2E specs drive the real API (plan F3; moved forward from F11), so the job runs the same
+    # backing services as infra/compose.yaml. Email goes to Mailpit, where the specs read the links.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: badminton_hub
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d badminton_hub"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.34.1
+        ports: ["1025:1025", "8025:8025"]
     defaults:
       run:
         working-directory: src/web
+    env:
+      # API settings, shared by the migrate and API steps.
+      APP_ENV: development
+      HTTP_ADDR: 127.0.0.1:5080
+      PUBLIC_BASE_URL: http://localhost:5080
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/badminton_hub?sslmode=disable
+      REDIS_URL: redis://localhost:6379/0
+      IDENTITY_TOKEN_SECRET: ci_identity_token_secret_at_least_32_bytes
+      # The Next server is the only proxy the API trusts to set X-Forwarded-For (ADR-019).
+      TRUSTED_PROXY_CIDRS: 127.0.0.0/8
+      EMAIL_DELIVERY: smtp
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      EMAIL_FROM: no-reply@badmintonhub.local
+      WEB_BASE_URL: http://localhost:3100
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/backend/go.mod
+          cache-dependency-path: src/backend/go.sum
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -74,10 +115,21 @@ jobs:
       # hung for over 20 minutes on the first run. The headless shell is all the spec needs.
       - run: npx playwright install --only-shell chromium
         timeout-minutes: 5
+      - name: Start the API
+        working-directory: src/backend
+        timeout-minutes: 5
+        run: |
+          go run ./cmd/migrate
+          go build -o "$RUNNER_TEMP/api" ./cmd/api
+          "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:5080/ready && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/api.log"; exit 1
       - run: npm run e2e
         timeout-minutes: 10
         env:
           E2E_PORT: 3100
+      - if: failure()
+        run: cat "$RUNNER_TEMP/api.log" || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

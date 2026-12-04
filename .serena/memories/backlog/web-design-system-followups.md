@@ -1,9 +1,8 @@
-# Web design-system follow-ups (from F1, 2026-12-04)
+# Web design-system follow-ups (from F1, 2026-12-04; updated after F3)
 
-Found by the impeccable documenter/finish review on the landing build; none block F2.
+Delete an item when done; delete this file when empty.
 
-- Primary action hover is a hard-coded `oklch(0.8 0.15 88)` in `src/web/app/(marketing)/page.tsx`; make it a token (`--shuttle-hover`) in `globals.css` and DESIGN.md.
-- Stock shadcn `components/ui/button.tsx` conflicts with DESIGN.md (rounded-lg, 32px height, ring/50 focus). Theme it to the system (square corners, 48px touch height, global 3px focus outline) before the first form screen in F3.
-- Barlow Condensed 600 is loaded in `app/layout.tsx` but unused; drop it to save a font file on mid-range phones.
-- shadcn roles secondary/muted/input/destructive have no measured contrast; measure when first used.
-- Landing links `/matches`, `/login`, `/register` 404 until F3/F5.
+- Barlow Condensed 600 is loaded in `src/web/app/layout.tsx` but unused; drop it to save a font file on mid-range phones.
+- shadcn roles `secondary` / `muted` have no measured contrast; measure when first used (`input` and `destructive` were themed and measured in F3).
+- Support channel is unknown (ORG.md has no value). F3 removed a "Liên hệ hỗ trợ" promise from the locked-account message; add a real contact (email/Zalo/form) to auth errors once the user names one.
+- `/matches` is a temporary page from F3 (honest "đang hoàn thiện" copy); F5 replaces it with the real list.
