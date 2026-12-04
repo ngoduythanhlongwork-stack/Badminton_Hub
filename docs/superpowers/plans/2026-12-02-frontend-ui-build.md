@@ -203,7 +203,7 @@ Run: `npm audit --omit=dev` → Expected: không còn lỗ hổng mức high/cri
 - Route công khai: `/`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, `/matches`, `/matches/[matchId]`, `/venues`, `/venues/[venueId]`. Mọi route khác cần phiên.
 - Tài khoản không có quyền Admin vào `/admin/*` → `notFound()` trong layout `(admin)` (dựa trên `permissions` của `GET /me`), không phải trang 403.
 
-- [ ] **Step 1: Viết test (fail)**
+- [x] **Step 1: Viết test (fail)**
 
 ```ts
 // lib/session/refresh.test.ts
@@ -252,10 +252,10 @@ test('VND has no minor unit', () => expect(formatMoney(50000, 'VND')).toBe('50.0
 
 Thêm: `messageFor` có câu tiếng Việt cho **mọi** mã trong `enum` của `ErrorBody.error.code` (test đọc `docs/api/openapi.json` và liệt kê mã còn thiếu); `useIdempotencyKey` giữ nguyên `key` qua 3 lần render và đổi sau `renew()`; test `proxy`: phiên sắp hết hạn → response có `Set-Cookie: bh_session=…` và request chuyển tiếp mang cookie mới; không có phiên vào `/activity` → redirect `/login?next=%2Factivity`; không có phiên vào `/matches` → đi tiếp.
 
-- [ ] **Step 2: Chạy để thấy fail** — `npm run test` → FAIL (module chưa có).
-- [ ] **Step 3: Cài đặt** theo các chữ ký trên. Tra context7 cho `iron-session` (API `getIronSession`, `sealData`) và `/vercel/next.js` (proxy) trước khi viết.
-- [ ] **Step 4: Chạy lại** — baseline xanh.
-- [ ] **Step 5: Commit** — `git commit -am "feat(web): add BFF session, typed API client and request proxy"`
+- [x] **Step 2: Chạy để thấy fail** — `npm run test` → FAIL (module chưa có).
+- [x] **Step 3: Cài đặt** theo các chữ ký trên. Tra context7 cho `iron-session` (API `getIronSession`, `sealData`) và `/vercel/next.js` (proxy) trước khi viết.
+- [x] **Step 4: Chạy lại** — baseline xanh.
+- [x] **Step 5: Commit** — `git commit -am "feat(web): add BFF session, typed API client and request proxy"`
 
 ---
 
