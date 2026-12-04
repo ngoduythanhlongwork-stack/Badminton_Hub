@@ -16,7 +16,7 @@ function PrimaryAction({ className }: { className?: string }) {
     <Link
       href="/matches"
       className={cn(
-        "inline-flex h-12 items-center gap-2 bg-shuttle px-5 font-display text-xl font-bold text-shuttle-ink transition-[background-color,transform] duration-150 hover:bg-[oklch(0.8_0.15_88)] active:translate-y-px",
+        "inline-flex h-12 items-center gap-2 bg-shuttle px-5 font-display text-xl font-bold text-shuttle-ink transition-[background-color,transform] duration-150 hover:bg-shuttle-hover active:translate-y-px",
         className,
       )}
     >

@@ -13,7 +13,10 @@ colors:
   ink: "oklch(0.22 0.02 165)"
   ink-muted: "oklch(0.43 0.02 165)"
   shuttle: "oklch(0.84 0.15 88)"
+  shuttle-hover: "oklch(0.8 0.15 88)"
   shuttle-ink: "oklch(0.22 0.03 80)"
+  input: "oklch(0.6 0.015 160)"
+  destructive: "oklch(0.53 0.2 27)"
 typography:
   display:
     fontFamily: "Barlow Condensed, Arial Narrow, sans-serif"
@@ -82,7 +85,7 @@ components:
     padding: "0 20px"
     height: "48px"
   button-primary-hover:
-    backgroundColor: "oklch(0.8 0.15 88)"
+    backgroundColor: "{colors.shuttle-hover}"
   button-court:
     backgroundColor: "{colors.court}"
     textColor: "{colors.court-ink}"
@@ -120,6 +123,24 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.none}"
     padding: "4px 8px"
+  button-outline:
+    textColor: "{colors.ink}"
+    typography: "{typography.action}"
+    rounded: "{rounded.none}"
+    padding: "0 20px"
+    height: "48px"
+  input:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "0 12px"
+    height: "48px"
+  form-alert:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "16px"
   nav-link-on-court:
     textColor: "{colors.court-ink}"
     typography: "{typography.label}"
@@ -157,6 +178,7 @@ A cool court green and its pale floor, warmed by a single shuttle-cork yellow.
 ### Secondary
 - **Shuttle Cork** (`shuttle`, ≈ #f3c443): the one accent. Primary action ("Tìm kèo"), open-slot badges ("Còn 2/8 chỗ"), the 3px outline of the recommended match, the focus ring on court sections, text selection, the shuttle's dashed flight path and cork. Maps to the shadcn `accent` role.
 - **Cork Ink** (`shuttle-ink`, ≈ #22190a): text and icons set on shuttle yellow (10.6:1).
+- **Pressed Cork** (`shuttle-hover`): the hover state of shuttle buttons, a step darker at the same hue.
 
 ### Neutral
 - **Court Paint** (`line`, white): court markings, the net's tape and posts, 2–3px rules and outline-button borders inside court sections.
@@ -168,7 +190,10 @@ A cool court green and its pale floor, warmed by a single shuttle-cork yellow.
 - **Ink** (`ink`, ≈ #121e18): body text on floor and white (14.9:1 on floor).
 - **Ink Muted** (`ink-muted`, ≈ #46534d): secondary text, end times, metadata (7.0:1 on floor, 8.1:1 on white).
 
-The shadcn roles `secondary`, `muted`, `input` and `destructive` are defined in `src/web/app/globals.css` but no shipped surface uses them yet; measure their contrast when the first Operate surface does.
+- **Field Edge** (`input`): the 1px border of text inputs, darkened to reach 3:1 against floor and white (WCAG 1.4.11).
+- **Fault Red** (`destructive`): field errors, the 2px border of an invalid input and the border and icon of an error alert. Always paired with words and an icon, never colour alone.
+
+The shadcn roles `secondary` and `muted` are defined in `src/web/app/globals.css` but no shipped surface uses them yet; measure their contrast when one does.
 
 ### Named Rules
 **The One Cork Rule.** Shuttle yellow is the only accent and it always means "act here" or "still open": the primary action, open slots, the recommended match, focus on court. It is never decoration, never a background region, and no second accent hue is introduced.
@@ -217,7 +242,7 @@ The system is flat. There are no box-shadows anywhere. Depth is conveyed by pain
 
 Square corners everywhere a person reads or acts: tiles, panels, action buttons, slot badges, reason chips (0px). The only round forms are native to the court: the net posts and the shuttle's cork. Court lines are 2–3px white strokes with square caps that do not scale with the drawing; the net is a 10–12px mesh band with a 2px white tape. The shuttle's flight is a 2.5px dashed path (2 on, 9 off) with round caps.
 
-The shadcn base radius (`--radius`, 6px) is the token for form controls when they are themed; nothing shipped uses it yet.
+The shadcn base radius (`--radius`, 6px) is used only by text inputs, so a field reads as a place to type rather than a marking to press. Buttons, alerts and tiles stay square.
 
 ### Named Rules
 **The True Proportions Rule.** Court markings are drawn at BWF proportions from `src/web/components/landing/court-lines.tsx`, never as arbitrary stripes. On Operate screens the court is structure (a header band, a section frame, a 3px rule between lanes), used sparingly; it is never a background texture behind forms or data.
@@ -229,7 +254,10 @@ Big, square, condensed: a painted marking you can press.
 - **Shape:** square corners (0px), 48px tall, 20px side padding, Action type, optional trailing lucide arrow at 20px.
 - **Primary:** shuttle yellow with cork ink ("Tìm kèo"). One per view region.
 - **Court:** court green with court ink, for a strong action on the floor ("Đăng ký để tổ chức kèo"); hover deepens to `court-deep`.
-- **Outline on court:** transparent with a 2px white border and court-ink label ("Đăng ký" next to the primary); hover tints with court ink at 12%.
+- **Outline on court:** transparent with a 2px white border and court-ink label ("Đăng ký" next to the primary, "Đăng xuất" in the app frame); hover tints with court ink at 12%.
+- **Outline on floor:** transparent with a 2px ink border and ink label, for a secondary action beside or after a form ("Gửi lại email xác minh", "Gửi lại liên kết").
+- **Small:** 40px tall, for a secondary action inside an alert or a header.
+- **Pending:** a submit button is disabled while its action runs and its label says what is happening ("Đang đăng nhập…").
 - **Hover / Active:** background shifts over 150ms; pressing moves the button down 1px.
 - **Focus:** global 3px outline at 3px offset in `ink` on floor, `shuttle` on court.
 
@@ -243,6 +271,17 @@ Big, square, condensed: a painted marking you can press.
 - **Explained tile:** the featured tile at reading size (20px → 28px padding), each reason beside its explanation in a ruled list.
 - **Panel on floor:** white with a 1px `border` seam, 20–24px padding; header and footer ruled with 2px court green (the roster).
 - **Court frame:** a court-green panel with a 2px white inner border inset 10–16px, framing one tile.
+
+### Forms
+- **Field:** label (Label type) above, 48px input below with a 6px radius, 1px `input` border on white; hint in `ink-muted` under it. Label, hint and error are tied to the input with `aria-describedby`.
+- **Error:** the input takes a 2px `destructive` border and `aria-invalid`; the message replaces the hint in `destructive` text. Client checks run on blur and on submit; the server's answer is final.
+- **Password:** a 48px show/hide toggle inside the field's right edge (lucide eye, `aria-pressed`).
+- **Alert:** a white block with a full 1px `destructive` border and a lucide alert icon, `role="alert"`, focused after a failed submit. A follow-up action (resend) sits inside it. No coloured side bar.
+- **Status:** the same block with a `court` border and a check icon, `role="status"`, for confirmations ("Bạn đã đăng xuất.", "Đã gửi lại email xác minh.").
+- **Text link:** court green, 600 weight, underlined at 4px offset, at least 24px tall; hover deepens to `court-deep`.
+
+### Auth layout
+Below 1024px a court band carries the wordmark with the net along its lower edge, and the form hangs from it on the floor. From 1024px the page splits 5fr / 7fr: one half court at true proportions on the left with the tagline in its front court and the net at its foot, the form in a 26rem column on the floor at right. The court never sits behind the form.
 
 ### Navigation
 Slim header on the court: wordmark (shuttle mark + "Badminton Hub" in Barlow Condensed 700) at left, 600-weight text links in court ink at right with 8px × 12px hit padding; underline on hover. On mobile only "Đăng nhập" remains beside the wordmark.

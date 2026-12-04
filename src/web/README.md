@@ -1,0 +1,38 @@
+# Badminton Hub web
+
+Next.js 16 backend-for-frontend (ADR-021). The browser talks only to this server; this server talks to the Go API with the session's token. Node 22.
+
+## Run locally
+
+```bash
+cp ../../.env.example .env.local   # keep API_BASE_URL and SESSION_SECRET; the rest is for the API
+npm ci
+npm run dev                         # http://localhost:3000
+```
+
+The server refuses to start without `SESSION_SECRET` (at least 32 characters) or with an `API_BASE_URL` that is not an http(s) URL.
+
+## Checks
+
+```bash
+npm run lint && npm run typecheck && npm run test && npm run build
+npm run api:types   # regenerate lib/api/schema.d.ts after docs/api/openapi.json changes; CI fails if it is stale
+```
+
+## End-to-end tests
+
+`npm run e2e` builds, starts the production server on port 3100 and runs Playwright. The auth specs drive the real API, so start it first, configured the way CI does:
+
+```bash
+docker compose -f ../../infra/compose.yaml up -d --wait     # PostgreSQL, Redis, Mailpit
+cd ../backend
+go run ./cmd/migrate
+# with the variables from ../../.env.example, plus:
+TRUSTED_PROXY_CIDRS=127.0.0.0/8 EMAIL_DELIVERY=smtp SMTP_HOST=localhost SMTP_PORT=1025 \
+WEB_BASE_URL=http://localhost:3100 go run ./cmd/api
+```
+
+- Email lands in Mailpit (http://localhost:8025); `e2e/support/mailpit.ts` reads the verification and reset links from there.
+- Each Playwright worker sends its own `X-Forwarded-For` (`e2e/support/test.ts`), so the API's per-source limits (10 registrations an hour) apply per worker and per run. The API trusts that header only from `TRUSTED_PROXY_CIDRS`.
+- Every test registers a fresh `e2e-…@example.com` address, so the suite re-runs without cleanup.
+- Point `E2E_API_URL` / `E2E_MAILPIT_URL` elsewhere if those services are not on localhost.

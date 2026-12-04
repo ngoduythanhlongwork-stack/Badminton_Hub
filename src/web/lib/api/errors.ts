@@ -8,7 +8,7 @@ export const NETWORK_ERROR = "network_error";
  * `errors.test.ts` fails when the contract gains a code with no entry here.
  */
 const MESSAGES: Record<string, string> = {
-  account_unavailable: "Tài khoản này hiện không dùng được. Liên hệ hỗ trợ nếu bạn cần giúp.",
+  account_unavailable: "Tài khoản này hiện không dùng được cho thao tác này.",
   adult_eligibility_required: "Kèo này chỉ dành cho người từ 18 tuổi. Cập nhật ngày sinh trong hồ sơ để tham gia.",
   already_participating: "Bạn đã ở trong kèo này rồi.",
   attendance_window_closed: "Đã hết thời gian ghi nhận có mặt cho kèo này.",

@@ -13,7 +13,9 @@ export type ActionResult<T = void> =
 export function toActionError(error: unknown): ActionResult<never> {
   unstable_rethrow(error);
   if (error instanceof ApiError) {
-    console.error("API request failed", { status: error.status, code: error.code, requestId: error.requestId, message: error.message });
+    // 4xx is the visitor's input or state (wrong password, match full); only 5xx is ours to fix.
+    const log = error.status >= 500 ? console.error : console.warn;
+    log("API request failed", { status: error.status, code: error.code, requestId: error.requestId, message: error.message });
     return { ok: false, code: error.code, message: messageFor(error.code) };
   }
   console.error("Server Action failed", error);
