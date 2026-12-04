@@ -24,6 +24,8 @@ const PUBLIC_PATHS = [
   /^\/(login|register|verify-email|forgot-password|reset-password)$/,
   /^\/matches(\/[^/]+)?$/,
   /^\/venues(\/[^/]+)?$/,
+  // A player's public profile (D-09); /players itself is not a page.
+  /^\/players\/[^/]+$/,
 ];
 
 function isPublic(pathname: string): boolean {

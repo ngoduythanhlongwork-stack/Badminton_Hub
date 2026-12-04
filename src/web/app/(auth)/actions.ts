@@ -3,9 +3,10 @@
 import { redirect } from "next/navigation";
 import { api } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/errors";
-import { toActionError, type ActionResult } from "@/lib/actions/result";
+import { field, invalid, type FormState } from "@/lib/actions/form";
+import { toActionError } from "@/lib/actions/result";
 import { emailProblem, passwordProblem } from "@/lib/auth/password";
-import { safeNext } from "@/lib/navigation";
+import { internalPath, safeNext } from "@/lib/navigation";
 import { getSession } from "@/lib/session/session";
 
 /*
@@ -14,18 +15,7 @@ import { getSession } from "@/lib/session/session";
  * the form renders. Redirects happen outside try/catch so Next can act on them.
  */
 
-export type FormState<T = null> = ActionResult<T> | null;
-
-const CHECK_FIELDS = "Kiểm tra lại các ô được đánh dấu.";
-
-function field(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-}
-
-function invalid(fieldErrors: Record<string, string>): ActionResult<never> {
-  return { ok: false, code: "validation_failed", message: CHECK_FIELDS, fieldErrors };
-}
+export type { FormState };
 
 function problems(entries: Record<string, string | null>): Record<string, string> | null {
   const found = Object.fromEntries(Object.entries(entries).filter((entry): entry is [string, string] => entry[1] !== null));
@@ -47,6 +37,7 @@ export async function register(_previous: FormState<{ email: string }>, formData
 }
 
 export async function login(_previous: FormState, formData: FormData): Promise<FormState> {
+  let accessToken: string;
   const email = field(formData, "email").trim();
   const password = field(formData, "password");
   const errors = problems({ email: emailProblem(email), password: password ? null : "Nhập mật khẩu." });
@@ -57,6 +48,7 @@ export async function login(_previous: FormState, formData: FormData): Promise<F
     const session = await getSession();
     Object.assign(session, tokens, { accountId: me.account.id });
     await session.save();
+    accessToken = tokens.accessToken;
   } catch (error) {
     const result = toActionError(error);
     if (!result.ok && result.code === "account_unavailable") {
@@ -69,7 +61,24 @@ export async function login(_previous: FormState, formData: FormData): Promise<F
     }
     return result;
   }
-  redirect(safeNext(field(formData, "next")));
+  redirect(await afterLogin(field(formData, "next"), accessToken));
+}
+
+/**
+ * The page the visitor asked for, if it is ours. Otherwise a player who has not finished their
+ * profile goes to onboarding (they cannot join or host without it), everyone else to /matches.
+ * A failed profile read must not undo a successful login: it falls back to /matches.
+ */
+async function afterLogin(next: string, accessToken: string): Promise<string> {
+  const requested = internalPath(next);
+  if (requested) return requested;
+  try {
+    const profile = unwrap(await (await api({ accessToken })).GET("/api/v1/me/onboarding"));
+    return profile.status === "COMPLETE" ? safeNext(null) : "/onboarding";
+  } catch (error) {
+    console.warn("Could not read the onboarding status after login", error);
+    return safeNext(null);
+  }
 }
 
 /** Always "sent" when the API accepts: the answer must not reveal whether the address has an account. */

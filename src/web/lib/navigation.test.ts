@@ -1,5 +1,15 @@
 import { expect, test } from "vitest";
-import { safeNext } from "./navigation";
+import { internalPath, safeNext } from "./navigation";
+
+// After login a new player is sent to onboarding unless they asked for a page: that needs "no usable next" as null.
+test.each([
+  ["/matches/abc", "/matches/abc"],
+  ["/matches", "/matches"],
+  ["https://evil.example", null],
+  ["/.//evil.example", null],
+  ["", null],
+  [null, null],
+])("internalPath(%s) -> %s", (input, expected) => expect(internalPath(input)).toBe(expected));
 
 // `/login?next=…` must never become an open redirect to another site.
 test.each([

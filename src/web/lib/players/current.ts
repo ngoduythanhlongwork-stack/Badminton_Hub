@@ -1,0 +1,68 @@
+import "server-only";
+import { unstable_rethrow } from "next/navigation";
+import { cache } from "react";
+import { api } from "@/lib/api/client";
+import { ApiError, unwrap } from "@/lib/api/errors";
+import type { components } from "@/lib/api/schema";
+import { isLiveSession } from "@/lib/session/options";
+import { getSession } from "@/lib/session/session";
+import type { OwnerProfile } from "./profile";
+
+/*
+ * Reads for the signed-in player, deduplicated per request with React cache(): the app frame and
+ * the page under it both ask, and the API is called once.
+ */
+
+export type Me = components["schemas"]["Me"];
+
+/** null for a guest. Throws ApiError when the API answers with an error. */
+export const getMe = cache(async (): Promise<Me | null> => {
+  if (!isLiveSession(await getSession())) return null;
+  return unwrap(await (await api()).GET("/api/v1/me"));
+});
+
+/** null for a guest. An account that never started onboarding gets NOT_STARTED, not 404. */
+export const getOwnProfile = cache(async (): Promise<OwnerProfile | null> => {
+  if (!isLiveSession(await getSession())) return null;
+  return unwrap(await (await api()).GET("/api/v1/me/onboarding"));
+});
+
+/**
+ * Area names of published venues, for the "Khu vực" suggestions. Recommendations match the player's
+ * area to the venue's area by name (case-insensitive), so picking one of these is what makes the
+ * "cùng khu vực" reason fire. Suggestions are a convenience: if the list fails, the field still works.
+ */
+export const getVenueAreas = cache(async (): Promise<string[]> => {
+  try {
+    const page = unwrap(await (await api({ anonymous: true })).GET("/api/v1/venues", { params: { query: { limit: 100 } } }));
+    const byKey = new Map<string, string>();
+    for (const venue of page.items) {
+      const area = venue.area.trim();
+      if (area && !byKey.has(area.toLocaleLowerCase("vi"))) byKey.set(area.toLocaleLowerCase("vi"), area);
+    }
+    return [...byKey.values()].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
+  } catch (error) {
+    unstable_rethrow(error);
+    console.warn("Could not load venue areas for suggestions", error);
+    return [];
+  }
+});
+
+export type PublicPlayer = components["schemas"]["PublicPlayer"];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A player's public profile, or null when there is none to show: a malformed id (the API answers
+ * 400 validation_failed, plan Global Constraints), an unknown account, or a profile not yet complete.
+ * Asked without the session's token: the profile is public (D-09) and an expired token must not hide it.
+ */
+export const getPublicPlayer = cache(async (playerId: string): Promise<PublicPlayer | null> => {
+  if (!UUID.test(playerId)) return null;
+  try {
+    return unwrap(await (await api({ anonymous: true })).GET("/api/v1/players/{playerID}", { params: { path: { playerID: playerId } } }));
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
+  }
+});

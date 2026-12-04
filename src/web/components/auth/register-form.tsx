@@ -5,11 +5,11 @@ import { useActionState, useEffect, useRef, useState, type SubmitEvent } from "r
 import { register, type FormState } from "@/app/(auth)/actions";
 import { emailProblem, NEW_PASSWORD_HINT, passwordProblem } from "@/lib/auth/password";
 import { AuthHeading } from "./auth-heading";
-import { PasswordField, SubmitButton, TextField } from "./fields";
-import { FormAlert } from "./form-message";
+import { PasswordField, SubmitButton, TextField } from "@/components/form/fields";
+import { FormAlert } from "@/components/form/form-message";
 import { ResendVerificationForm } from "./resend-form";
-import { TextLink } from "./text-link";
-import { focusField, useErrorFocus } from "./use-error-focus";
+import { TextLink } from "@/components/form/text-link";
+import { focusField, useErrorFocus } from "@/components/form/use-error-focus";
 
 type Errors = { email?: string | null; password?: string | null };
 

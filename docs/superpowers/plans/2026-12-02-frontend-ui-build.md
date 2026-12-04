@@ -311,10 +311,19 @@ Thêm: `messageFor` có câu tiếng Việt cho **mọi** mã trong `enum` của
 - `/settings`: bật/tắt nhắc qua email, danh sách đã chặn (bỏ chặn), đăng xuất.
 - Chưa có upload ảnh đại diện (object storage chưa chọn): dùng avatar chữ cái đầu.
 
-- [ ] **Step 1: Viết `e2e/onboarding.spec.ts` (fail)** — hoàn tất onboarding từ tài khoản mới; tải lại giữa chừng vẫn giữ dữ liệu đã nhập; `/players/{id}` của chính mình hiển thị trình độ vừa khai; tắt nhắc email rồi tải lại vẫn tắt; kiểm tra tràn ngang và axe.
-- [ ] **Step 2–3: Design Loop** (luồng: "khai hồ sơ lần đầu", "xem hồ sơ người chơi"; chạy `/impeccable onboard /onboarding`).
-- [ ] **Step 4: Xác minh sửa hồ sơ sau onboarding** — gọi `PUT /me/onboarding` với tài khoản đã hoàn tất. Nếu backend chấp nhận, `/profile` có nút sửa dùng lại form onboarding; nếu từ chối, `/profile` chỉ đọc và ghi một mục backlog qua Serena (`backlog/players-profile-edit`).
-- [ ] **Step 5: Commit** — `git commit -am "feat(web): add onboarding, profile and settings"`
+- [x] **Step 1: Viết `e2e/onboarding.spec.ts` (fail)** — hoàn tất onboarding từ tài khoản mới; tải lại giữa chừng vẫn giữ dữ liệu đã nhập; `/players/{id}` của chính mình hiển thị trình độ vừa khai; tắt nhắc email rồi tải lại vẫn tắt; kiểm tra tràn ngang và axe.
+- [x] **Step 2–3: Design Loop** (luồng: "khai hồ sơ lần đầu", "xem hồ sơ người chơi"; chạy `/impeccable onboard /onboarding`).
+- [x] **Step 4: Xác minh sửa hồ sơ sau onboarding** — gọi `PUT /me/onboarding` với tài khoản đã hoàn tất. Nếu backend chấp nhận, `/profile` có nút sửa dùng lại form onboarding; nếu từ chối, `/profile` chỉ đọc và ghi một mục backlog qua Serena (`backlog/players-profile-edit`).
+- [x] **Step 5: Commit** — `git commit -am "feat(web): add onboarding, profile and settings"`
+
+**Lệch so với kế hoạch (2026-12-04):**
+- Step 4: backend chấp nhận `PUT /me/onboarding` sau khi hoàn tất, trừ ngày sinh (D-10 khoá ngày sinh). Sửa hồ sơ là route riêng `/profile/edit` dùng lại các nhóm trường của onboarding, ngày sinh chỉ hiển thị; không cần backlog `players-profile-edit`.
+- Đăng xuất chuyển từ header vào `/settings` (quyết định của người dùng); header hiện avatar + tên → `/profile` và "Cài đặt".
+- Đăng nhập không có `?next=`: hồ sơ chưa hoàn tất → `/onboarding`, đã hoàn tất → `/matches` (quyết định của người dùng).
+- Khu vực chơi: ô nhập tự do kèm gợi ý (datalist) lấy từ khu vực của các sân đã công bố (quyết định của người dùng).
+- Sửa lỗi backend trong cùng slice: `players` kiểm độ dài tên/khu vực theo ký tự (rune) thay vì byte, khớp `char_length` của DB; tên tiếng Việt có dấu trước đây bị từ chối sớm.
+- `/matches` tạm vẫn là trang giữ chỗ; F5 phải giữ lời nhắc tạo hồ sơ (`OnboardingPrompt`) và thông báo `?onboarded=1`.
+- Thêm `app/(app)/error.tsx` để lỗi tải dữ liệu vẫn giữ khung ứng dụng.
 
 ---
 

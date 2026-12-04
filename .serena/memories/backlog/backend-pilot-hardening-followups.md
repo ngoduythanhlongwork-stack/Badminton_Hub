@@ -11,6 +11,7 @@ None blocks the merge. Delete an item when done; delete this file when empty.
 - Outbox metrics: gauges disappear when the stats query fails (add an `absent()` alert); rows in `processing` with an expired lease are invisible to the backlog alert; `OutboxBacklogStale` measures from next retry time.
 - Admin: `POST /admin/accounts/{id}/state` can move UNVERIFIED to ACTIVE with `email_verified_at` NULL, and can suspend the only other admin.
 - 429 responses carry no `Retry-After`; limit errors are inconsistent (`invalid_filter` English vs `validation_failed` Vietnamese; some lists clamp silently, others reject).
+- Recommendation area match (found in the F4 critique, 2026-12-04): `recommendations.go` (~159) compares the player's free-text `regularArea` to the venue area with `strings.EqualFold`, worth 25 points. "Q10", "Q.10" or "quan 10" never match "Quận 10". The web keeps free text + venue-area suggestions (user decision) and asks for the full district name; normalise on the backend (strip diacritics, expand "Q."/"Q" → "Quận", trim) or move to a district code.
 - Product confirmation still pending for limits in ADR-019: register 10/h per source, forgot-password 5/24h per email + 60 s gap + 30/h per source.
 
 ## Lower priority

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const eligibilityTimeZone = "Asia/Ho_Chi_Minh"
@@ -353,7 +354,8 @@ func validateEntered(profile OwnerProfile) error {
 	if profile.DateOfBirth != nil && !profile.DateOfBirth.Valid() {
 		return fmt.Errorf("%w: invalid date of birth", ErrInvalidProfile)
 	}
-	if profile.DisplayName != nil && len(*profile.DisplayName) > 100 || profile.RegularArea != nil && len(*profile.RegularArea) > 120 {
+	// Characters, not bytes: the database checks char_length, and Vietnamese diacritics take 2–3 bytes.
+	if profile.DisplayName != nil && utf8.RuneCountInString(*profile.DisplayName) > 100 || profile.RegularArea != nil && utf8.RuneCountInString(*profile.RegularArea) > 120 {
 		return fmt.Errorf("%w: profile text is too long", ErrInvalidProfile)
 	}
 	if !validOptional(profile.Gender, GenderFemale, GenderMale, GenderNonBinary, GenderUndisclosed) || !validOptional(profile.Experience, ExperienceUnder3Months, Experience3To12Months, Experience1To3Years, Experience3PlusYears) || !validOptional(profile.SkillLevel, SkillBeginner, SkillBeginnerPlus, SkillIntermediate, SkillIntermediatePlus, SkillAdvanced, SkillCompetitive) || !validAll(profile.PreferredFormats, FormatSingles, FormatDoubles, FormatMixed) || !validAll(profile.PlayStyles, StyleCasual, StyleSocial, StyleTraining, StyleCompetitive) || !validAll(profile.UsualPeriods, PeriodMorning, PeriodAfternoon, PeriodEvening) {

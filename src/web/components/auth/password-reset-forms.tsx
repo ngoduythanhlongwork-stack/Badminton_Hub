@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, type SubmitEvent } from "react";
 import { forgotPassword, resetPassword, type FormState } from "@/app/(auth)/actions";
 import { emailProblem, NEW_PASSWORD_HINT, passwordProblem } from "@/lib/auth/password";
-import { PasswordField, SubmitButton, TextField } from "./fields";
-import { FormAlert, FormStatus } from "./form-message";
-import { focusField, useErrorFocus } from "./use-error-focus";
+import { PasswordField, SubmitButton, TextField } from "@/components/form/fields";
+import { FormAlert, FormStatus } from "@/components/form/form-message";
+import { focusField, useErrorFocus } from "@/components/form/use-error-focus";
 
 /**
  * After sending, the form gives way to a confirmation that echoes the address and offers to send

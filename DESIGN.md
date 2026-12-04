@@ -254,8 +254,8 @@ Big, square, condensed: a painted marking you can press.
 - **Shape:** square corners (0px), 48px tall, 20px side padding, Action type, optional trailing lucide arrow at 20px.
 - **Primary:** shuttle yellow with cork ink ("Tìm kèo"). One per view region.
 - **Court:** court green with court ink, for a strong action on the floor ("Đăng ký để tổ chức kèo"); hover deepens to `court-deep`.
-- **Outline on court:** transparent with a 2px white border and court-ink label ("Đăng ký" next to the primary, "Đăng xuất" in the app frame); hover tints with court ink at 12%.
-- **Outline on floor:** transparent with a 2px ink border and ink label, for a secondary action beside or after a form ("Gửi lại email xác minh", "Gửi lại liên kết").
+- **Outline on court:** transparent with a 2px white border and court-ink label ("Đăng ký" next to the primary); hover tints with court ink at 12%.
+- **Outline on floor:** transparent with a 2px ink border and ink label, for a secondary action beside or after a form ("Gửi lại email xác minh", "Gửi lại liên kết", "Quay lại", "Đăng xuất" in Cài đặt).
 - **Small:** 40px tall, for a secondary action inside an alert or a header.
 - **Pending:** a submit button is disabled while its action runs and its label says what is happening ("Đang đăng nhập…").
 - **Hover / Active:** background shifts over 150ms; pressing moves the button down 1px.
@@ -279,12 +279,22 @@ Big, square, condensed: a painted marking you can press.
 - **Alert:** a white block with a full 1px `destructive` border and a lucide alert icon, `role="alert"`, focused after a failed submit. A follow-up action (resend) sits inside it. No coloured side bar.
 - **Status:** the same block with a `court` border and a check icon, `role="status"`, for confirmations ("Bạn đã đăng xuất.", "Đã gửi lại email xác minh.").
 - **Text link:** court green, 600 weight, underlined at 4px offset, at least 24px tall; hover deepens to `court-deep`.
+- **Choice tiles:** a question with fixed answers is a `fieldset` whose legend is the question; hint or error sits under the legend, before the answers, so a long list cannot push it out of sight. Each answer is a square white tile (1px `input` border, ≥48px, the whole tile is the tap target) holding a native radio or checkbox in `accent-court`, the label in 600 weight and an optional one-line description in `ink-muted`. The chosen tile takes a court border plus a 1px court outline drawn inside it, so nothing shifts. A missed question is said once under the legend with a lucide alert icon; the tiles stay neutral.
+- **Date of birth:** three numeric boxes Ngày / Tháng / Năm (72px, 72px, 96px, centred tabular figures, `bday-*` autocomplete) in a fieldset; no calendar picker. Locked after onboarding: shown as text with the reason.
+- **Switch:** a setting that applies at once is a submit button with `role="switch"` and `aria-checked` (56×32 with a 2px border: court fill and a court-ink square thumb when on, white with an `ink-muted` border and thumb when off), the word Bật/Tắt under it inside the card; the result is announced with a status line. Works without JavaScript as a form post.
+- **Step progress:** "Bước n trên 4: <tên bước>" in 600 weight above four 3px segments (court when reached, `border` otherwise) with the step names under them from 640px. The step heading takes focus on each step.
 
 ### Auth layout
 Below 1024px a court band carries the wordmark with the net along its lower edge, and the form hangs from it on the floor. From 1024px the page splits 5fr / 7fr: one half court at true proportions on the left with the tagline in its front court and the net at its foot, the form in a 26rem column on the floor at right. The court never sits behind the form.
 
 ### Navigation
 Slim header on the court: wordmark (shuttle mark + "Badminton Hub" in Barlow Condensed 700) at left, 600-weight text links in court ink at right with 8px × 12px hit padding; underline on hover. On mobile only "Đăng nhập" remains beside the wordmark.
+- **App frame (signed in):** the wordmark leads to `/matches`, not the marketing page. At right: "Tìm kèo" (lucide search), the player's avatar (court-ink square, court initials) and display name (truncated at 18rem) as one link to `/profile` named "<tên>, hồ sơ của bạn", then "Cài đặt" (lucide settings). Below 640px the links show only their icons (≥44px) and keep their names for screen readers. The current page's link carries `aria-current="page"` and a 2px underline. Before a profile exists the avatar is a person icon and the email stands in for the name. Logout lives in Cài đặt, not the header.
+
+### Players
+- **Avatar:** no photos in the pilot. Initials (first and last word, Vietnamese uppercase) in Barlow Condensed 700 on a court-green square: 36px (lists), 56px (summary), 56px → 80px (own/public profile heading). Decorative: the name always sits beside it.
+- **Player summary** (`components/players/player-summary.tsx`, reused in match detail, roster and reviews): a white panel; avatar and display name (Barlow Condensed 700, balanced, breaks anywhere for long names) on top, then a ruled three-cell list: Trình độ (label + "Tự đánh giá"), Độ tin cậy (lucide icon + label + one-line detail; "Người mới" is neutral, never a bad mark), Đã chơi (count + "kèo"). Only public facts (D-09).
+- **Onboarding prompt:** a white panel with a 2px court border, one sentence on why the profile matters and a court button "Tạo hồ sơ" / "Tiếp tục tạo hồ sơ"; shown on `/matches` and `/profile` until the profile is complete.
 
 ### Status lines
 Statuses pair a lucide icon with a word, never colour alone: received is a check in court green, reported-awaiting is a clock in ink, unpaid is an X in ink-muted. A reported transfer is never styled as received.
