@@ -1,11 +1,11 @@
 /**
  * Auth — registration, email verification, login, password reset, logout (plan F3)
  *
- *   Journey     TC1  Positive — Register → link from Mailpit → verified → login → /matches with the account in the frame
+ *   Journey     TC1  Positive — Register → link from Mailpit → verified → login → /onboarding (new player) with the account in the frame
  *               TC2  Negative — Wrong password shows a Vietnamese error and stays on /login
- *               TC3  Negative — /login?next=https://evil.example lands on /matches after login
+ *               TC3  Negative — /login?next=https://evil.example is ignored: a new player lands on /onboarding
  *               TC4  Positive — Forgot password → link → new password works, old one fails
- *               TC5  Positive — Logout, then /activity redirects to /login?next=%2Factivity
+ *               TC5  Positive — Logout (from Cài đặt), then /activity redirects to /login?next=%2Factivity
  *               TC6  Negative — Login before verifying offers "Gửi lại email xác minh", and it sends a new link
  *               TC7  Boundary — An 11-character password is refused on the client before any request
  *               TC8  Negative — An unknown verification token offers the resend form
@@ -25,7 +25,7 @@ import { expect, test } from "./support/test";
 import { AppFrame, ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from "./pages/AuthPages";
 
 test.describe("Auth", () => {
-  test("TC1 — Positive: register, verify by email, log in and land on /matches", async ({ page }, testInfo) => {
+  test("TC1 — Positive: register, verify by email, log in and land on onboarding", async ({ page }, testInfo) => {
     const email = uniqueEmail(testInfo);
     const register = new RegisterPage(page);
     await register.goto();
@@ -38,7 +38,8 @@ test.describe("Auth", () => {
     await expect(login.status()).toContainText("Email đã được xác minh");
 
     await login.login(email, PASSWORD);
-    await expect(page).toHaveURL(/\/matches$/);
+    // A new account has no profile yet, so login without ?next= goes to onboarding (plan F4).
+    await expect(page).toHaveURL(/\/onboarding$/);
     await expect(new AppFrame(page).account(email)).toBeVisible();
   });
 
@@ -56,7 +57,7 @@ test.describe("Auth", () => {
     const login = new LoginPage(page);
     await login.goto("https://evil.example");
     await login.login(email, password);
-    await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/matches$/);
+    await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/onboarding$/);
   });
 
   test("TC4 — Positive: a reset link sets a new password; the old one stops working", async ({ page }) => {
@@ -76,7 +77,7 @@ test.describe("Auth", () => {
     await login.login(email, password);
     await expect(login.alert()).toContainText("Email hoặc mật khẩu không đúng.");
     await login.login(email, newPassword);
-    await expect(page).toHaveURL(/\/matches$/);
+    await expect(page).toHaveURL(/\/onboarding$/);
   });
 
   test("TC5 — Positive: after logout a private page asks to log in again", async ({ page }) => {
@@ -84,7 +85,7 @@ test.describe("Auth", () => {
     const login = new LoginPage(page);
     await login.goto();
     await login.login(email, password);
-    await expect(page).toHaveURL(/\/matches$/);
+    await expect(page).toHaveURL(/\/onboarding$/);
 
     await new AppFrame(page).logout();
     await expect(page).toHaveURL(/\/login\?logged-out=1$/);

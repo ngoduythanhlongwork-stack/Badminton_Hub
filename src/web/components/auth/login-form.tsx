@@ -4,11 +4,11 @@ import { useActionState, useCallback, useEffect, useRef, useState, type SubmitEv
 import { login, type FormState } from "@/app/(auth)/actions";
 import { emailProblem } from "@/lib/auth/password";
 import { AuthHeading } from "./auth-heading";
-import { PasswordField, SubmitButton, TextField } from "./fields";
-import { FormAlert, FormStatus } from "./form-message";
+import { PasswordField, SubmitButton, TextField } from "@/components/form/fields";
+import { FormAlert, FormStatus } from "@/components/form/form-message";
 import { RESENT, ResendVerificationForm } from "./resend-form";
-import { TextLink } from "./text-link";
-import { focusField, useErrorFocus } from "./use-error-focus";
+import { TextLink } from "@/components/form/text-link";
+import { focusField, useErrorFocus } from "@/components/form/use-error-focus";
 
 const NOTICES = {
   verified: "Email đã được xác minh. Đăng nhập để bắt đầu tìm kèo.",

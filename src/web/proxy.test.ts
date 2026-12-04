@@ -94,12 +94,18 @@ test("no session on a protected route redirects to login with the path to come b
   expect(response.headers.get("location")).toBe("http://web.test/login?next=%2Factivity");
 });
 
+// Onboarding, profile and settings belong to the signed-in player; only /players/{id} is public (D-09).
+test.each(["/onboarding", "/profile", "/profile/edit", "/settings", "/players"])("no session on %s redirects to login", async (path) => {
+  const response = await proxy(await request(path));
+  expect(response.headers.get("location")).toBe(`http://web.test/login?next=${encodeURIComponent(path)}`);
+});
+
 test("the redirect keeps the query string in next", async () => {
   const response = await proxy(await request("/payments?tab=due"));
   expect(response.headers.get("location")).toBe("http://web.test/login?next=%2Fpayments%3Ftab%3Ddue");
 });
 
-test.each(["/", "/matches", "/matches/0b8f6c1e-0000-4000-8000-000000000001", "/venues", "/venues/v1", "/login", "/register", "/verify-email", "/forgot-password", "/reset-password"])(
+test.each(["/", "/matches", "/matches/0b8f6c1e-0000-4000-8000-000000000001", "/venues", "/venues/v1", "/players/0b8f6c1e-0000-4000-8000-000000000002", "/login", "/register", "/verify-email", "/forgot-password", "/reset-password"])(
   "no session on public route %s goes through",
   async (path) => {
     const response = await proxy(await request(path));

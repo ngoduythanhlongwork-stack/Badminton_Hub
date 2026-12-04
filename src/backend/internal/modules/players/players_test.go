@@ -3,6 +3,7 @@ package players
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -129,5 +130,28 @@ func TestIncompleteProfileHasNoPublicProjection(t *testing.T) {
 	}
 	if _, err := service.GetPublicProfile(context.Background(), "account-3"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("error=%v", err)
+	}
+}
+
+// The database limits display_name to 100 and regular_area to 120 characters (char_length).
+// Vietnamese names carry diacritics of 2–3 bytes each, so a byte count would refuse names the
+// database accepts and the web form promises.
+func TestProfileTextLimitsCountCharactersNotBytes(t *testing.T) {
+	service, err := NewService(&memoryRepository{}, fixedClock{time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := strings.Repeat("Ằ", 100) // 100 characters, 300 bytes
+	area := strings.Repeat("ữ", 120) // 120 characters, 360 bytes
+	if _, err := service.SaveDraft(context.Background(), "account-1", Draft{DisplayName: &name, RegularArea: &area}); err != nil {
+		t.Fatalf("100-character name and 120-character area must be accepted: %v", err)
+	}
+	longName := strings.Repeat("Ằ", 101)
+	if _, err := service.SaveDraft(context.Background(), "account-1", Draft{DisplayName: &longName}); !errors.Is(err, ErrInvalidProfile) {
+		t.Fatalf("101-character name error=%v", err)
+	}
+	longArea := strings.Repeat("a", 121)
+	if _, err := service.SaveDraft(context.Background(), "account-1", Draft{RegularArea: &longArea}); !errors.Is(err, ErrInvalidProfile) {
+		t.Fatalf("121-character area error=%v", err)
 	}
 }

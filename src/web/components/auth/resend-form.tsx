@@ -3,9 +3,9 @@
 import { useActionState, useEffect, useRef } from "react";
 import { resendVerification, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
-import { FormAlert, FormStatus } from "./form-message";
-import { SubmitButton, TextField } from "./fields";
-import { useErrorFocus } from "./use-error-focus";
+import { FormAlert, FormStatus } from "@/components/form/form-message";
+import { SubmitButton, TextField } from "@/components/form/fields";
+import { useErrorFocus } from "@/components/form/use-error-focus";
 
 export const RESENT = "Đã gửi lại email xác minh. Mở liên kết trong email để kích hoạt tài khoản; nếu không thấy, xem cả mục Thư rác.";
 

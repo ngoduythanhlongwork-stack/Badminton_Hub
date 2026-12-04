@@ -78,15 +78,21 @@ export class ResetPasswordPage {
   }
 }
 
-/** The signed-in frame around app pages: who is signed in, and the way out. */
+/** The signed-in frame around app pages: who is signed in (a link to their profile) and settings, where logout lives. */
 export class AppFrame {
   constructor(private readonly page: Page) {}
 
-  account(email: string): Locator {
-    return this.page.getByRole("banner").getByText(email);
+  /** The link to the profile, named by the display name once the profile has one, else by the email. */
+  account(name: string): Locator {
+    return this.page.getByRole("banner").getByRole("link", { name: `${name}, hồ sơ của bạn`, exact: true });
+  }
+
+  async openSettings(): Promise<void> {
+    await this.page.getByRole("banner").getByRole("link", { name: "Cài đặt" }).click();
   }
 
   async logout(): Promise<void> {
-    await this.page.getByRole("banner").getByRole("button", { name: "Đăng xuất" }).click();
+    await this.openSettings();
+    await this.page.getByRole("main").getByRole("button", { name: "Đăng xuất" }).click();
   }
 }

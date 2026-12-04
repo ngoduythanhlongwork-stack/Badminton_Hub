@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthHeading } from "@/components/auth/auth-heading";
-import { FormAlert } from "@/components/auth/form-message";
+import { FormAlert } from "@/components/form/form-message";
 import { ResetPasswordForm } from "@/components/auth/password-reset-forms";
-import { TextLink } from "@/components/auth/text-link";
+import { TextLink } from "@/components/form/text-link";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Đặt mật khẩu mới · Badminton Hub" };
