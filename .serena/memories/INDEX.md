@@ -13,4 +13,4 @@
 - `mem:backlog/backend-pilot-hardening-followups` — backend follow-ups after the pilot-hardening PR.
 
 ## Checkpoints
-- Latest: `mem:checkpoint/team-lead-2026-12-03`.
+- Latest: `mem:checkpoint/team-lead-2026-12-04`.
