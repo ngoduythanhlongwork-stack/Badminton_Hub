@@ -132,7 +132,7 @@ Rồi tải lại Claude Code và chạy `/impeccable doctor` → Expected: khô
 Run: `npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"`
 Expected: skill `design-taste-frontend` xuất hiện trong danh sách skill sau khi tải lại. (Hiện skill chỉ có ở `~/.codex/skills`, là bản cũ.) Đọc `SKILL.md` của bản vừa cài để dùng đúng tên lệnh/tham số của phiên bản đó.
 
-- [ ] **Step 4: Chạy `/impeccable init`** với các câu trả lời đã chốt sau, nguồn là `docs/PRODUCT_BLUEPRINT.md` và `docs/PRD.md`:
+- [x] **Step 4: Chạy `/impeccable init`** (xong 2026-12-04: `PRODUCT.md`; thêm khu vực pilot TP.HCM, nhận diện thị giác giao cho F1) với các câu trả lời đã chốt sau, nguồn là `docs/PRODUCT_BLUEPRINT.md` và `docs/PRD.md`:
 
 - Loại bề mặt: ứng dụng sản phẩm (không phải trang thương hiệu), trừ `/`.
 - Người dùng: người chơi cầu lông phong trào tại Việt Nam, dùng điện thoại, thường thao tác khi đang di chuyển hoặc ở sân; Host là cùng tài khoản đó khi tổ chức kèo; Admin dùng desktop.
@@ -140,7 +140,7 @@ Expected: skill `design-taste-frontend` xuất hiện trong danh sách skill sau
 - Giọng điệu: thẳng, rõ, thân thiện; ưu tiên thông tin giúp quyết định (giờ, sân, trình độ, số chỗ, phí) hơn trang trí.
 - Không giống: ứng dụng đặt sân chung chung, dashboard SaaS gradient tím, giao diện gamification (huy hiệu, bảng xếp hạng).
 
-- [ ] **Step 5: Commit** — `git add PRODUCT.md .claude/skills .agents/skills src/web/package.json && git commit -m "chore(web): install design skills and record product context"`
+- [x] **Step 5: Commit** — `git add PRODUCT.md .claude/skills .agents/skills src/web/package.json && git commit -m "chore(web): install design skills and record product context"`
 
 ---
 
