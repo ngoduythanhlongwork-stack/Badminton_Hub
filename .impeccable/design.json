@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T00:00:00Z",
+  "title": "Design System: Badminton Hub",
+  "extensions": {
+    "colorMeta": {
+      "court": { "role": "primary", "displayName": "Court Mat Green", "canonical": "oklch(0.42 0.075 168)", "srgbHex": "#175a45", "tonalRamp": ["oklch(0.15 0.03 168)", "oklch(0.25 0.05 168)", "oklch(0.34 0.065 168)", "oklch(0.42 0.075 168)", "oklch(0.55 0.07 168)", "oklch(0.68 0.055 168)", "oklch(0.82 0.035 168)", "oklch(0.95 0.012 168)"] },
+      "court-deep": { "role": "primary", "displayName": "Under-Net Shade", "canonical": "oklch(0.34 0.065 168)", "srgbHex": "#074231", "tonalRamp": ["oklch(0.15 0.03 168)", "oklch(0.25 0.05 168)", "oklch(0.34 0.065 168)", "oklch(0.42 0.075 168)", "oklch(0.55 0.07 168)", "oklch(0.68 0.055 168)", "oklch(0.82 0.035 168)", "oklch(0.95 0.012 168)"] },
+      "court-ink": { "role": "neutral", "displayName": "Court Ink", "canonical": "oklch(0.99 0.005 168)", "srgbHex": "#f9fdfb", "tonalRamp": ["oklch(0.15 0.004 168)", "oklch(0.27 0.005 168)", "oklch(0.39 0.005 168)", "oklch(0.51 0.005 168)", "oklch(0.63 0.005 168)", "oklch(0.75 0.005 168)", "oklch(0.87 0.005 168)", "oklch(0.99 0.005 168)"] },
+      "court-muted": { "role": "neutral", "displayName": "Court Muted", "canonical": "oklch(0.88 0.03 168)", "srgbHex": "#c5ded4", "tonalRamp": ["oklch(0.15 0.01 168)", "oklch(0.27 0.02 168)", "oklch(0.39 0.025 168)", "oklch(0.51 0.03 168)", "oklch(0.63 0.03 168)", "oklch(0.75 0.03 168)", "oklch(0.88 0.03 168)", "oklch(0.95 0.015 168)"] },
+      "line": { "role": "neutral", "displayName": "Court Paint", "canonical": "oklch(1 0 0)", "srgbHex": "#ffffff", "tonalRamp": ["oklch(0.15 0 0)", "oklch(0.27 0 0)", "oklch(0.39 0 0)", "oklch(0.51 0 0)", "oklch(0.63 0 0)", "oklch(0.75 0 0)", "oklch(0.87 0 0)", "oklch(1 0 0)"] },
+      "floor": { "role": "neutral", "displayName": "Hall Floor", "canonical": "oklch(0.95 0.01 160)", "srgbHex": "#e9f1ec", "tonalRamp": ["oklch(0.15 0.006 160)", "oklch(0.27 0.008 160)", "oklch(0.39 0.01 160)", "oklch(0.51 0.012 160)", "oklch(0.63 0.012 160)", "oklch(0.75 0.012 160)", "oklch(0.86 0.012 160)", "oklch(0.95 0.01 160)"] },
+      "card": { "role": "neutral", "displayName": "Tile White", "canonical": "oklch(1 0 0)", "srgbHex": "#ffffff", "tonalRamp": ["oklch(0.15 0 0)", "oklch(0.27 0 0)", "oklch(0.39 0 0)", "oklch(0.51 0 0)", "oklch(0.63 0 0)", "oklch(0.75 0 0)", "oklch(0.87 0 0)", "oklch(1 0 0)"] },
+      "border": { "role": "neutral", "displayName": "Floor Seam", "canonical": "oklch(0.86 0.015 160)", "tonalRamp": ["oklch(0.15 0.008 160)", "oklch(0.27 0.012 160)", "oklch(0.39 0.015 160)", "oklch(0.51 0.015 160)", "oklch(0.63 0.015 160)", "oklch(0.75 0.015 160)", "oklch(0.86 0.015 160)", "oklch(0.95 0.008 160)"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "oklch(0.22 0.02 165)", "srgbHex": "#121e18", "tonalRamp": ["oklch(0.15 0.015 165)", "oklch(0.22 0.02 165)", "oklch(0.33 0.02 165)", "oklch(0.43 0.02 165)", "oklch(0.55 0.018 165)", "oklch(0.68 0.015 165)", "oklch(0.82 0.01 165)", "oklch(0.95 0.006 165)"] },
+      "ink-muted": { "role": "neutral", "displayName": "Ink Muted", "canonical": "oklch(0.43 0.02 165)", "srgbHex": "#46534d", "tonalRamp": ["oklch(0.15 0.015 165)", "oklch(0.22 0.02 165)", "oklch(0.33 0.02 165)", "oklch(0.43 0.02 165)", "oklch(0.55 0.018 165)", "oklch(0.68 0.015 165)", "oklch(0.82 0.01 165)", "oklch(0.95 0.006 165)"] },
+      "shuttle": { "role": "secondary", "displayName": "Shuttle Cork", "canonical": "oklch(0.84 0.15 88)", "srgbHex": "#f3c443", "tonalRamp": ["oklch(0.22 0.03 80)", "oklch(0.33 0.06 84)", "oklch(0.45 0.09 86)", "oklch(0.57 0.12 88)", "oklch(0.7 0.14 88)", "oklch(0.8 0.15 88)", "oklch(0.84 0.15 88)", "oklch(0.95 0.06 90)"] },
+      "shuttle-ink": { "role": "secondary", "displayName": "Cork Ink", "canonical": "oklch(0.22 0.03 80)", "srgbHex": "#22190a", "tonalRamp": ["oklch(0.15 0.02 80)", "oklch(0.22 0.03 80)", "oklch(0.33 0.04 80)", "oklch(0.45 0.05 80)", "oklch(0.57 0.05 80)", "oklch(0.7 0.04 80)", "oklch(0.83 0.03 80)", "oklch(0.95 0.015 80)"] }
+    },
+    "contrast": [
+      { "pair": "court-ink on court", "ratio": "7.9:1" },
+      { "pair": "court-muted on court", "ratio": "5.7:1" },
+      { "pair": "shuttle on court", "ratio": "4.95:1" },
+      { "pair": "shuttle-ink on shuttle", "ratio": "10.6:1" },
+      { "pair": "ink on floor", "ratio": "14.9:1" },
+      { "pair": "ink-muted on floor", "ratio": "7.0:1" },
+      { "pair": "ink-muted on card", "ratio": "8.1:1" }
+    ],
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The single h1 promise, painted over the court lines. 2.625rem mobile, 3.75rem from 640px, fluid from 1024px; max 16ch." },
+      "headline": { "displayName": "Headline", "purpose": "Section h2s. 2.25rem mobile, 3rem from 640px; the closing question one step larger." },
+      "title": { "displayName": "Title", "purpose": "Term labels in court lanes; roster header at 1.5rem." },
+      "numeral": { "displayName": "Numeral", "purpose": "Match start and end times in tiles, tabular figures; end time in ink-muted. 1.5rem compact, 2rem featured, up to 3rem explained." },
+      "action": { "displayName": "Action", "purpose": "Labels on 48px square action buttons." },
+      "body-lg": { "displayName": "Body Large", "purpose": "Section support copy and term explanations, 34–60ch." },
+      "body": { "displayName": "Body", "purpose": "Tile facts, list items, nav links at 600." },
+      "label": { "displayName": "Label", "purpose": "Slot badges, reason chips, payment statuses, Host record." },
+      "caption": { "displayName": "Caption", "purpose": "'Ví dụ minh họa' labels on court." }
+    },
+    "shadows": [],
+    "focus": [
+      { "name": "focus-floor", "value": "outline: 3px solid var(--ink); outline-offset: 3px", "purpose": "Global :focus-visible ring on floor and white surfaces." },
+      { "name": "focus-court", "value": "outline: 3px solid var(--shuttle); outline-offset: 3px", "purpose": "Court sections set --focus to the shuttle yellow." }
+    ],
+    "motion": [
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "The single easing for the authored court moment." },
+      { "name": "paint-lines", "value": "700ms ease-out-expo, clip-path reveal", "purpose": "Court lines paint across (landscape) or down (portrait) once on load." },
+      { "name": "shuttle-flight", "value": "700ms ease-out-expo, 300ms delay", "purpose": "Dashed flight path reveals toward the recommended tile, from 1280px." },
+      { "name": "shuttle-land", "value": "260ms ease-out-expo, 900ms delay", "purpose": "Shuttle mark fades and settles onto the recommended tile." },
+      { "name": "state", "value": "150ms background-color, transform", "purpose": "Button hover and 1px press." },
+      { "name": "reduced-motion", "value": "static", "purpose": "All authored motion is gated on prefers-reduced-motion: no-preference." }
+    ],
+    "breakpoints": [
+      { "name": "base", "value": "360px", "note": "Minimum supported width; no horizontal scroll." },
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px", "note": "Court turns from portrait halves to landscape grid." },
+      { "name": "xl", "value": "1280px", "note": "Second and third desktop tiles and the shuttle flight appear." }
+    ],
+    "courtGeometry": {
+      "units": "cm, BWF doubles court",
+      "size": "1340 x 610",
+      "landscapeColumns": "76fr 396fr 198fr 198fr 396fr 76fr",
+      "landscapeRows": "46fr 259fr 259fr 46fr",
+      "lineStroke": "3px landscape, 2px portrait halves, square caps, non-scaling",
+      "net": "10px (vertical) / 12px (horizontal) court-deep band, white 1px mesh at 32% every 5px, 2px white tape, round posts",
+      "source": "src/web/components/landing/court-lines.tsx"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single primary action per region, shuttle yellow, square, 48px tall.",
+      "html": "<a class=\"ds-btn-primary\" href=\"#\">Tìm kèo <svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 20px; background: var(--shuttle); color: var(--shuttle-ink); font-family: var(--font-display, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 1.25rem; font-weight: 700; text-decoration: none; border-radius: 0; transition: background-color 150ms, transform 150ms; } .ds-btn-primary:hover { background: oklch(0.8 0.15 88); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }"
+    },
+    {
+      "name": "Court Action",
+      "kind": "button",
+      "refersTo": "button-court",
+      "description": "A strong action set on the floor, court green.",
+      "html": "<a class=\"ds-btn-court\" href=\"#\">Đăng ký để tổ chức kèo <svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a>",
+      "css": ".ds-btn-court { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 20px; background: var(--court); color: var(--court-ink); font-family: var(--font-display, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 1.25rem; font-weight: 700; text-decoration: none; border-radius: 0; transition: background-color 150ms, transform 150ms; } .ds-btn-court:hover { background: var(--court-deep); } .ds-btn-court:active { transform: translateY(1px); } .ds-btn-court:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }"
+    },
+    {
+      "name": "Outline Action on Court",
+      "kind": "button",
+      "refersTo": "button-outline-on-court",
+      "description": "Secondary action beside the primary inside a court section.",
+      "html": "<div class=\"ds-court-bg\"><a class=\"ds-btn-outline-court\" href=\"#\">Đăng ký</a></div>",
+      "css": ".ds-court-bg { background: var(--court); padding: 24px; } .ds-btn-outline-court { display: inline-flex; align-items: center; height: 48px; padding: 0 20px; border: 2px solid var(--line); color: var(--court-ink); font-family: var(--font-display, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 1.25rem; font-weight: 700; text-decoration: none; border-radius: 0; transition: background-color 150ms, transform 150ms; } .ds-btn-outline-court:hover { background: color-mix(in oklch, var(--court-ink) 12%, transparent); } .ds-btn-outline-court:active { transform: translateY(1px); } .ds-btn-outline-court:focus-visible { outline: 3px solid var(--shuttle); outline-offset: 3px; }"
+    },
+    {
+      "name": "Slot Badge",
+      "kind": "chip",
+      "refersTo": "slot-badge",
+      "description": "Open capacity on a match, the accent's second job.",
+      "html": "<span class=\"ds-slot\">Còn 2/8 chỗ</span>",
+      "css": ".ds-slot { display: inline-block; background: var(--shuttle); color: var(--shuttle-ink); padding: 4px 8px; font-family: var(--font-text, 'Be Vietnam Pro', system-ui, sans-serif); font-size: 0.875rem; font-weight: 600; line-height: 1; border-radius: 0; }"
+    },
+    {
+      "name": "Reason Chip",
+      "kind": "chip",
+      "refersTo": "reason-chip",
+      "description": "One plain-word recommendation reason inside a tile.",
+      "html": "<span class=\"ds-reason\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>Cùng trình độ</span>",
+      "css": ".ds-reason { display: inline-flex; align-items: center; gap: 4px; background: var(--floor); color: var(--court); padding: 4px 8px; font-family: var(--font-text, 'Be Vietnam Pro', system-ui, sans-serif); font-size: 0.875rem; font-weight: 500; border-radius: 0; }"
+    },
+    {
+      "name": "Match Tile",
+      "kind": "card",
+      "refersTo": "match-tile",
+      "description": "Compact match laid on the court like a floor sticker: facts first, square, flat.",
+      "html": "<div class=\"ds-court-bg\"><div class=\"ds-tile\"><p class=\"ds-tile-time\">19:00<span>–21:00</span></p><p class=\"ds-tile-where\">Quận 10 <span>· 1,5 km</span></p><p class=\"ds-tile-meta\">Đánh đôi · Trung bình</p><p class=\"ds-tile-foot\"><span class=\"ds-slot\">Còn 2/8 chỗ</span><b>60.000 đ</b></p><p class=\"ds-tile-note\">Ví dụ minh họa</p></div></div>",
+      "css": ".ds-court-bg { background: var(--court); padding: 24px; } .ds-tile { background: var(--card); color: var(--ink); padding: 14px; max-width: 260px; border-radius: 0; font-family: var(--font-text, 'Be Vietnam Pro', system-ui, sans-serif); } .ds-tile p { margin: 0; } .ds-tile-time { font-family: var(--font-display, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 1.5rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; } .ds-tile-time span, .ds-tile-where span { color: var(--ink-muted); font-weight: 400; } .ds-tile-where { margin-top: 8px !important; font-size: 0.875rem; font-weight: 600; } .ds-tile-meta { margin-top: 2px !important; font-size: 0.875rem; } .ds-tile-foot { margin-top: 10px !important; display: flex; justify-content: space-between; align-items: center; font-size: 0.875rem; } .ds-slot { background: var(--shuttle); color: var(--shuttle-ink); padding: 2px 6px; font-weight: 600; } .ds-tile-note { margin-top: 8px !important; font-size: 0.8125rem; color: var(--ink-muted); }"
+    },
+    {
+      "name": "Featured Match Tile",
+      "kind": "card",
+      "refersTo": "match-tile-featured",
+      "description": "The recommended match: 3px shuttle outline, reasons in plain words, Host record.",
+      "html": "<div class=\"ds-court-bg\"><div class=\"ds-tile-f\"><div class=\"ds-tile-f-head\"><p class=\"ds-tile-f-time\">19:00<span>–21:00</span></p><span class=\"ds-slot\">Còn 2/8 chỗ</span></div><p class=\"ds-tile-f-row\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg><b>Quận 10</b><span>· cách 1,5 km</span></p><ul class=\"ds-tile-f-reasons\"><li>Cùng trình độ</li><li>Cách 1,5 km</li><li>Đúng giờ bạn hay chơi</li></ul><p class=\"ds-tile-f-host\">Host <b>Khoa</b> · Ví dụ minh họa</p></div></div>",
+      "css": ".ds-court-bg { background: var(--court); padding: 24px; } .ds-tile-f { background: var(--card); color: var(--ink); padding: 20px; max-width: 360px; outline: 3px solid var(--shuttle); border-radius: 0; font-family: var(--font-text, 'Be Vietnam Pro', system-ui, sans-serif); font-size: 0.9375rem; } .ds-tile-f p { margin: 0; } .ds-tile-f-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .ds-tile-f-time { font-family: var(--font-display, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 2rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; } .ds-tile-f-time span { color: var(--ink-muted); } .ds-slot { background: var(--shuttle); color: var(--shuttle-ink); padding: 4px 8px; font-size: 0.875rem; font-weight: 600; line-height: 1; } .ds-tile-f-row { margin-top: 12px !important; display: flex; align-items: center; gap: 6px; } .ds-tile-f-row svg { color: var(--court); } .ds-tile-f-row span { color: var(--ink-muted); } .ds-tile-f-reasons { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 6px; } .ds-tile-f-reasons li { background: var(--floor); color: var(--court); padding: 4px 8px; font-size: 0.875rem; font-weight: 500; } .ds-tile-f-host { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.875rem; color: var(--ink-muted); } .ds-tile-f-host b { color: var(--ink); }"
+    },
+    {
+      "name": "Court Header",
+      "kind": "nav",
+      "refersTo": "nav-link-on-court",
+      "description": "Slim header on the court: shuttle wordmark left, text links right.",
+      "html": "<header class=\"ds-nav\"><a class=\"ds-wordmark\" href=\"#\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9.2 16.6 5 3.6h14l-4.2 13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M9.6 3.6 10.9 16M12 3.6V16M14.4 3.6 13.1 16M6.6 8.4h10.8\" stroke=\"currentColor\" stroke-width=\"1.1\" fill=\"none\"/><path d=\"M8.6 16.4h6.8a3.4 3.4 0 0 1-6.8 0Z\" fill=\"var(--shuttle)\" stroke=\"currentColor\" stroke-width=\"1.2\"/></svg>Badminton Hub</a><nav><a href=\"#\">Tìm kèo</a><a href=\"#\">Đăng nhập</a></nav></header>",
+      "css": ".ds-nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--court); color: var(--court-ink); padding: 16px 32px; } .ds-wordmark { display: inline-flex; align-items: center; gap: 8px; color: var(--court-ink); text-decoration: none; font-family: var(--font-display, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 1.5rem; font-weight: 700; line-height: 1; } .ds-nav nav { display: flex; gap: 4px; } .ds-nav nav a { color: var(--court-ink); padding: 8px 12px; font-family: var(--font-text, 'Be Vietnam Pro', system-ui, sans-serif); font-size: 0.9375rem; font-weight: 600; text-decoration: none; text-underline-offset: 4px; } .ds-nav nav a:hover { text-decoration: underline; } .ds-nav a:focus-visible { outline: 3px solid var(--shuttle); outline-offset: 3px; }"
+    },
+    {
+      "name": "Payment Status Line",
+      "kind": "custom",
+      "refersTo": "status-line",
+      "description": "Roster status: icon plus word, never colour alone; reported is never styled as received.",
+      "html": "<ul class=\"ds-roster\"><li><b>Minh</b><span class=\"ds-ok\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>Đã nhận tiền</span></li><li><b>Hà</b><span class=\"ds-wait\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/></svg>Báo đã chuyển, chờ xác nhận</span></li><li><b>Long</b><span class=\"ds-no\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg>Chưa chuyển</span></li></ul>",
+      "css": ".ds-roster { list-style: none; margin: 0; padding: 0 20px; background: var(--card); color: var(--ink); border: 1px solid var(--border); font-family: var(--font-text, 'Be Vietnam Pro', system-ui, sans-serif); max-width: 380px; } .ds-roster li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); } .ds-roster li:last-child { border-bottom: 0; } .ds-roster span { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; } .ds-ok { color: var(--court); } .ds-wait { color: var(--ink); } .ds-no { color: var(--ink-muted); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Mặt sân (the court surface)",
+    "overview": "Every surface is a badminton court seen from above, or the pale hall floor around it. Court-mat green is laid as whole regions, not as cards or gradients, and it is ruled with exact white court markings at true BWF proportions (1340 × 610). Things a player acts on sit on the court like floor stickers: flat white tiles with square corners. The cork of the shuttle supplies the one warm colour, and it marks only what the player should do next or what is still open.\n\nThe system is dense with facts and sparse with ornament. Time, venue, distance, level, open slots and fee come first, set in a condensed marking face so numbers read at a glance on a mid-range phone outdoors; everything that is read rather than scanned is set in a Vietnamese-native humanist sans. Depth comes from paint and contrast, never from shadow. Motion is a single authored moment (the lines are painted, the shuttle flies to the game that fits) and otherwise stays out of the way.\n\nThe pilot ships a light theme only. Token names are semantic (`court`, `floor`, `ink`, `shuttle`) so a dark theme can be added later without renaming. The landing `/` is the first expression of the world; product surfaces after it (auth, match search, payments, Host tools, admin) are Operate-mode screens that inherit the tokens, the type pair, the square corners, the flat tiles and the single shuttle accent, and use court lines sparingly as structure.",
+    "keyCharacteristics": [
+      "Court-mat green as whole regions, ruled with white court lines at true proportions.",
+      "One accent only: shuttle-cork yellow, for the primary action, open slots and the recommended match.",
+      "Flat white tiles with square corners, like floor stickers on the mat.",
+      "Barlow Condensed for markings and numerals; Be Vietnam Pro for every line of reading text.",
+      "No shadows, no gradients, no radius on tiles or actions.",
+      "Vietnamese product copy; illustrative data always labelled \"Ví dụ minh họa\"."
+    ],
+    "rules": [
+      { "name": "The One Cork Rule", "body": "Shuttle yellow is the only accent and it always means \"act here\" or \"still open\": the primary action, open slots, the recommended match, focus on court. It is never decoration, never a background region, and no second accent hue is introduced.", "section": "colors" },
+      { "name": "The Court-Or-Floor Rule", "body": "A region is either court (green, with `court-ink` text and the yellow focus ring) or floor (pale, with `ink` text and the ink focus ring). White tiles sit on either. Text on court never uses `ink`; text on floor never uses `court-ink`.", "section": "colors" },
+      { "name": "The Markings Rule", "body": "Barlow Condensed is for markings only: headlines, numerals, action labels and the wordmark. Every sentence a person reads is Be Vietnam Pro. Times and money in tiles use tabular figures.", "section": "typography" },
+      { "name": "The Floor Sticker Rule", "body": "Tiles lie on the surface; they never float. Emphasis is an outline or a colour, never a shadow or blur.", "section": "elevation" },
+      { "name": "The True Proportions Rule", "body": "Court markings are drawn at BWF proportions from `src/web/components/landing/court-lines.tsx`, never as arbitrary stripes. On Operate screens the court is structure (a header band, a section frame, a 3px rule between lanes), used sparingly; it is never a background texture behind forms or data.", "section": "shapes" }
+    ],
+    "dos": [
+      "**Do** lay court green as whole regions with white markings at true 1340:610 proportions, and switch the focus ring to shuttle yellow inside them.",
+      "**Do** keep shuttle yellow for the primary action, open slots, the recommended match and focus on court, and nothing else.",
+      "**Do** answer time, venue, distance, level, open slots and fee first on every match tile, times in tabular Barlow Condensed numerals.",
+      "**Do** state every recommendation reason in plain Vietnamese words in a reason chip, never as a percentage.",
+      "**Do** label every illustrative match, roster or figure \"Ví dụ minh họa\".",
+      "**Do** show joined, paid or cancelled only after the server confirms; a reported transfer is its own pending state with its own icon.",
+      "**Do** use lucide-react for every icon, 16–20px, `aria-hidden`, paired with text.",
+      "**Do** write product copy in Vietnamese and identifiers in English.",
+      "**Do** meet WCAG 2.2 AA: use the measured pairs above (court ink, court muted and shuttle on court; ink and ink muted on floor and white) and keep layouts free of horizontal scroll from 360px.",
+      "**Do** carry the tokens, type pair, square corners, flat tiles and single accent into Operate screens, using court lines as structure only."
+    ],
+    "donts": [
+      "**Don't** add shadows, gradients, blur or glass; emphasis is an outline or a colour.",
+      "**Don't** round tiles, actions, badges or chips.",
+      "**Don't** introduce a second accent hue or use shuttle yellow as a background region or decoration.",
+      "**Don't** set reading text in Barlow Condensed or headlines in Be Vietnam Pro.",
+      "**Don't** use emoji or a second icon family.",
+      "**Don't** invent user counts, testimonials, ratings, venue or partner names, or partner logos.",
+      "**Don't** put a kicker or eyebrow line above a heading.",
+      "**Don't** look like a court-booking app, a purple-gradient SaaS dashboard or a gamified app (badges, leaderboards)."
+    ]
+  }
+}

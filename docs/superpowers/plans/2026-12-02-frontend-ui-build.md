@@ -156,24 +156,24 @@ Expected: skill `design-taste-frontend` xuất hiện trong danh sách skill sau
 - Produces: script `test` (`vitest run`), `e2e` (`playwright test`); token màu/typography/spacing dưới dạng biến CSS trong `app/globals.css` (`@theme`), ánh xạ sang biến của shadcn.
 - Produces: `e2e/support/layout.ts` → `expectNoHorizontalOverflow(page: Page): Promise<void>` (assert `scrollWidth <= clientWidth` của `documentElement`) và `VIEWPORTS = { mobile: {width: 360, height: 740}, tablet: {width: 768, height: 1024}, desktop: {width: 1280, height: 800} }`.
 
-- [ ] **Step 1: Nâng Next và cài công cụ**
+- [x] **Step 1: Nâng Next và cài công cụ** — xong 2026-12-04: Next 16.5.0, React 19.3, Tailwind 4.3, shadcn (base-nova), Vitest 5, Playwright 1.65 + axe; `npm audit` sạch (cả dev).
 
 `next` và `eslint-config-next` lên bản 16.x mới nhất; cài `tailwindcss@4 @tailwindcss/postcss`, khởi tạo shadcn (`npx shadcn@latest init`, style mặc định, biến CSS bật), cài `vitest`, `@playwright/test`, `@axe-core/playwright`.
 Run: `npm audit --omit=dev` → Expected: không còn lỗ hổng mức high/critical (hiện có 3 high, 1 critical).
 
-- [ ] **Step 2: Viết spec landing (fail)**
+- [x] **Step 2: Viết spec landing (fail)** — xong 2026-12-04: TC2/TC3 fail đúng chỗ (nút chết); helper `e2e/support/{layout,a11y}.ts`; bảng `docs/qa-automation-coverage.md`.
 
 `e2e/landing.spec.ts`: ở cả ba viewport, `/` có đúng một `h1`; có liên kết "Tìm kèo" dẫn tới `/matches` và "Đăng ký" dẫn tới `/register` (hai nút hiện tại là nút chết); `expectNoHorizontalOverflow`; quét axe không có vi phạm `serious`/`critical`.
 
-- [ ] **Step 3: Dùng impeccable dựng landing** (`/impeccable shape` cho `/`, rồi `critique` và `polish`; taste-skill không còn dùng, xem cập nhật 2026-12-03). Nội dung lấy từ `docs/PRODUCT_BLUEPRINT.md`; không bịa số liệu, lời chứng thực hay logo đối tác. Màu khởi điểm là xanh `#0b6e4f` đang dùng; skill được đề xuất điều chỉnh.
+- [x] **Step 3: Dùng impeccable dựng landing** — xong 2026-12-04: hướng "Mặt sân" (người dùng chọn trên trang quyết định; lượt gieo chạy rút gọn vì telemetry tắt), build bằng code vì không có công cụ sinh ảnh; brief tại `.impeccable/surfaces/`. Hero chỉ còn một nút chính "Tìm kèo"; "Đăng ký" là liên kết ngay dưới (phần kết giữ cả hai nút). (`/impeccable shape` cho `/`, rồi `critique` và `polish`; taste-skill không còn dùng, xem cập nhật 2026-12-03). Nội dung lấy từ `docs/PRODUCT_BLUEPRINT.md`; không bịa số liệu, lời chứng thực hay logo đối tác. Màu khởi điểm là xanh `#0b6e4f` đang dùng; skill được đề xuất điều chỉnh.
 
-- [ ] **Step 4: Chạy `/impeccable document`** để ghi token và nguyên tắc vào `DESIGN.md`; đưa token vào `app/globals.css`. Kiểm tra font đã chọn có `subsets: ['vietnamese']`.
+- [x] **Step 4: Chạy `/impeccable document`** — xong 2026-12-04: `DESIGN.md` + `.impeccable/design.json`; font Barlow Condensed + Be Vietnam Pro, cả hai có subset `vietnamese`. để ghi token và nguyên tắc vào `DESIGN.md`; đưa token vào `app/globals.css`. Kiểm tra font đã chọn có `subsets: ['vietnamese']`.
 
-- [ ] **Step 5: Cổng** — `npx impeccable detect app` sạch; `/impeccable audit /` không còn P0/P1; baseline xanh; `npm run e2e -- landing` PASS.
+- [x] **Step 5: Cổng** — xong 2026-12-04: `impeccable detect` sạch; finish review của impeccable thay cho `audit` (một vòng fix 8 mục, đều resolved); baseline xanh; `npm run e2e` 15/15. — `npx impeccable detect app` sạch; `/impeccable audit /` không còn P0/P1; baseline xanh; `npm run e2e -- landing` PASS.
 
-- [ ] **Step 6: Ghi ADR-021** — BFF + iron-session; lý do: token không lộ cho JavaScript, backend dùng Bearer nên không cần CORS; danh sách dependency mới và lý do từng cái; ràng buộc một instance web; giao diện sáng; họ icon lucide.
+- [x] **Step 6: Ghi ADR-021** — xong 2026-12-04. — BFF + iron-session; lý do: token không lộ cho JavaScript, backend dùng Bearer nên không cần CORS; danh sách dependency mới và lý do từng cái; ràng buộc một instance web; giao diện sáng; họ icon lucide.
 
-- [ ] **Step 7: Commit** — `git commit -am "feat(web): add design tooling, tokens and landing page"`
+- [x] **Step 7: Commit** — xong 2026-12-04 (nhánh `frontend/f1-foundation`, hai commit: công cụ + landing).
 
 ---
 

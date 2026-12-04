@@ -11,6 +11,7 @@
 
 ## Backlog
 - `mem:backlog/backend-pilot-hardening-followups` — backend follow-ups after the pilot-hardening PR.
+- `mem:backlog/web-design-system-followups` — design-system cleanups found while building the F1 landing.
 
 ## Checkpoints
 - Latest: `mem:checkpoint/team-lead-2026-12-04`.

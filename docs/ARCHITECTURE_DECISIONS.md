@@ -304,6 +304,45 @@ identity mail or the notification ID for notification mail, so a redelivery of t
 carries the same header and duplicates are recognisable. Credentials, tokens and message bodies are
 never logged (ADR-010).
 
+## ADR-021 — Next.js web as a BFF with iron-session
+
+Status: **Accepted — 2026-12-04**
+
+The web app (`src/web`, Next.js 16 App Router) is a backend-for-frontend. The browser never calls the
+Go API and never holds an access or refresh token: tokens live in an encrypted, `httpOnly`, `SameSite`
+cookie sealed by iron-session, and only the Next server calls the API with `Authorization: Bearer`.
+Reads run in Server Components; writes run in Server Actions that send an `Idempotency-Key` generated
+once per user intent and reused on retry. `API_BASE_URL` is a server-only variable;
+`NEXT_PUBLIC_API_BASE_URL` is not used.
+
+Why:
+- JavaScript cannot read the tokens, so an XSS bug cannot exfiltrate a session.
+- The API keeps Bearer authentication and needs no CORS policy and no cookie handling of its own.
+- ADR-009 still holds: join, payment, cancellation and check-in show as done only after the server
+  confirms; no optimistic updates for them.
+
+Constraints:
+- The pilot runs **one** web instance. Refresh de-duplication (one refresh per expired token, because
+  the API revokes the whole session family when a refresh token is reused) is kept in process memory;
+  a second instance needs a shared lock first.
+- The web server sits behind a reverse proxy that overwrites `X-Forwarded-For`, and the API lists the
+  web server in `TRUSTED_PROXY_CIDRS` (ADR-019).
+- Light theme only for the pilot; tokens are named by role so a dark theme can be added. Tokens are
+  documented in `DESIGN.md`. One icon family: `lucide-react`; no emoji in the UI.
+
+Dependencies added in F1 and why:
+- `next` 16.5 (from 16.0.0): CVE-2025-66478; `npm audit` is clean.
+- `tailwindcss` 4 + `@tailwindcss/postcss`: styling through theme tokens.
+- `shadcn` (CLI and its `tailwind.css`), `@base-ui/react`, `class-variance-authority`, `cn`,
+  `tw-animate-css`: shadcn/ui primitives (style `base-nova`) composed instead of hand-written ones.
+- `lucide-react`: the single icon family.
+- `vitest`: unit tests (`npm run test`).
+- `@playwright/test`, `@axe-core/playwright`: E2E and WCAG 2.2 AA scans (`npm run e2e`).
+
+Planned for F2 under this decision: `iron-session` 8, `openapi-typescript` + `openapi-fetch` (types
+generated from `docs/api/openapi.json`, never hand-written), TanStack Query 5 (only for polling and
+infinite scroll).
+
 ## Open decisions
 
 1. Production email relay/provider (the SMTP adapter and production guard are decided in ADR-020).
