@@ -23,5 +23,10 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 240_000,
+        // The server refuses to start without these (lib/env.ts). Test-only values; the API is not needed yet.
+        env: {
+          SESSION_SECRET: process.env.SESSION_SECRET ?? "e2e_only_session_secret_at_least_32_chars",
+          API_BASE_URL: process.env.API_BASE_URL ?? "http://localhost:5080",
+        },
       },
 });

@@ -339,9 +339,23 @@ Dependencies added in F1 and why:
 - `vitest`: unit tests (`npm run test`).
 - `@playwright/test`, `@axe-core/playwright`: E2E and WCAG 2.2 AA scans (`npm run e2e`).
 
-Planned for F2 under this decision: `iron-session` 8, `openapi-typescript` + `openapi-fetch` (types
-generated from `docs/api/openapi.json`, never hand-written), TanStack Query 5 (only for polling and
-infinite scroll).
+Dependencies added in F2 and why:
+- `iron-session` 9: seals the session cookie `bh_session` (30 days). `SESSION_SECRET` (at least 32
+  characters) is required; the server refuses to start without it (`instrumentation.ts`).
+- `openapi-typescript` + `openapi-fetch`: `lib/api/schema.d.ts` is generated from
+  `docs/api/openapi.json` by `npm run api:types`, never hand-written; CI fails when it is stale.
+- `server-only`: a build error if a server module (session, API client) is imported by a Client Component.
+- `@testing-library/react`, `jsdom`: unit tests for client hooks.
+
+How F2 applies it:
+- `proxy.ts` refreshes the access token when it has under 60 s left and writes the new cookie on the
+  response and on the forwarded request, so Server Components in that same request see it. A rejected
+  refresh (4xx except 408/429) ends the session; an unreachable API keeps it. Pages outside the public
+  list redirect to `/login?next=…` without a session.
+- On the one optional-auth operation (`GET /api/v1/matches/{matchID}`) a stale token gets 401; the
+  client retries once as a guest so the public page still renders.
+
+Planned later under this decision: TanStack Query 5, only for polling and infinite scroll.
 
 ## Open decisions
 

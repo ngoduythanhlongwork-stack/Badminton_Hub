@@ -64,6 +64,8 @@ jobs:
           cache: npm
           cache-dependency-path: src/web/package-lock.json
       - run: npm ci
+      # lib/api/schema.d.ts must match docs/api/openapi.json.
+      - run: npm run api:types && git diff --exit-code lib/api/schema.d.ts
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
