@@ -20,5 +20,8 @@ export function serverEnv(): ServerEnv {
   if (!apiBaseUrl) {
     throw new Error("API_BASE_URL is required in production.");
   }
+  if (!/^https?:\/\/[^/]/.test(apiBaseUrl) || !URL.canParse(apiBaseUrl)) {
+    throw new Error("API_BASE_URL must be an http(s) URL, for example http://localhost:5080.");
+  }
   return { apiBaseUrl: apiBaseUrl.replace(/\/+$/, ""), sessionSecret, production };
 }

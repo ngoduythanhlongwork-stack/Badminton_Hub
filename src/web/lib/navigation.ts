@@ -15,6 +15,7 @@ export function safeNext(value: string | null | undefined): string {
   }
   if (decoded.includes("\\") || /[\u0000-\u001f]/.test(decoded) || decoded.startsWith("//")) return FALLBACK;
   const url = new URL(value, ORIGIN);
-  if (url.origin !== ORIGIN || url.pathname === "/login") return FALLBACK;
+  // Dot segments are removed here, so "/.//evil.example" only becomes "//evil.example" at this point.
+  if (url.origin !== ORIGIN || url.pathname.startsWith("//") || url.pathname === "/login") return FALLBACK;
   return `${url.pathname}${url.search}${url.hash}`;
 }

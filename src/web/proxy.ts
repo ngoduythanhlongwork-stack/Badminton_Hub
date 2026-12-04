@@ -12,8 +12,13 @@ import { refreshOnce, type Tokens } from "./lib/session/refresh";
 
 /** Refresh when the access token has less than this left, so the page's own API calls don't hit 401. */
 const REFRESH_AHEAD_MS = 60_000;
+/** A hung API must not hang every navigation of every user whose token is about to expire. */
+const REFRESH_TIMEOUT_MS = 5_000;
 
-/** Everything else needs a session (deny by default). */
+/**
+ * Every other page needs a session (deny by default). Route handlers under /api/ are not redirected:
+ * each must check the session itself and answer 401.
+ */
 const PUBLIC_PATHS = [
   /^\/$/,
   /^\/(login|register|verify-email|forgot-password|reset-password)$/,
@@ -46,6 +51,7 @@ async function callRefresh(apiBaseUrl: string, refreshToken: string, forwardedFo
     },
     body: JSON.stringify({ refreshToken }),
     cache: "no-store",
+    signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
   });
   if (response.ok) return (await response.json()) as Tokens;
   // 408/429 and 5xx are the API's trouble, not a dead session: keep the visitor signed in.
@@ -64,7 +70,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   let newCookie: string | null = null;
   let clearCookie = Boolean(sealed) && !session;
 
-  if (session && Date.parse(session.accessExpiresAt) - Date.now() < REFRESH_AHEAD_MS) {
+  // Written as "not comfortably valid" so an unreadable accessExpiresAt (NaN) also refreshes.
+  if (session && !(Date.parse(session.accessExpiresAt) - Date.now() >= REFRESH_AHEAD_MS)) {
     const forwardedFor = request.headers.get("x-forwarded-for");
     try {
       const tokens = await refreshOnce(session.refreshToken, (token) => callRefresh(apiBaseUrl, token, forwardedFor));
@@ -74,8 +81,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       if (error instanceof RefreshRejected) {
         session = null;
         clearCookie = true;
+      } else {
+        // The API is unreachable or failing: keep the session and let the page show its own error.
+        console.error("Session refresh failed; keeping the session", error);
       }
-      // Otherwise the API is unreachable: keep the session and let the page show its own error.
     }
   }
 

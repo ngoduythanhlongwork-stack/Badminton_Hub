@@ -9,6 +9,10 @@ test.each([
   ["//evil.example", "/matches"],
   ["/\\evil.example", "/matches"],
   ["/%5Cevil.example", "/matches"],
+  // new URL() removes dot segments; the normalised path must not start with // either.
+  ["/.//evil.example", "/matches"],
+  ["/%2e//evil.example", "/matches"],
+  ["/a/..//evil.example", "/matches"],
   ["javascript:alert(1)", "/matches"],
   ["/login", "/matches"],
   ["", "/matches"],

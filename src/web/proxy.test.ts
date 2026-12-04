@@ -43,10 +43,12 @@ function forwardedCookie(response: Response) {
 
 beforeEach(() => {
   resetRefreshCache();
+  vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("SESSION_SECRET", SECRET);
   vi.stubEnv("API_BASE_URL", "http://api.test");
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -117,7 +119,42 @@ test("a rejected refresh on a public route clears the cookie and continues as a 
   const response = await proxy(await request("/matches", session()));
   expect(response.headers.get("location")).toBeNull();
   expect(response.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION_COOKIE}=;`));
-  expect(forwardedCookie(response) ?? "").not.toContain(SESSION_COOKIE);
+  // Server Components in this request must see the visitor as a guest, with their other cookies intact.
+  expect(forwardedCookie(response)).toBe("theme=x");
+});
+
+// The API being slow or overloaded for a moment must not log everyone out.
+test.each([408, 429, 500, 503])("a %i from the refresh endpoint keeps the session", async (status) => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status })));
+  const response = await proxy(await request("/activity", session()));
+  expect(response.headers.get("location")).toBeNull();
+  expect(response.headers.get("set-cookie")).toBeNull();
+});
+
+// The API revokes the whole session family when one refresh token is used twice.
+test("two concurrent requests with the same expiring session refresh once", async () => {
+  const fetch = vi.fn(async () => refreshResponse());
+  vi.stubGlobal("fetch", fetch);
+  const data = session();
+  const [first, second] = await Promise.all([proxy(await request("/activity", data)), proxy(await request("/payments", data))]);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(first.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION_COOKIE}=`));
+  expect(second.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION_COOKIE}=`));
+});
+
+test("an unreadable accessExpiresAt is refreshed rather than trusted forever", async () => {
+  const fetch = vi.fn(async () => refreshResponse());
+  vi.stubGlobal("fetch", fetch);
+  await proxy(await request("/activity", session({ accessExpiresAt: "not-a-date" })));
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+// The refresh call must give up instead of holding every navigation open while the API hangs.
+test("the refresh call carries a timeout signal", async () => {
+  const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => refreshResponse());
+  vi.stubGlobal("fetch", fetch);
+  await proxy(await request("/activity", session()));
+  expect(fetch.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
 });
 
 // The API being down for a moment must not log everyone out.
