@@ -1,17 +1,21 @@
-import { ArrowLeft, CircleX, ShieldAlert } from "lucide-react";
+import { ArrowDown, ArrowLeft, CircleX, ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TextLink } from "@/components/form/text-link";
 import { MatchFacts } from "@/components/matches/match-facts";
+import { JoinPanel } from "@/components/matches/join-panel";
+import { buttonVariants } from "@/components/ui/button";
 import { MatchStatusBadge } from "@/components/matches/match-status";
 import { PlayerSummary } from "@/components/players/player-summary";
 import { formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import { getMatch } from "@/lib/matches/data";
 import { matchesHref } from "@/lib/matches/filters";
-import type { MatchStatus } from "@/lib/matches/labels";
+import { feeText, levelRank, openSlots, type MatchStatus } from "@/lib/matches/labels";
+import { getMyParticipation } from "@/lib/participations/data";
+import { isLateCancel, JOIN_PANEL_ID, joinState, type Viewer } from "@/lib/participations/join-state";
 import { cn } from "@/lib/utils";
-import { getPublicPlayer } from "@/lib/players/current";
+import { getMe, getOwnProfile, getPublicPlayer } from "@/lib/players/current";
 
 type Params = Promise<{ matchId: string }>;
 
@@ -22,9 +26,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-/** What a status means for someone reading the page now; an open match needs no note. */
+/** What a status means for someone reading the page now; an open or full match is explained by the join panel. */
 const STATUS_NOTE: Partial<Record<MatchStatus, string>> = {
-  FULL: "Kèo đã đủ người. Nếu có người rút, chỗ trống sẽ mở lại.",
   IN_PROGRESS: "Kèo đang diễn ra.",
   COMPLETED: "Kèo đã kết thúc.",
   CANCELLED: "Kèo này đã bị hủy, không còn diễn ra.",
@@ -34,15 +37,20 @@ const STATUS_NOTE: Partial<Record<MatchStatus, string>> = {
  * Match detail (plan F5): everything needed to decide, in the order it is weighed. Every status but
  * DRAFT opens, so a link shared before a cancellation still explains what happened. The court
  * booking is the Host's own word (courtAttestation.bookingGuaranteed is always false), and the page
- * says so, right under the facts it qualifies. F6 adds joining below the facts.
+ * says so, right under the facts it qualifies. Joining (F6) sits after the Host, so the player has
+ * seen who runs the match before committing; on a phone a strip under the title says there is room
+ * and leads down to it.
  */
 export default async function MatchPage({ params }: { params: Params }) {
   const match = await getMatch((await params).matchId);
   if (!match) notFound();
-  const host = await getPublicPlayer(match.hostId);
+  const [host, participation, viewer] = await Promise.all([getPublicPlayer(match.hostId), getMyParticipation(match.id), currentViewer()]);
   const note = STATUS_NOTE[match.status];
   const now = new Date();
   const cancelled = match.status === "CANCELLED";
+  const join = joinState(match, participation, viewer, now);
+  // The status note already explains a cancelled or finished match; the panel adds nothing there.
+  const showJoin = !(join.kind === "cancelled_match" || (join.kind === "closed" && note));
 
   return (
     <div className="space-y-8">
@@ -79,6 +87,26 @@ export default async function MatchPage({ params }: { params: Params }) {
         </p>
       )}
 
+      {join.kind === "open" && (
+        // On a phone the panel sits below the facts and the Host: say up here that there is room, and take them there (critique F1).
+        <div className="flex items-center justify-between gap-4 border border-border bg-card px-4 py-3 lg:hidden">
+          <p className="min-w-0 font-semibold text-ink tabular-nums">
+            <span className="whitespace-nowrap">{feeText(match)}</span> ·{" "}
+            <span className="whitespace-nowrap">
+              Còn {openSlots(match)}/{match.capacity} chỗ
+            </span>
+          </p>
+          <a
+            href={`#${JOIN_PANEL_ID}`}
+            aria-label={join.needsApproval ? "Đến phần xin tham gia" : "Đến phần tham gia"}
+            className={cn(buttonVariants({ size: "sm" }), "shrink-0")}
+          >
+            {join.needsApproval ? "Xin tham gia" : "Tham gia"}
+            <ArrowDown aria-hidden="true" />
+          </a>
+        </div>
+      )}
+
       <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start">
         <div className="min-w-0 space-y-8">
           <div className="space-y-2.5">
@@ -110,19 +138,30 @@ export default async function MatchPage({ params }: { params: Params }) {
           )}
         </div>
 
-        <aside className="min-w-0 space-y-4" aria-labelledby="host-heading">
-          <h2 id="host-heading" className="font-display text-[1.5rem] leading-none font-bold text-ink">
-            Host
-          </h2>
-          {host ? (
-            <>
-              <PlayerSummary player={host} as="h3" />
-              <TextLink href={`/players/${match.hostId}`}>Xem hồ sơ Host</TextLink>
-            </>
-          ) : (
-            <p className="text-[0.9375rem] text-ink-muted">Host chưa có hồ sơ công khai.</p>
+        <div className="min-w-0 space-y-8">
+          <aside className="min-w-0 space-y-4" aria-labelledby="host-heading">
+            <h2 id="host-heading" className="font-display text-[1.5rem] leading-none font-bold text-ink">
+              Host
+            </h2>
+            {host ? (
+              <>
+                <PlayerSummary player={host} as="h3" />
+                <TextLink href={`/players/${match.hostId}`}>Xem hồ sơ Host</TextLink>
+              </>
+            ) : (
+              <p className="text-[0.9375rem] text-ink-muted">Host chưa có hồ sơ công khai.</p>
+            )}
+          </aside>
+          {showJoin && (
+            <JoinPanel
+              match={match}
+              state={join}
+              late={isLateCancel(match.startAt, now)}
+              viewerLevel={viewer.kind === "player" ? viewer.level : null}
+              now={now.toISOString()}
+            />
           )}
-        </aside>
+        </div>
       </div>
 
       {match.venue.area && (
@@ -132,4 +171,12 @@ export default async function MatchPage({ params }: { params: Params }) {
       )}
     </div>
   );
+}
+
+/** Who is looking, for joining: a guest, a player who has not finished the profile, or a player with a level. */
+async function currentViewer(): Promise<Viewer> {
+  const [me, profile] = await Promise.all([getMe(), getOwnProfile()]);
+  if (!me) return { kind: "guest" };
+  if (profile?.status !== "COMPLETE" || !profile.skillLevel) return { kind: "incomplete" };
+  return { kind: "player", accountId: me.account.id, level: levelRank(profile.skillLevel) };
 }

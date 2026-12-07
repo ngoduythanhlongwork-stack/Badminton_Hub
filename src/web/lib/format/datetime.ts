@@ -17,6 +17,11 @@ export function formatTimeRange(startAt: string, endAt: string, timeZone: string
   return `${time.format(new Date(startAt))}–${time.format(new Date(endAt))}`;
 }
 
+/** "13:46" in the given zone. */
+export function formatClock(instant: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(instant));
+}
+
 /** "Hôm nay", "Ngày mai" or "Thứ Bảy, 05/12": the day a match is on, on the venue's calendar. */
 export function formatMatchDay(startAt: string, timeZone: string, now: Date): string {
   const day = (instant: Date) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(instant);

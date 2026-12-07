@@ -174,7 +174,8 @@ func TestNotificationListPaginates(t *testing.T) {
 	recipient := "90000000-0000-4000-8000-000000000001"
 	for i := 1; i <= 3; i++ {
 		service.clock = clock.Fixed{Time: now.Add(time.Duration(i) * time.Minute)}
-		payload, _ := json.Marshal(map[string]any{"eventId": fmt.Sprintf("page-%d", i), "kind": "RECEIPT_ACKNOWLEDGED", "recipientId": recipient, "matchId": "91000000-0000-4000-8000-000000000001", "occurredAt": now})
+		// Each event happens a minute after the last; the inbox orders by when an item became visible.
+		payload, _ := json.Marshal(map[string]any{"eventId": fmt.Sprintf("page-%d", i), "kind": "RECEIPT_ACKNOWLEDGED", "recipientId": recipient, "matchId": "91000000-0000-4000-8000-000000000001", "occurredAt": now.Add(time.Duration(i) * time.Minute)})
 		if err := service.PaymentEventHandler()(context.Background(), outbox.Message{ID: "page-message", Payload: payload}); err != nil {
 			t.Fatal(err)
 		}
@@ -183,17 +184,96 @@ func TestNotificationListPaginates(t *testing.T) {
 	if err != nil || len(first.Items) != 2 || first.NextCursor == "" {
 		t.Fatalf("first=%+v error=%v", first, err)
 	}
-	if !first.Items[0].CreatedAt.After(first.Items[1].CreatedAt) {
+	if !first.Items[0].ScheduledAt.After(first.Items[1].ScheduledAt) {
 		t.Fatalf("not newest first: %+v", first.Items)
 	}
 	second, err := service.List(context.Background(), recipient, 2, first.NextCursor)
 	if err != nil || len(second.Items) != 1 || second.NextCursor != "" {
 		t.Fatalf("second=%+v error=%v", second, err)
 	}
-	if !second.Items[0].CreatedAt.Before(first.Items[1].CreatedAt) {
+	if !second.Items[0].ScheduledAt.Before(first.Items[1].ScheduledAt) {
 		t.Fatalf("second page overlaps: %+v", second.Items)
 	}
 	if _, err = service.List(context.Background(), recipient, 2, "garbage"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("garbage cursor err=%v", err)
+	}
+}
+
+// A reminder is created when the player joins but must not reach the inbox (or the unread badge)
+// before its time; once due it is the newest item, not buried at the join time.
+func TestInAppRemindersStayHiddenUntilDue(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	service := notificationIntegrationService(t, now, &CaptureEmailSender{})
+	recipient := "a0000000-0000-4000-8000-000000000001"
+	joined, _ := json.Marshal(map[string]any{"eventId": "joined-due", "recipientId": recipient, "hostId": "a1000000-0000-4000-8000-000000000001", "matchId": "a2000000-0000-4000-8000-000000000001", "participationId": "a3000000-0000-4000-8000-000000000001", "startAt": now.Add(30 * time.Hour), "occurredAt": now})
+	if err := service.JoinedHandler()(context.Background(), outbox.Message{Payload: joined}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := service.List(context.Background(), recipient, 20, "")
+	if err != nil || len(page.Items) != 1 || page.Items[0].Purpose != "MATCH_JOINED" {
+		t.Fatalf("right after joining: %+v error=%v", page.Items, err)
+	}
+	// 24 hours before the start (now+6h) the first reminder is due; the 2-hour one is not.
+	service.clock = clock.Fixed{Time: now.Add(7 * time.Hour)}
+	page, err = service.List(context.Background(), recipient, 20, "")
+	if err != nil || len(page.Items) != 2 || !strings.HasPrefix(page.Items[0].Purpose, "MATCH_REMINDER:") {
+		t.Fatalf("after the 24h reminder is due: %+v error=%v", page.Items, err)
+	}
+	if !page.Items[0].ScheduledAt.Equal(now.Add(6 * time.Hour)) {
+		t.Fatalf("reminder scheduled at %v", page.Items[0].ScheduledAt)
+	}
+}
+
+// After a cancellation the player must not be told "Sắp đến giờ chơi" for a match they left.
+func TestCancellationHidesInAppReminders(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	service := notificationIntegrationService(t, now, &CaptureEmailSender{})
+	recipient := "b0000000-0000-4000-8000-000000000001"
+	participation := "b3000000-0000-4000-8000-000000000001"
+	joined, _ := json.Marshal(map[string]any{"eventId": "joined-hide", "recipientId": recipient, "hostId": "b1000000-0000-4000-8000-000000000001", "matchId": "b2000000-0000-4000-8000-000000000001", "participationId": participation, "startAt": now.Add(30 * time.Hour), "occurredAt": now})
+	if err := service.JoinedHandler()(context.Background(), outbox.Message{Payload: joined}); err != nil {
+		t.Fatal(err)
+	}
+	cancelled, _ := json.Marshal(map[string]any{"eventId": "cancel-hide", "playerId": recipient, "hostId": "b1000000-0000-4000-8000-000000000001", "matchId": "b2000000-0000-4000-8000-000000000001", "participationId": participation, "cause": "PLAYER_WITHDRAWAL", "occurredAt": now.Add(time.Hour)})
+	if err := service.CancellationHandler()(context.Background(), outbox.Message{Payload: cancelled}); err != nil {
+		t.Fatal(err)
+	}
+	service.clock = clock.Fixed{Time: now.Add(29 * time.Hour)}
+	page, err := service.List(context.Background(), recipient, 20, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range page.Items {
+		if strings.HasPrefix(item.Purpose, "MATCH_REMINDER:") {
+			t.Fatalf("cancelled participation still shows a reminder: %+v", page.Items)
+		}
+	}
+}
+
+// The outbox can run the cancellation late. A reminder that fell due between the cancellation and
+// the handler must still disappear: it is about a match the player has left.
+func TestLateCancellationHandlerHidesRemindersDueAfterCancelling(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	service := notificationIntegrationService(t, now, &CaptureEmailSender{})
+	recipient := "c0000000-0000-4000-8000-000000000001"
+	participation := "c3000000-0000-4000-8000-000000000001"
+	joined, _ := json.Marshal(map[string]any{"eventId": "joined-late", "recipientId": recipient, "hostId": "c1000000-0000-4000-8000-000000000001", "matchId": "c2000000-0000-4000-8000-000000000001", "participationId": participation, "startAt": now.Add(30 * time.Hour), "occurredAt": now})
+	if err := service.JoinedHandler()(context.Background(), outbox.Message{Payload: joined}); err != nil {
+		t.Fatal(err)
+	}
+	// Cancelled 5 hours in; the handler only runs at 7 hours, after the 24H reminder (due at 6 hours).
+	service.clock = clock.Fixed{Time: now.Add(7 * time.Hour)}
+	cancelled, _ := json.Marshal(map[string]any{"eventId": "cancel-late", "playerId": recipient, "hostId": "c1000000-0000-4000-8000-000000000001", "matchId": "c2000000-0000-4000-8000-000000000001", "participationId": participation, "cause": "PLAYER_WITHDRAWAL", "occurredAt": now.Add(5 * time.Hour)})
+	if err := service.CancellationHandler()(context.Background(), outbox.Message{Payload: cancelled}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := service.List(context.Background(), recipient, 20, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range page.Items {
+		if strings.HasPrefix(item.Purpose, "MATCH_REMINDER:") {
+			t.Fatalf("a reminder due after the cancellation is still listed: %+v", page.Items)
+		}
 	}
 }

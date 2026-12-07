@@ -1,10 +1,11 @@
-import { Search, Settings } from "lucide-react";
+import { CalendarDays, Search, Settings } from "lucide-react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import type { ReactNode } from "react";
 import { NavLink } from "@/components/app/nav-link";
+import { NotificationBell } from "@/components/app/notification-bell";
 import { QueryProvider } from "@/components/app/query-provider";
-import { Wordmark } from "@/components/landing/shuttle-mark";
+import { ShuttleMark, Wordmark } from "@/components/landing/shuttle-mark";
 import { PlayerAvatar } from "@/components/players/player-summary";
 import { getMe, getOwnProfile } from "@/lib/players/current";
 
@@ -28,53 +29,60 @@ const HEADER_LINK =
   "inline-flex min-h-11 items-center gap-2 px-2 text-[0.9375rem] font-semibold whitespace-nowrap underline-offset-4 hover:underline";
 
 /*
- * The app frame (F4 minimum): the court band with the wordmark, "Tìm kèo", who is signed in (to
- * their profile) and settings, where logout lives. Signed in, the wordmark leads back into the app,
- * not to the marketing page. Below 640px the links keep their icons and say their names to screen
- * readers only, so the band fits 360px. F5 and later add the rest of the navigation.
+ * The app frame: the court band with the wordmark, "Tìm kèo", "Hoạt động", the notification bell
+ * (F6), who is signed in (to their profile) and settings, where logout lives. Signed in, the
+ * wordmark leads back into the app, not to the marketing page. Below 1024px the links keep their
+ * icons and say their names to screen readers only, and below 640px the wordmark is the shuttle
+ * alone, so five 44px targets fit the band at 360px.
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const account = await currentAccount();
   return (
-    <div className="min-h-dvh">
-      <header className="bg-court text-court-ink [--focus:var(--shuttle)]">
-        <div className="mx-auto flex max-w-[84rem] items-center justify-between gap-3 px-4 py-2 sm:px-8">
-          <Link
-            href={account ? "/matches" : "/"}
-            aria-label={account ? "Badminton Hub, tìm kèo" : "Badminton Hub, trang chủ"}
-            className="shrink-0"
-          >
-            <Wordmark className="text-xl whitespace-nowrap sm:text-2xl" />
-          </Link>
-          {account ? (
-            <nav aria-label="Ứng dụng" className="flex min-w-0 items-center gap-1 sm:gap-3">
-              <NavLink href="/matches" className={`${HEADER_LINK} min-w-11 shrink-0 justify-center`}>
-                <Search className="size-5" aria-hidden="true" />
-                <span className="max-sm:sr-only">Tìm kèo</span>
-              </NavLink>
-              {/* Named by its own text, not aria-label: the visible initials would not match a label (WCAG 2.5.3). */}
-              <NavLink href="/profile" className={`${HEADER_LINK} min-w-0`}>
-                <PlayerAvatar name={account.avatarName} size="sm" className="bg-court-ink text-court" />
-                <span aria-hidden="true" className="max-w-[18rem] min-w-0 truncate max-sm:hidden" title={account.name}>
-                  {account.name}
-                </span>
-                <span className="sr-only">{`${account.name}, hồ sơ của bạn`}</span>
-              </NavLink>
-              <NavLink href="/settings" className={`${HEADER_LINK} min-w-11 shrink-0 justify-center`}>
-                <Settings className="size-5" aria-hidden="true" />
-                <span className="max-sm:sr-only">Cài đặt</span>
-              </NavLink>
-            </nav>
-          ) : (
-            <Link href="/login" className={HEADER_LINK}>
-              Đăng nhập
+    <QueryProvider>
+      <div className="min-h-dvh">
+        <header className="bg-court text-court-ink [--focus:var(--shuttle)]">
+          <div className="mx-auto flex max-w-[84rem] items-center justify-between gap-3 px-4 py-2 sm:px-8">
+            <Link
+              href={account ? "/matches" : "/"}
+              aria-label={account ? "Badminton Hub, tìm kèo" : "Badminton Hub, trang chủ"}
+              className="shrink-0"
+            >
+              <ShuttleMark className="size-8 sm:hidden" />
+              <Wordmark className="text-2xl whitespace-nowrap max-sm:hidden" />
             </Link>
-          )}
-        </div>
-      </header>
-      <main className="mx-auto max-w-[84rem] px-4 py-10 sm:px-8">
-        <QueryProvider>{children}</QueryProvider>
-      </main>
-    </div>
+            {account ? (
+              <nav aria-label="Ứng dụng" className="flex min-w-0 items-center gap-1 sm:gap-3">
+                <NavLink href="/matches" className={`${HEADER_LINK} min-w-11 shrink-0 justify-center`}>
+                  <Search className="size-5" aria-hidden="true" />
+                  <span className="max-lg:sr-only">Tìm kèo</span>
+                </NavLink>
+                <NavLink href="/activity" className={`${HEADER_LINK} min-w-11 shrink-0 justify-center`}>
+                  <CalendarDays className="size-5" aria-hidden="true" />
+                  <span className="max-lg:sr-only">Hoạt động</span>
+                </NavLink>
+                <NotificationBell className={`${HEADER_LINK} min-w-11 shrink-0 justify-center`} />
+                {/* Named by its own text, not aria-label: the visible initials would not match a label (WCAG 2.5.3). */}
+                <NavLink href="/profile" className={`${HEADER_LINK} min-w-0`}>
+                  <PlayerAvatar name={account.avatarName} size="sm" className="bg-court-ink text-court" />
+                  <span aria-hidden="true" className="max-w-[14rem] min-w-0 truncate max-lg:hidden" title={account.name}>
+                    {account.name}
+                  </span>
+                  <span className="sr-only">{`${account.name}, hồ sơ của bạn`}</span>
+                </NavLink>
+                <NavLink href="/settings" className={`${HEADER_LINK} min-w-11 shrink-0 justify-center`}>
+                  <Settings className="size-5" aria-hidden="true" />
+                  <span className="max-lg:sr-only">Cài đặt</span>
+                </NavLink>
+              </nav>
+            ) : (
+              <Link href="/login" className={HEADER_LINK}>
+                Đăng nhập
+              </Link>
+            )}
+          </div>
+        </header>
+        <main className="mx-auto max-w-[84rem] px-4 py-10 sm:px-8">{children}</main>
+      </div>
+    </QueryProvider>
   );
 }

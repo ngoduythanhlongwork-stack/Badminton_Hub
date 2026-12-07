@@ -2203,7 +2203,8 @@
               }
             }
           }
-        }
+        },
+        "description": "In-app notifications that are due, newest first by createdAt. Reminders that are not due yet, or were cancelled with the participation, are not listed."
       }
     },
     "/api/v1/notifications/{notificationID}/read": {
@@ -4734,7 +4735,8 @@
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When the notification became visible to the recipient: its scheduled time. A match reminder is stored when the player joins but is listed only from this time, newest first."
           },
           "readAt": {
             "type": [

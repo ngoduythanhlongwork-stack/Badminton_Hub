@@ -44,7 +44,25 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | F5 routes | `e2e/discovery.spec.ts` | TC11 | Boundary | A 120-character Vietnamese title causes no horizontal scroll (list and detail) | 360 |
 | F5 routes | `e2e/discovery.spec.ts` | TC12 | Positive | No serious or critical axe violations on `/matches`, a match, `/venues` and a venue | 360 |
 | Discovery | `e2e/discovery.spec.ts` | TC13 | Positive | A signed-in player without a profile sees the prompt to finish it, not recommendations | 1280 |
+| Join | `e2e/join.spec.ts` | TC1 | Positive | Join a free match: "Bạn đã tham gia" only after the server answers; listed under "Sắp tới" | 1280 |
+| Join | `e2e/join.spec.ts` | TC2 | Boundary | Double-clicking "Tham gia" takes exactly one place (`occupied` 1 → 2, one Idempotency-Key) | 1280 |
+| Join | `e2e/join.spec.ts` | TC3 | Negative | Two players race for the last place: one joins, the other sees "Kèo đã đủ người" | 1280 |
+| Join | `e2e/join.spec.ts` | TC4 | Positive | A match the Host approves: "Xin tham gia" → "Đang chờ Host duyệt", listed under "Sắp tới" | 1280 |
+| Join | `e2e/join.spec.ts` | TC5 | Negative | An instant match outside the player's level explains why; no button | 1280 |
+| Join | `e2e/join.spec.ts` | TC6 | Positive | A paid match shows its fee and that web joining comes later; no button | 1280 |
+| Join | `e2e/join.spec.ts` | TC7 | Positive | A guest gets "Đăng nhập để tham gia" and comes back to the match | 1280 |
+| Cancel | `e2e/join.spec.ts` | TC8 | Positive | Cancel shows the 6-hour rule, takes a reason, frees the place; the match moves to "Lịch sử" | 1280 |
+| Cancel | `e2e/join.spec.ts` | TC9 | Boundary | Under 6 hours before the start the panel warns of a late cancellation | 1280 |
+| Cancel | `e2e/join.spec.ts` | TC10 | Negative | "Lý do khác" with no text is refused; the player stays in | 1280 |
+| Notifications | `e2e/join.spec.ts` | TC11 | Positive | Joining raises the bell's unread count; opening the notification leads to the match and clears it | 1280 |
+| Activity | `e2e/join.spec.ts` | TC12 | Positive | The Host finds their match under "Tôi tổ chức"; tabs are URL links | 1280 |
+| Activity | `e2e/join.spec.ts` | TC13 | Positive | A new player sees an empty state with the next step in every tab and on `/notifications` | 1280 |
+| Activity | `e2e/join.spec.ts` | TC14 | Negative | A guest opening `/activity` or `/notifications` is sent to log in first | 1280 |
+| F6 routes | `e2e/join.spec.ts` | TC15 | Boundary | No horizontal scroll: joined match with the cancel panel open, `/activity`, `/notifications`; header fits | 360 |
+| F6 routes | `e2e/join.spec.ts` | TC16 | Positive | No serious or critical axe violations on the join panel, `/activity` and `/notifications` | 360 |
 
 Shared helpers: `e2e/support/layout.ts` (`VIEWPORTS`, `expectNoHorizontalOverflow`), `e2e/support/a11y.ts` (`blockingA11yViolations`). Every later slice reuses them. `e2e/support/test.ts` (per-test `X-Forwarded-For`, changed from per-worker in F4; import `test` from here), `e2e/support/mailpit.ts` (`latestLink`) and `e2e/support/accounts.ts` (`createVerifiedAccount`, `uniqueEmail`) come from F3; F4 adds `createPlayer` (verified account with a finished profile) and `apiBlock`; specs that need the API are run in CI against a real API (see `src/web/README.md`).
 
 F5 adds `e2e/support/global-setup.ts` (one admin per run, made with `cmd/bootstrap-admin`; workers log in as it from `seed.ts` and again every 10 minutes, since access tokens last 15) and `e2e/support/seed.ts` (`createHost`, `createVenue`, `createMatch`, `cancelMatch`, `createPlayerIn`, `uniqueArea`, `vietnamTime`). Discovery specs seed through the API and give each test an area of its own, so leftover data never changes what a test sees.
+
+F6 adds `joinMode` and `depositMinor` to `createMatch` and `occupiedPlaces` to `seed.ts`, and `e2e/pages/ActivityPages.ts` (`ActivityPage`, `NotificationsPage`, `AppHeader`). Assertions right after a join or cancel wait up to 15 seconds: locally, ten workers hashing passwords at once kept the Next server busy long enough to pass the default 5.

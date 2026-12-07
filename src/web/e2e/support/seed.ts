@@ -118,7 +118,9 @@ type MatchInput = {
   format?: "SINGLES" | "DOUBLES" | "MIXED";
   style?: "CASUAL" | "SOCIAL" | "TRAINING" | "COMPETITIVE";
   feeMinor?: number;
+  depositMinor?: number;
   capacity?: number;
+  joinMode?: "INSTANT" | "APPROVAL_REQUIRED";
 };
 
 /** A published match (OPEN). Defaults fit PROFILE, so a player with that profile gets it recommended. */
@@ -142,9 +144,9 @@ export async function createMatch(page: Page, host: Host, venue: Venue, input: M
         maxLevel: input.maxLevel ?? 5,
         capacity: input.capacity ?? 8,
         feeMinor: input.feeMinor ?? 80000,
-        depositMinor: 0,
+        depositMinor: input.depositMinor ?? 0,
         currency: "VND",
-        joinMode: "INSTANT",
+        joinMode: input.joinMode ?? "INSTANT",
         hostPlays: true,
         courtAttested: true,
       },
@@ -163,6 +165,13 @@ export async function createMatch(page: Page, host: Host, venue: Venue, input: M
     startAt,
     endAt,
   };
+}
+
+/** How many places are taken, as the API counts them (the Host who plays holds one). */
+export async function occupiedPlaces(page: Page, matchId: string): Promise<number> {
+  const response = await page.request.get(`${API_URL}/api/v1/matches/${matchId}`);
+  if (!response.ok()) throw new Error(`get match returned ${response.status()}: ${await response.text()}`);
+  return ((await response.json()) as { occupied: number }).occupied;
 }
 
 export async function cancelMatch(page: Page, host: Host, matchId: string): Promise<void> {
