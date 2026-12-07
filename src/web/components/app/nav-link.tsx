@@ -13,7 +13,8 @@ export function NavLink({ href, className, ...props }: ComponentProps<typeof Lin
     <Link
       href={href}
       aria-current={current ? "page" : undefined}
-      className={cn(className, "aria-[current=page]:underline aria-[current=page]:decoration-2")}
+      // Below 1024px the header links are icons only, so the current one is also filled, not only underlined.
+      className={cn(className, "aria-[current=page]:underline aria-[current=page]:decoration-2 max-lg:aria-[current=page]:bg-court-ink/15")}
       {...props}
     />
   );

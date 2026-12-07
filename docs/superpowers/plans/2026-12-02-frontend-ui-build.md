@@ -374,9 +374,21 @@ Thêm: `messageFor` có câu tiếng Việt cho **mọi** mã trong `enum` của
 - Hủy tham gia hiển thị quy tắc 6 giờ trước khi xác nhận.
 - Thông báo dẫn tới `ActionPath` do backend phát (`/matches/{id}`, `/payments`).
 
-- [ ] **Step 1: Viết `e2e/join.spec.ts` (fail)** — tham gia kèo miễn phí → `/activity` (Sắp tới) có kèo; bấm "Tham gia" hai lần liên tiếp → server chỉ ghi một lượt (kiểm tra `occupied` tăng đúng 1); hai người cùng tranh chỗ cuối → một người thấy "Kèo đã đủ người"; kèo cần duyệt → trạng thái chờ; hủy → kèo sang Lịch sử; thông báo mới làm huy hiệu tăng và đánh dấu đã đọc làm huy hiệu giảm.
-- [ ] **Step 2–3: Design Loop** (luồng: "tham gia một kèo", "theo dõi hoạt động của tôi"; `/impeccable onboard /activity`).
-- [ ] **Step 4: Commit** — `git commit -am "feat(web): add join flow, activity and notifications"`
+- [x] **Step 1: Viết `e2e/join.spec.ts` (fail)** — tham gia kèo miễn phí → `/activity` (Sắp tới) có kèo; bấm "Tham gia" hai lần liên tiếp → server chỉ ghi một lượt (kiểm tra `occupied` tăng đúng 1); hai người cùng tranh chỗ cuối → một người thấy "Kèo đã đủ người"; kèo cần duyệt → trạng thái chờ; hủy → kèo sang Lịch sử; thông báo mới làm huy hiệu tăng và đánh dấu đã đọc làm huy hiệu giảm.
+- [x] **Step 2–3: Design Loop** (luồng: "tham gia một kèo", "theo dõi hoạt động của tôi"; `/impeccable onboard /activity`).
+- [x] **Step 4: Commit** — `git commit -am "feat(web): add join flow, activity and notifications"`
+
+**Lệch so với kế hoạch (2026-12-07):**
+- Hình dạng màn hình (người dùng chọn): chỉ kèo miễn phí (không phí, không cọc) tham gia được trên web; kèo có phí hiện phí và ghi chú, bật ở F8 cùng luồng chuyển khoản. Chuông có huy hiệu ở header + trang `/notifications`. Hủy là khối mở ngay trong panel (không modal) với 3 lý do có sẵn + "Lý do khác". Hoạt động là ba tab dạng liên kết trong URL (`/activity`, `?view=history`, `?view=hosted`).
+- Sửa backend (kèm test tích hợp): `GET /me/notifications` trước đây hiện ngay cả lời nhắc 24 giờ/2 giờ vừa được tạo lúc tham gia, và lời nhắc vẫn còn sau khi hủy. Nay danh sách chỉ gồm thông báo đã đến giờ (`scheduled_at <= now`), sắp và phân trang theo `scheduled_at`, bỏ thông báo đã hủy; hủy tham gia ẩn luôn lời nhắc trong ứng dụng chưa đến giờ. `createdAt` trong API là giờ thông báo hiện ra (OpenAPI đã cập nhật).
+- API không có số chưa đọc: chuông đếm trong 10 thông báo mới nhất và ghi "9+" khi quá 9; hỏi lại mỗi 60 giây và mỗi lần đổi trang.
+- Kèo "vào ngay" chặn người ngoài khoảng trình độ (đúng backend và PRD: chỉ chuyển thành yêu cầu khi Host bật duyệt); panel giải thích và dẫn tới kèo hợp trình độ.
+- Mở thông báo là một Server Action: đánh dấu đã đọc rồi chuyển tới `actionPath` lấy từ phản hồi API, chỉ nhận đường dẫn nội bộ. Thông báo trỏ tới một kèo hiển thị thêm tên và giờ kèo (nội dung API giống nhau cho mọi kèo).
+- Header: dưới 1024px chỉ còn biểu tượng (tên cho trình đọc màn hình), dưới 640px wordmark chỉ còn quả cầu, để năm mục 44px vừa 360px.
+- E2E: các assert ngay sau tham gia/hủy chờ tối đa 15 giây; ở máy local, 10 worker cùng băm mật khẩu làm Next phản hồi chậm hơn 5 giây mặc định.
+- Critique (27/40; detector 0 phát hiện): đã sửa F1 (dải "Tham gia" ở đầu trang trên điện thoại), F2 (focus và thông báo kết quả), F3, F4, F6 (in giờ hạn hủy), F7, F8, F9, F10, F12, F14, F15, F16, F20, F21, F23. Để lại: F5 (quy tắc trình độ, xem trên), F11 (`/register?next=` chưa đi xuyên qua xác minh email), F13 (API Hoạt động chưa có số chỗ/yêu cầu chờ cho Host — F7), F17 (API bắt buộc lý do khi rút yêu cầu), F18 (tiêu đề panel cho Host), F19 (đã ghi panel hành động vào DESIGN.md thay vì đổi viền), F22 (API không có "đánh dấu tất cả đã đọc"), F24 (chưa rõ quy tắc hết hạn yêu cầu).
+- Review độc lập: đã sửa focus rơi về `<body>` sau khi hủy (nay về dòng "Bạn đã hủy tham gia kèo này"; E2E kiểm tra focus sau tham gia và sau hủy); hủy lời nhắc theo thời điểm hủy (`occurredAt`) chứ không theo lúc outbox xử lý (test tích hợp mới); migration 0018 thêm index `notifications_inbox_idx (recipient_id, scheduled_at DESC, id) WHERE channel='IN_APP'` cho thứ tự hộp thư mới. Để lại: nếu `JoinedHandler` lỗi và được thử lại sau khi đã hủy, lời nhắc được tạo sau lần hủy và không bị ẩn (module thông báo không đọc được trạng thái lượt tham gia; cần một kiểm tra qua contract).
+- Phát hiện ngoài phạm vi, chưa sửa: `Measurement.ApplyRetention` (`internal/modules/recommendations/recommendations.go`) viết `$1-interval '90 days'`, Postgres suy `$1` là interval nên lượt bảo trì R2 lỗi mỗi phút ("operator does not exist: timestamp with time zone < interval") và các bước sau nó (dọn outbox, dọn bản ghi rate-limit có email) không chạy. Sửa: `$1::timestamptz - interval …` kèm test tích hợp.
 
 ---
 

@@ -86,7 +86,7 @@ func (s *Service) CancellationHandler() outbox.Handler {
 		if err := json.Unmarshal(message.Payload, &payload); err != nil {
 			return errors.New("decode cancellation notification event")
 		}
-		if err := s.CancelReminders(ctx, payload.ParticipationID); err != nil {
+		if err := s.CancelReminders(ctx, payload.ParticipationID, payload.OccurredAt); err != nil {
 			return err
 		}
 		recipient := payload.PlayerID

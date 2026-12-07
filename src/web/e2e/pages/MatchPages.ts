@@ -95,6 +95,34 @@ export class MatchDetailPage {
   text(content: string | RegExp): Locator {
     return this.page.getByRole("main").getByText(content);
   }
+
+  /** The joining panel (F6): what the player can do about this match, from the server's state. */
+  joinPanel(): Locator {
+    return this.page.getByRole("region", { name: "Tham gia kèo" });
+  }
+
+  joinButton(): Locator {
+    return this.joinPanel().getByRole("button", { name: /^(Tham gia|Xin tham gia)$/ });
+  }
+
+  async join(): Promise<void> {
+    await this.joinButton().click();
+  }
+
+  /** Opens the inline cancel panel ("Hủy tham gia", or "Rút yêu cầu" while waiting for the Host). */
+  async openCancel(): Promise<void> {
+    await this.joinPanel()
+      .getByRole("button", { name: /^(Hủy tham gia|Rút yêu cầu)$/ })
+      .click();
+  }
+
+  /** Picks a preset reason, or "Lý do khác" with its text, and confirms. */
+  async confirmCancel(reason: string, otherText?: string): Promise<void> {
+    const panel = this.joinPanel();
+    await panel.getByRole("radio", { name: reason, exact: true }).check();
+    if (otherText !== undefined) await panel.getByRole("textbox", { name: "Lý do của bạn" }).fill(otherText);
+    await panel.getByRole("button", { name: /^Xác nhận (hủy|rút)$/ }).click();
+  }
 }
 
 export class VenuesPage {

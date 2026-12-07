@@ -79,10 +79,8 @@ export function MatchFacts({ match }: { match: Match }) {
     {
       term: "Cách tham gia",
       value: (
-        <>
-          <span className="font-semibold">{JOIN_MODE[match.joinMode].label}</span>
-          {joinable && <span className="block text-sm text-ink-muted">{JOIN_MODE[match.joinMode].description}</span>}
-        </>
+        // What the mode means for this player is said once, in the join panel beside the facts (F6).
+        <span className="font-semibold">{JOIN_MODE[match.joinMode].label}</span>
       ),
     },
   ];

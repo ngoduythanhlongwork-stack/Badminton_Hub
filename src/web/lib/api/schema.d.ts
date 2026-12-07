@@ -782,7 +782,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** In-app notifications */
+        /**
+         * In-app notifications
+         * @description In-app notifications that are due, newest first by createdAt. Reminders that are not due yet, or were cancelled with the participation, are not listed.
+         */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -1509,7 +1512,10 @@ export interface components {
             title: string;
             body: string;
             actionPath: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the notification became visible to the recipient: its scheduled time. A match reminder is stored when the player joins but is listed only from this time, newest first.
+             */
             createdAt: string;
             /** Format: date-time */
             readAt: string | null;

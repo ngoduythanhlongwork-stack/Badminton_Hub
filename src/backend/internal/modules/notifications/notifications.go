@@ -85,7 +85,9 @@ func (s *Service) List(ctx context.Context, recipient string, limit int, pageCur
 		}
 		before, beforeID = &at, cursorID
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id,source_event_id,source_version,recipient_id,channel,purpose,template_version,title,body,action_path,scheduled_at,valid_until,delivery_status,attempt_count,last_error,sent_at,read_at,created_at,updated_at FROM notifications.notifications WHERE recipient_id=$1 AND channel='IN_APP' AND ($2::timestamptz IS NULL OR (created_at,id::text)<($2,$3::text)) ORDER BY created_at DESC,id::text DESC LIMIT $4`, recipient, before, beforeID, limit+1)
+	// The inbox shows what is due: a reminder is stored when the player joins but appears at its
+	// scheduled time, ordered by that time, and a cancelled one never appears.
+	rows, err := s.pool.Query(ctx, `SELECT id,source_event_id,source_version,recipient_id,channel,purpose,template_version,title,body,action_path,scheduled_at,valid_until,delivery_status,attempt_count,last_error,sent_at,read_at,created_at,updated_at FROM notifications.notifications WHERE recipient_id=$1 AND channel='IN_APP' AND scheduled_at<=$5 AND delivery_status<>'CANCELLED' AND ($2::timestamptz IS NULL OR (scheduled_at,id::text)<($2,$3::text)) ORDER BY scheduled_at DESC,id::text DESC LIMIT $4`, recipient, before, beforeID, limit+1, s.clock.Now().UTC())
 	if err != nil {
 		return Page{}, fmt.Errorf("listing notifications: %w", err)
 	}
@@ -105,7 +107,7 @@ func (s *Service) List(ctx context.Context, recipient string, limit int, pageCur
 	if len(items) > limit {
 		page.Items = items[:limit]
 		last := page.Items[limit-1]
-		page.NextCursor = cursor.Encode(last.CreatedAt, last.ID)
+		page.NextCursor = cursor.Encode(last.ScheduledAt, last.ID)
 	}
 	return page, nil
 }
@@ -185,8 +187,14 @@ func (s *Service) create(ctx context.Context, sourceEvent string, version int, r
 	return tx.Commit(ctx)
 }
 
-func (s *Service) CancelReminders(ctx context.Context, participationID string) error {
-	_, err := s.pool.Exec(ctx, `UPDATE notifications.notifications SET delivery_status='CANCELLED',updated_at=$2 WHERE purpose LIKE $1 AND delivery_status IN('PENDING','RETRY_PENDING')`, "MATCH_REMINDER:"+participationID+":%", s.clock.Now().UTC())
+// CancelReminders stops a participation's reminders: pending emails, and in-app reminders that were
+// not due when the participation was cancelled (cancelledAt), even if this runs later from the outbox.
+func (s *Service) CancelReminders(ctx context.Context, participationID string, cancelledAt time.Time) error {
+	now := s.clock.Now().UTC()
+	if cancelledAt.IsZero() {
+		cancelledAt = now
+	}
+	_, err := s.pool.Exec(ctx, `UPDATE notifications.notifications SET delivery_status='CANCELLED',updated_at=$2 WHERE purpose LIKE $1 AND (delivery_status IN('PENDING','RETRY_PENDING') OR (channel='IN_APP' AND scheduled_at>$3))`, "MATCH_REMINDER:"+participationID+":%", now, cancelledAt.UTC())
 	return err
 }
 

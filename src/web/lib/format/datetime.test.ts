@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { formatMatchDay, formatMatchTime, formatTimeRange } from "./datetime";
+import { formatClock, formatMatchDay, formatMatchTime, formatTimeRange } from "./datetime";
 
 beforeAll(() => {
   // A browser or server in another zone must not shift the match time (plan Review Focus 4).
@@ -34,5 +34,12 @@ describe("match day and time range", () => {
 
   test("later days carry the weekday and date", () => {
     expect(formatMatchDay("2026-12-05T12:00:00Z", "Asia/Ho_Chi_Minh", now)).toBe("Thứ Bảy, 05/12");
+  });
+});
+
+describe("formatClock", () => {
+  test("is the venue's wall clock, not the reader's: the cancel deadline must match the match's own times", () => {
+    expect(formatClock("2026-12-09T06:46:00Z", "Asia/Ho_Chi_Minh")).toBe("13:46");
+    expect(formatClock("2026-12-09T06:46:00Z", "America/New_York")).toBe("01:46");
   });
 });

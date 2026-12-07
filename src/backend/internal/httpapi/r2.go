@@ -329,5 +329,5 @@ func refundResponse(item payments.Refund) map[string]any {
 	return map[string]any{"id": item.ID, "participationId": item.ParticipationID, "matchId": item.MatchID, "amountMinor": item.AmountMinor, "currency": item.Currency, "sourceKind": item.SourceKind, "policyVersion": item.PolicyVersion, "status": item.Status, "dueAt": item.DueAt, "sentAmountMinor": item.SentAmountMinor, "sentAt": item.SentAt, "sentReference": item.SentReference, "evidenceRef": item.EvidenceRef, "disputeReason": item.DisputeReason, "updatedAt": item.UpdatedAt}
 }
 func notificationResponse(item notifications.Notification) map[string]any {
-	return map[string]any{"id": item.ID, "purpose": item.Purpose, "title": item.Title, "body": item.Body, "actionPath": item.ActionPath, "createdAt": item.CreatedAt, "readAt": item.ReadAt}
+	return map[string]any{"id": item.ID, "purpose": item.Purpose, "title": item.Title, "body": item.Body, "actionPath": item.ActionPath, "createdAt": item.ScheduledAt, "readAt": item.ReadAt}
 }
