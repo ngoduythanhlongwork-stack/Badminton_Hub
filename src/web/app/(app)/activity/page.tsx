@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,6 +8,7 @@ import { TextLink } from "@/components/form/text-link";
 import { OnboardingPrompt } from "@/components/players/onboarding-prompt";
 import { buttonVariants } from "@/components/ui/button";
 import { formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
+import { mayPublish } from "@/lib/matches/hosting";
 import { ACTIVITY_VIEWS, getActivity, type ActivityItem, type ActivityView } from "@/lib/participations/data";
 import { getOwnProfile } from "@/lib/players/current";
 import { FORMATS, labelOf } from "@/lib/players/labels";
@@ -37,7 +38,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
   // One URL per tab: an unknown or repeated value, or the default spelled out, settles on the clean link.
   if (raw !== undefined && (view === null || view === "upcoming")) redirect("/activity");
   const current = view ?? "upcoming";
-  const [items, profile] = await Promise.all([getActivity(current), getOwnProfile()]);
+  const [items, profile, publish] = await Promise.all([getActivity(current), getOwnProfile(), mayPublish()]);
   const now = new Date();
 
   return (
@@ -69,14 +70,20 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
         <h2 id="activity-heading" className="sr-only">
           {VIEWS[current].heading}
         </h2>
+        {current === "hosted" && publish && items.length > 0 && (
+          <Link href="/matches/new" className={cn(buttonVariants({ variant: "primary" }), "max-sm:w-full")}>
+            <Plus aria-hidden="true" />
+            Tạo kèo
+          </Link>
+        )}
         {items.length > 0 ? (
           <ul className="space-y-2">
             {items.map((item) => (
-              <ActivityRow key={`${item.matchId}-${item.participationId ?? "host"}`} item={item} now={now} />
+              <ActivityRow key={`${item.matchId}-${item.participationId ?? "host"}`} item={item} now={now} hosted={current === "hosted"} />
             ))}
           </ul>
         ) : (
-          <EmptyActivity view={current} />
+          <EmptyActivity view={current} publish={publish} />
         )}
       </section>
     </div>
@@ -84,7 +91,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
 }
 
 /** One match: when (venue time), what and where, and where the player stands. The title opens the match. */
-function ActivityRow({ item, now }: { item: ActivityItem; now: Date }) {
+function ActivityRow({ item, now, hosted }: { item: ActivityItem; now: Date; hosted: boolean }) {
   const format = labelOf(FORMATS, item.format);
   return (
     <li className="relative grid gap-x-6 has-[a:hover]:border-ink-muted gap-y-2 border border-border bg-card p-4 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] sm:items-center sm:p-5">
@@ -98,7 +105,9 @@ function ActivityRow({ item, now }: { item: ActivityItem; now: Date }) {
         <h3 className="text-[1.0625rem] leading-snug font-semibold [overflow-wrap:anywhere] text-ink">
           {/* The link covers the whole row (as discovery tiles do); its name stays the title. */}
           <Link
-            href={`/matches/${item.matchId}`}
+            // The Host's matches open where the Host works on them: a draft to review and publish, a
+            // published match to its requests and people (critique F5). Its public page is one link away.
+            href={hosted ? `/matches/${item.matchId}/manage` : `/matches/${item.matchId}`}
             className="underline-offset-4 after:absolute after:inset-0 after:content-[''] hover:text-court-deep hover:underline"
           >
             {item.title}
@@ -124,16 +133,20 @@ const EMPTY: Record<ActivityView, { title: string; body: string }> = {
   },
   hosted: {
     title: "Bạn chưa tổ chức kèo nào",
-    body: "Kèo bạn tổ chức sẽ hiện ở đây, cả kèo sắp tới lẫn kèo đã qua. Để tổ chức kèo, tài khoản của bạn cần được duyệt làm Host.",
+    body: "Kèo bạn tổ chức sẽ hiện ở đây, cả nháp, kèo sắp tới lẫn kèo đã qua. Để tổ chức kèo, tài khoản của bạn cần được Admin duyệt làm Host.",
   },
 };
 
 /** Nothing in this tab: say what will appear here, and the next step that fills it. */
-function EmptyActivity({ view }: { view: ActivityView }) {
+function EmptyActivity({ view, publish }: { view: ActivityView; publish: boolean }) {
   return (
     <div data-testid="activity-empty" className="border border-border bg-card p-5 sm:p-6">
       <p className="font-display text-[1.5rem] leading-tight font-bold text-ink">{EMPTY[view].title}</p>
-      <p className="mt-2 max-w-[36rem] text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">{EMPTY[view].body}</p>
+      <p className="mt-2 max-w-[36rem] text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">
+        {view === "hosted" && publish
+          ? "Bạn đã được duyệt làm Host. Kèo bạn tạo sẽ hiện ở đây, cả nháp lẫn kèo đã đăng."
+          : EMPTY[view].body}
+      </p>
       <div className="mt-4">
         {view === "upcoming" ? (
           <Link href="/matches" className={buttonVariants({ variant: "court" })}>
@@ -142,8 +155,13 @@ function EmptyActivity({ view }: { view: ActivityView }) {
           </Link>
         ) : view === "history" ? (
           <TextLink href="/activity">Xem kèo sắp tới</TextLink>
+        ) : publish ? (
+          <Link href="/matches/new" className={buttonVariants({ variant: "primary" })}>
+            <Plus aria-hidden="true" />
+            Tạo kèo
+          </Link>
         ) : (
-          <TextLink href="/matches">Tìm kèo để chơi</TextLink>
+          <TextLink href="/profile/organizer">Gửi đơn tổ chức kèo</TextLink>
         )}
       </div>
     </div>

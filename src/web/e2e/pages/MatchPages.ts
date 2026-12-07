@@ -71,6 +71,11 @@ export class MatchDetailPage {
     return this.page.getByRole("heading", { level: 1 });
   }
 
+  /** The Host's way to the match's management page, at the top of their own match. */
+  manageLink(): Locator {
+    return this.page.getByRole("main").getByRole("link", { name: "Quản lý kèo" });
+  }
+
   status(name: string): Locator {
     return this.page.getByRole("main").getByText(name, { exact: true }).first();
   }

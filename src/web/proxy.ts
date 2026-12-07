@@ -22,7 +22,8 @@ const REFRESH_TIMEOUT_MS = 5_000;
 const PUBLIC_PATHS = [
   /^\/$/,
   /^\/(login|register|verify-email|forgot-password|reset-password)$/,
-  /^\/matches(\/[^/]+)?$/,
+  // A match's public page; /matches/new and a match's edit and manage pages need a session (F7).
+  /^\/matches(\/(?!new$)[^/]+)?$/,
   /^\/venues(\/[^/]+)?$/,
   // A player's public profile (D-09); /players itself is not a page.
   /^\/players\/[^/]+$/,

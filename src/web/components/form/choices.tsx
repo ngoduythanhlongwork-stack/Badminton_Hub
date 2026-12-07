@@ -58,7 +58,8 @@ export function ChoiceGroup<T extends string>({
       {/* Hint and error sit under the question, before the answers, so a long list cannot push them out of sight. */}
       <FieldNote id={id} error={error} hint={hint} />
       <div className={cn("grid gap-2", columns === 2 && "sm:grid-cols-2", columns === 3 && "grid-cols-1 min-[30rem]:grid-cols-3")}>
-        {options.map((option) => (
+        {/* Ids come from the position: values may be free text with spaces (reason presets), which break id lists. */}
+        {options.map((option, index) => (
           <label
             key={option.value}
             className={cn(
@@ -73,16 +74,16 @@ export function ChoiceGroup<T extends string>({
               value={option.value}
               defaultChecked={chosen.has(option.value)}
               aria-invalid={error ? true : undefined}
-              aria-labelledby={`${id}-${option.value}`}
-              aria-describedby={option.description ? `${id}-${option.value}-description` : undefined}
+              aria-labelledby={`${id}-${index}`}
+              aria-describedby={option.description ? `${id}-${index}-description` : undefined}
               className="mt-0.5 size-5 shrink-0 accent-court"
             />
             <span className="min-w-0">
-              <span id={`${id}-${option.value}`} className="block leading-snug font-semibold">
+              <span id={`${id}-${index}`} className="block leading-snug font-semibold">
                 {option.label}
               </span>
               {option.description && (
-                <span id={`${id}-${option.value}-description`} className="mt-0.5 block text-sm leading-snug text-ink-muted">
+                <span id={`${id}-${index}-description`} className="mt-0.5 block text-sm leading-snug text-ink-muted">
                   {option.description}
                 </span>
               )}

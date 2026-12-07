@@ -100,6 +100,15 @@ test.each(["/onboarding", "/profile", "/profile/edit", "/settings", "/players"])
   expect(response.headers.get("location")).toBe(`http://web.test/login?next=${encodeURIComponent(path)}`);
 });
 
+// The Host's screens (F7): drawing up, editing and managing a match need an account.
+test.each(["/matches/new", "/matches/0b8f6c1e-0000-4000-8000-000000000001/manage", "/matches/0b8f6c1e-0000-4000-8000-000000000001/edit", "/profile/organizer"])(
+  "no session on the Host's page %s redirects to login",
+  async (path) => {
+    const response = await proxy(await request(path));
+    expect(response.headers.get("location")).toBe(`http://web.test/login?next=${encodeURIComponent(path)}`);
+  },
+);
+
 test("the redirect keeps the query string in next", async () => {
   const response = await proxy(await request("/payments?tab=due"));
   expect(response.headers.get("location")).toBe("http://web.test/login?next=%2Fpayments%3Ftab%3Ddue");

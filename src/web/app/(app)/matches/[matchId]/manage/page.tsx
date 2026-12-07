@@ -1,0 +1,414 @@
+import { ArrowDown, ArrowLeft, CircleX, FilePen, ShieldAlert } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { cancelHostedMatch, decideParticipant } from "@/app/(app)/matches/hosting-actions";
+import { DoneNotice } from "@/components/form/done-notice";
+import { TextLink } from "@/components/form/text-link";
+import { PublishButton, RequestActions } from "@/components/host/manage-controls";
+import { ReasonToggle } from "@/components/host/reason-panel";
+import { MatchFacts } from "@/components/matches/match-facts";
+import { MatchStatusBadge } from "@/components/matches/match-status";
+import { PlayerAvatar } from "@/components/players/player-summary";
+import { buttonVariants } from "@/components/ui/button";
+import { formatClock, formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
+import {
+  CANCEL_MATCH_REASONS,
+  decisionsOpen,
+  groupParticipants,
+  playersToTell,
+  REMOVE_REASONS,
+  type Participant,
+} from "@/lib/matches/authoring";
+import { getOwnMatch, getParticipants } from "@/lib/matches/hosting";
+import { levelRank, type Match } from "@/lib/matches/labels";
+import { getPublicPlayer, type PublicPlayer } from "@/lib/players/current";
+import { RELIABILITY, SKILL_LEVELS, labelOf } from "@/lib/players/labels";
+import { PARTICIPATION_STATUS } from "@/lib/participations/join-state";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Quản lý kèo · Badminton Hub" };
+
+type Params = Promise<{ matchId: string }>;
+type SearchParams = Promise<{ done?: string; who?: string; at?: string }>;
+
+/** What the last command did, said once at the top after the action's redirect; `name` is the player it was about. */
+const DONE: Record<string, (name: string) => string> = {
+  saved: () => "Đã lưu nháp. Xem lại rồi đăng khi đã sẵn sàng.",
+  publish: () => "Đã đăng kèo. Người chơi đã thấy kèo trong danh sách tìm kèo.",
+  update: () => "Đã lưu thay đổi.",
+  approve: (name) => `Đã nhận ${name} vào kèo.`,
+  reject: (name) => `Đã từ chối yêu cầu của ${name}. Người chơi thấy lý do bạn ghi ở trang kèo.`,
+  remove: (name) => `Đã mời ${name} ra khỏi kèo. Người chơi thấy lý do bạn ghi ở trang kèo.`,
+  cancel: () => "Đã hủy kèo.",
+  drop: () => "Đã hủy nháp.",
+};
+
+/*
+ * "Quản lý kèo" (plan F7) for the match's Host only; anyone else gets "not found". A draft is shown
+ * as players will see it, with publish, edit and drop. A published match lists its people by where
+ * they stand: requests first, because they wait on the Host. Decisions close at the start (the API's
+ * match_not_open). Every command re-reads the API; nothing is shown as done before it answers.
+ */
+export default async function ManageMatchPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  const match = await getOwnMatch((await params).matchId);
+  if (!match) notFound();
+  const query = await searchParams;
+  const now = new Date();
+  const draft = match.status === "DRAFT";
+  const cancelled = match.status === "CANCELLED";
+  const participants = draft ? [] : await getParticipants(match.id);
+  const players = await playersFor(participants, match.hostId);
+  const open = decisionsOpen(match, now);
+  const subject = participants.find((participant) => participant.id === query.who);
+  const done = DONE[query.done ?? ""]?.(subject ? nameOf(players.get(subject.playerId)) : "người chơi");
+
+  return (
+    <div className="space-y-8">
+      <Link
+        // A draft, or a cancelled match, has no public page worth going back to.
+        href={draft || cancelled ? "/activity?view=hosted" : `/matches/${match.id}`}
+        className="inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold text-court underline-offset-4 hover:text-court-deep hover:underline"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        {draft || cancelled ? "Kèo bạn tổ chức" : "Trang kèo"}
+      </Link>
+
+      {done && <DoneNotice key={`${query.done}-${query.at ?? ""}`}>{done}</DoneNotice>}
+
+      <header className="max-w-[48rem] space-y-3">
+        <h1 className="font-display text-[2.25rem] leading-[1.05] font-bold text-balance [overflow-wrap:anywhere] text-ink sm:text-[2.75rem]">
+          {match.title}
+        </h1>
+        <div data-testid="manage-state" className="space-y-1">
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+            <span className="font-display text-[1.75rem] leading-none font-bold tabular-nums">
+              {formatTimeRange(match.startAt, match.endAt, match.venue.timeZone)}
+            </span>
+            <span className="text-[0.9375rem] font-semibold text-ink-muted">
+              {formatMatchDay(match.startAt, match.venue.timeZone, now)}
+            </span>
+            {draft ? (
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                <FilePen className="size-4 shrink-0" aria-hidden="true" />
+                Nháp
+              </span>
+            ) : (
+              <MatchStatusBadge status={match.status} />
+            )}
+          </p>
+          <p className="text-[0.9375rem] text-ink-muted">
+            {draft ? (
+              "Chỉ bạn thấy kèo này. Người chơi chỉ thấy sau khi bạn đăng."
+            ) : (
+              <span className="font-semibold text-ink tabular-nums">
+                {match.occupied}/{match.capacity} người
+              </span>
+            )}
+          </p>
+        </div>
+      </header>
+
+      {draft ? <DraftReview match={match} /> : <Published match={match} participants={participants} players={players} open={open} />}
+    </div>
+  );
+}
+
+function DraftReview({ match }: { match: Match }) {
+  return (
+    <div className="space-y-8">
+      {/* On a phone the publish box sits after the whole preview: say up here where it is, as the join strip does (critique). */}
+      <div className="flex items-center justify-between gap-4 border border-border bg-card px-4 py-3 lg:hidden">
+        <p className="min-w-0 text-[0.9375rem] font-semibold text-ink">Xem lại rồi đăng ở cuối trang.</p>
+        <a href="#publish" className={cn(buttonVariants({ size: "sm" }), "shrink-0")}>
+          Đến phần đăng
+          <ArrowDown aria-hidden="true" />
+        </a>
+      </div>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start">
+        <section aria-labelledby="preview-heading" className="min-w-0 space-y-6">
+          <h2 id="preview-heading" className="font-display text-[1.5rem] leading-none font-bold text-ink">
+            Người chơi sẽ thấy
+          </h2>
+          <div className="space-y-2.5">
+            <MatchFacts match={match} />
+            <p className="flex gap-2.5 text-sm leading-relaxed text-ink">
+              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+              <span>Host tự xác nhận đã có sân; Badminton Hub không bảo đảm việc đặt sân.</span>
+            </p>
+          </div>
+          <Prose title="Về kèo này">{match.description}</Prose>
+          <Prose title="Luật của Host">{match.rules}</Prose>
+        </section>
+        <section
+          id="publish"
+          aria-labelledby="publish-heading"
+          className="min-w-0 scroll-mt-24 space-y-4 border-2 border-ink bg-card p-4 sm:p-5"
+        >
+          <h2 id="publish-heading" className="font-display text-[1.5rem] leading-none font-bold text-ink">
+            Đăng kèo
+          </h2>
+          <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
+            Khi đăng, kèo hiện trong danh sách tìm kèo
+            {match.joinMode === "APPROVAL_REQUIRED" ? " và người chơi gửi yêu cầu để bạn duyệt." : " và người chơi tham gia được ngay."}
+            {match.hostPlays && " Bạn giữ một chỗ trong kèo."} Sau khi đăng, bạn chỉ sửa được mô tả và số chỗ.
+          </p>
+          <PublishButton matchId={match.id} />
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-4">
+            <Link href={`/matches/${match.id}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-sm:w-full")}>
+              Sửa nháp
+            </Link>
+            <ReasonToggle
+              label="Hủy nháp"
+              heading="Hủy nháp này?"
+              legend=""
+              presets={[]}
+              confirm="Xác nhận hủy nháp"
+              pending="Đang hủy…"
+              dismiss="Giữ nháp"
+              action={cancelHostedMatch}
+              fields={{ matchId: match.id }}
+              withReason={false}
+            >
+              <p className="text-[0.9375rem] leading-relaxed text-ink">Nháp sẽ bị bỏ. Chưa ai thấy kèo này nên không ai nhận thông báo.</p>
+            </ReasonToggle>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Published({
+  match,
+  participants,
+  players,
+  open,
+}: {
+  match: Match;
+  participants: Participant[];
+  players: Map<string, PublicPlayer>;
+  open: boolean;
+}) {
+  const groups = groupParticipants(participants, match.hostId);
+  const told = playersToTell(participants, match.hostId);
+  const full = match.status === "FULL";
+  const cancelled = match.status === "CANCELLED";
+  const edit = `/matches/${match.id}/edit`;
+  return (
+    <div className="space-y-8">
+      {cancelled ? (
+        <p className="flex max-w-[48rem] gap-2.5 border-2 border-destructive bg-card p-4 text-[0.9375rem] leading-relaxed text-ink">
+          <CircleX className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
+          <span>Kèo đã hủy: không còn trong danh sách tìm kèo và không mở lại được. Người đã tham gia đã nhận thông báo kèm lý do.</span>
+        </p>
+      ) : (
+        !open && (
+          <p className="max-w-[48rem] text-[0.9375rem] leading-relaxed text-ink-muted">
+            Kèo đã bắt đầu: không nhận thêm, không mời ra, không hủy được nữa.
+          </p>
+        )
+      )}
+
+      {groups.pending.length > 0 && (
+        <Group title="Chờ duyệt" count={groups.pending.length}>
+          {full && open && (
+            <p className="text-[0.9375rem] text-ink-muted">
+              Kèo đã đủ người. <TextLink href={edit}>Tăng số chỗ</TextLink> để duyệt thêm.
+            </p>
+          )}
+          {groups.pending.map((participant) => (
+            <Row
+              key={participant.id}
+              participant={participant}
+              player={players.get(participant.playerId)}
+              extra={requestFacts(participant, players.get(participant.playerId), match)}
+            >
+              {open && (
+                <RequestActions
+                  matchId={match.id}
+                  participationId={participant.id}
+                  name={nameOf(players.get(participant.playerId))}
+                  canApprove={!full}
+                />
+              )}
+            </Row>
+          ))}
+        </Group>
+      )}
+
+      {/* A cancelled match nobody had joined (a dropped draft, too) has no people to list. */}
+      {!(cancelled && participants.length === 0) && (
+        <Group title="Đã tham gia" count={groups.joined.length}>
+          {groups.joined.length === 0 && (
+            <p className="text-[0.9375rem] text-ink-muted">
+              {match.hostPlays ? "Chưa có ai ngoài bạn." : "Chưa có ai."}
+              {open && " Kèo đang hiện trong danh sách tìm kèo."}
+            </p>
+          )}
+          {groups.joined.map((participant) => (
+            <Row key={participant.id} participant={participant} player={players.get(participant.playerId)} status>
+              {open && (participant.status === "JOINED" || participant.status === "AWAITING_PAYMENT") && (
+                <ReasonToggle
+                  label="Mời ra"
+                  who={nameOf(players.get(participant.playerId))}
+                  heading={`Mời ${nameOf(players.get(participant.playerId))} ra khỏi kèo?`}
+                  legend="Lý do mời ra"
+                  presets={REMOVE_REASONS}
+                  confirm="Xác nhận mời ra"
+                  pending="Đang mời ra…"
+                  dismiss="Thôi"
+                  action={decideParticipant}
+                  fields={{ matchId: match.id, participationId: participant.id, decision: "remove" }}
+                >
+                  <p className="text-[0.9375rem] text-ink">Chỗ được trả lại cho kèo. Người chơi sẽ đọc lý do này ở trang kèo.</p>
+                </ReasonToggle>
+              )}
+            </Row>
+          ))}
+        </Group>
+      )}
+
+      {groups.left.length > 0 && (
+        // Folded away: these people need nothing from the Host. The summary names the region.
+        <section aria-labelledby="group-left" className="max-w-[56rem] border-t border-border pt-4">
+          <details>
+            <summary
+              id="group-left"
+              className="min-h-11 cursor-pointer py-2 text-[0.9375rem] font-semibold text-court underline-offset-4 hover:underline"
+            >
+              Đã rời hoặc không nhận <span className="tabular-nums">({groups.left.length})</span>
+            </summary>
+            <ul className="mt-3 space-y-2">
+              {groups.left.map((participant) => (
+                <Row key={participant.id} participant={participant} player={players.get(participant.playerId)} status />
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
+
+      {open && (
+        // After the people: the requests wait on the Host, changing or cancelling the match does not (critique).
+        <section aria-labelledby="change-heading" className="max-w-[56rem] space-y-3 border-t border-border pt-6">
+          <h2 id="change-heading" className="font-display text-[1.5rem] leading-none font-bold text-ink">
+            Sửa hoặc hủy kèo
+          </h2>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
+            <Link href={edit} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-sm:w-full")}>
+              Sửa mô tả và số chỗ
+            </Link>
+            <ReasonToggle
+              label="Hủy kèo"
+              heading="Hủy kèo này?"
+              legend="Lý do hủy kèo"
+              presets={CANCEL_MATCH_REASONS}
+              confirm="Xác nhận hủy kèo"
+              pending="Đang hủy kèo…"
+              dismiss="Không hủy nữa"
+              action={cancelHostedMatch}
+              fields={{ matchId: match.id }}
+            >
+              <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
+                {told > 0
+                  ? `${told} người chơi đã tham gia sẽ nhận thông báo kèo bị hủy, kèm lý do bạn chọn.`
+                  : "Chưa có người chơi nào giữ chỗ, nên không ai nhận thông báo."}
+                {match.feeMinor > 0 && " Người đã chuyển tiền được hoàn đủ."} Không thể mở lại kèo đã hủy.
+              </p>
+            </ReasonToggle>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Group({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  const id = `group-${title.replace(/\s+/g, "-")}`;
+  return (
+    <section aria-labelledby={id} className="max-w-[56rem] space-y-3">
+      <h2 id={id} className="font-display text-[1.5rem] leading-none font-bold text-ink">
+        {title} <span className="tabular-nums">({count})</span>
+      </h2>
+      {count > 0 ? <ul className="space-y-2">{children}</ul> : children}
+    </section>
+  );
+}
+
+function Row({
+  participant,
+  player,
+  status,
+  extra = [],
+  children,
+}: {
+  participant: Participant;
+  player?: PublicPlayer;
+  status?: boolean;
+  /** More facts for the second line (a request's fit and when it came). */
+  extra?: string[];
+  children?: ReactNode;
+}) {
+  const name = nameOf(player);
+  const level = player ? labelOf(SKILL_LEVELS, player.skillLevel) : null;
+  const reason = participant.decisionReason?.trim();
+  return (
+    <li className="flex flex-col gap-3 border border-border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <PlayerAvatar name={player?.displayName} size="sm" />
+        <div className="min-w-0">
+          <p className="font-semibold [overflow-wrap:anywhere] text-ink">
+            {player ? <TextLink href={`/players/${participant.playerId}`}>{name}</TextLink> : name}
+          </p>
+          <p className="text-sm leading-snug text-ink-muted">
+            {[level, player && RELIABILITY[player.reliability].label, status && PARTICIPATION_STATUS[participant.status], ...extra]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {status && reason && <p className="mt-0.5 text-sm leading-snug [overflow-wrap:anywhere] text-ink-muted">Lý do: {reason}</p>}
+        </div>
+      </div>
+      {children && (
+        // An open reason panel takes the row's full width, under the player it is about (critique F1).
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:has-[section]:basis-full sm:has-[section]:justify-start">
+          {children}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Prose({ title, children }: { title: string; children: string }) {
+  if (!children.trim()) return null;
+  return (
+    <section className="space-y-2">
+      <h3 className="font-display text-[1.25rem] leading-none font-bold text-ink">{title}</h3>
+      <p className="max-w-[40rem] text-[0.9375rem] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] text-ink">{children}</p>
+    </section>
+  );
+}
+
+/** What the Host weighs on a request: whether the level fits the match (said only when it does not) and when it came, in venue time. */
+function requestFacts(participant: Participant, player: PublicPlayer | undefined, match: Match): string[] {
+  const facts: string[] = [];
+  if (player) {
+    const rank = levelRank(player.skillLevel);
+    if (rank < match.minLevel || rank > match.maxLevel) facts.push("Ngoài trình độ kèo");
+  }
+  const zone = match.venue.timeZone;
+  const day = formatMatchDay(participant.createdAt, zone, new Date());
+  facts.push(`Gửi ${formatClock(participant.createdAt, zone)}, ${day.charAt(0).toLowerCase()}${day.slice(1)}`);
+  return facts;
+}
+
+function nameOf(player: PublicPlayer | undefined): string {
+  return player?.displayName ?? "Người chơi";
+}
+
+/** Names, levels and reliability for the rows: the participant list carries only player ids. */
+async function playersFor(participants: Participant[], hostId: string): Promise<Map<string, PublicPlayer>> {
+  const ids = [...new Set(participants.map((p) => p.playerId).filter((id) => id !== hostId))];
+  const found = await Promise.all(ids.map((id) => getPublicPlayer(id).catch(() => null)));
+  return new Map(found.flatMap((player, index) => (player ? [[ids[index], player] as const] : [])));
+}

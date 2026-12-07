@@ -1,4 +1,4 @@
-import { CircleCheck, CircleHelp, CircleSlash, CircleX, Clock, Wallet, type LucideIcon } from "lucide-react";
+import { CircleCheck, CircleHelp, CircleSlash, CircleX, Clock, FilePen, Wallet, type LucideIcon } from "lucide-react";
 import { MatchStatusBadge } from "@/components/matches/match-status";
 import type { ActivityItem } from "@/lib/participations/data";
 import { PARTICIPATION_STATUS, type ParticipationStatus } from "@/lib/participations/join-state";
@@ -23,6 +23,15 @@ const TONE: Record<ParticipationStatus, { icon: LucideIcon; tone: string }> = {
  * place in it. A cancelled match says so first, whatever the place was. Icon plus word, never colour alone.
  */
 export function ActivityStatus({ item, className }: { item: ActivityItem; className?: string }) {
+  if (item.matchStatus === "DRAFT") {
+    // Only the Host ever sees a draft; it is theirs to publish (F7).
+    return (
+      <span className={cn("inline-flex items-center gap-1.5 text-sm font-semibold text-ink", className)}>
+        <FilePen className="size-4 shrink-0" aria-hidden="true" />
+        Nháp
+      </span>
+    );
+  }
   if (item.role === "HOST" || !item.participationStatus) return <MatchStatusBadge status={item.matchStatus} className={className} />;
   if (item.matchStatus === "CANCELLED") {
     return (

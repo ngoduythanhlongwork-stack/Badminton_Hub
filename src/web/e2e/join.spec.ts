@@ -15,7 +15,7 @@
  *
  *   Notify      TC11 Positive — Joining raises the bell's unread count; opening the notification leads to the match and clears it
  *
- *   Activity    TC12 Positive — The Host finds their match under "Tôi tổ chức"; each tab is a link in the URL
+ *   Activity    TC12 Positive — The Host finds their match under "Tôi tổ chức" (it opens its management page); each tab is a link in the URL
  *               TC13 Positive — A new player sees an empty state in every tab, with the next step
  *               TC14 Negative — A guest opening /activity or /notifications is sent to log in first
  *
@@ -290,7 +290,10 @@ test.describe("Activity", () => {
     await expect(page).toHaveURL(/\/activity\?view=hosted$/);
     await expect(activity.currentView()).toHaveText("Tôi tổ chức");
     await expect(activity.listedMatch(match.title)).toContainText("Đang nhận người");
+    // The Host's row opens the match's management page (F7), which links back to the public page.
     await activity.listedMatch(match.title).getByRole("link", { name: match.title }).click();
+    await page.waitForURL((url) => url.pathname === `/matches/${match.id}/manage`);
+    await page.getByRole("link", { name: "Trang kèo" }).click();
     await page.waitForURL((url) => url.pathname === `/matches/${match.id}`);
     await expect(new MatchDetailPage(page).joinPanel()).toContainText("Bạn là Host của kèo này");
   });

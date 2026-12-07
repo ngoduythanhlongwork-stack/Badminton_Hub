@@ -405,12 +405,22 @@ Thêm: `messageFor` có câu tiếng Việt cho **mọi** mã trong `enum` của
 - `/manage`: danh sách người tham gia theo trạng thái; tên lấy từ `GET /players/{id}` (response participants chỉ có `playerId`); duyệt/từ chối/loại yêu cầu nhập lý do khi backend đòi; hủy kèo có bước xác nhận nêu hậu quả hoàn tiền.
 - Sau giờ bắt đầu các nút duyệt bị ẩn (backend trả `match_not_open`).
 
-- [ ] **Step 1: Viết `e2e/host.spec.ts` (fail)** — tài khoản thường thấy trạng thái đơn và nộp được đơn; sau khi Admin duyệt (helper gọi API), tạo nháp → sửa → đăng → kèo xuất hiện ở `/matches`; nháp không xuất hiện công khai; duyệt một yêu cầu → người chơi thấy "Bạn đã tham gia"; từ chối kèm lý do → người chơi thấy lý do; hủy kèo → trạng thái `CANCELLED` ở chi tiết.
+- [x] **Step 1: Viết `e2e/host.spec.ts` (fail)** — tài khoản thường thấy trạng thái đơn và nộp được đơn; sau khi Admin duyệt (helper gọi API), tạo nháp → sửa → đăng → kèo xuất hiện ở `/matches`; nháp không xuất hiện công khai; duyệt một yêu cầu → người chơi thấy "Bạn đã tham gia"; từ chối kèm lý do → người chơi thấy lý do; hủy kèo → trạng thái `CANCELLED` ở chi tiết.
 
 Helper Admin: `e2e/support/admin.ts` → `createAdmin(): Promise<Session>` đăng ký tài khoản rồi chạy `go run ./cmd/bootstrap-admin` với `ADMIN_ACCOUNT_ID` và `ADMIN_BOOTSTRAP_RATIONALE=e2e`.
 
-- [ ] **Step 2–3: Design Loop** (luồng: "đăng ký làm người tổ chức", "tạo và đăng một kèo", "quản lý người tham gia").
-- [ ] **Step 4: Commit** — `git commit -am "feat(web): add organizer application, match authoring and participant management"`
+- [x] **Step 2–3: Design Loop** (luồng: "đăng ký làm người tổ chức", "tạo và đăng một kèo", "quản lý người tham gia").
+- [x] **Step 4: Commit** — `git commit -am "feat(web): add organizer application, match authoring and participant management"`
+
+**Lệch so với kế hoạch (2026-12-07):**
+- Hình dạng màn hình (người dùng chọn): chỉ kèo miễn phí (form không có phí/cọc, gửi 0; phí và cọc đến ở F8 nên bước hủy kèo chưa nói tới hoàn tiền, trừ khi kèo có phí). Một form rồi trang xem lại: `/matches/new` lưu `DRAFT`, trang quản lý hiện nháp như người chơi sẽ thấy với "Đăng kèo", "Sửa nháp", "Hủy nháp". Từ chối, mời ra và hủy kèo là panel mở ngay trong dòng (không modal) với lý do có sẵn + "Lý do khác".
+- Thêm bước chọn sân trước form: tìm theo khu vực (API lọc đúng tên khu vực, nên ô có gợi ý các khu vực đang dùng) rồi chọn sân, vì sân quyết định số sân và múi giờ, và danh sách sân có thể dài. Đổi sân của nháp bỏ số sân và dấu xác nhận đã đặt sân.
+- Số người tối đa giới hạn 2–40 ở web (API chỉ đòi > 0). Kết quả mỗi lệnh hiện ở đầu trang quản lý qua `?done=` (kèm tên người chơi và nhận focus) vì dòng của người chơi đã chuyển nhóm.
+- Lối vào quản lý: trang kèo của Host có dải "Bạn tổ chức kèo này · Quản lý kèo" ngay dưới tiêu đề (nút trong panel tham gia F6 bỏ đi), và dòng ở "Tôi tổ chức" mở thẳng trang quản lý (join.spec TC12 cập nhật). Header đánh dấu "Hoạt động" trên các trang của Host.
+- Helper Admin: dùng admin chung từ `e2e/support/global-setup.ts` (đã có từ F5) thay cho `e2e/support/admin.ts` riêng; `seed.ts` thêm `applyToOrganize`, `reviewApplication`, `joinAs`.
+- TDD: spec được viết trước nhưng không chạy để thấy nó fail trước khi có code; lần chạy đầu là sau khi dựng màn hình.
+- Critique A (26/40, 0 P0): đã sửa cả 5 P1: panel từ chối chiếm cả dòng và ẩn "Duyệt"; thông báo kết quả nhận focus; kèo đã hủy có ghi chú riêng; "Đổi sân" lên đầu form; lối vào quản lý. Đã sửa thêm các P2: điền lại đơn bị từ chối, xác nhận đặt sân chuyển vào "Sân và giờ", dải "Đến phần đăng" trên điện thoại, "Sửa hoặc hủy kèo" xuống sau danh sách người, dòng yêu cầu ghi giờ gửi và "Ngoài trình độ kèo", thông báo nêu tên người chơi, header, câu đăng kèo theo cách tham gia, bỏ xác nhận khi đổi sân. Để lại: ô khu vực vẫn phải gõ đúng tên; Hoạt động và trang kèo chưa có số yêu cầu chờ (API Hoạt động không trả số này); không có tóm tắt lỗi khi nhiều ô sai; lỗi ngày/giờ có thể hiện thành hai lượt; các P3 về chữ và thứ tự ô.
+- Critique B (detector 0, axe 0 trên 38 lần quét ở 390/360px): đã sửa id radio dựng từ chữ có dấu cách (`components/form/choices.tsx`, dùng vị trí), tên nút "Duyệt/Từ chối/Mời ra" kèm tên người chơi cho trình đọc màn hình, lỗi "Lý do khác" gắn với ô chữ và nhận focus, thông báo "Đã gửi đơn" nhận focus, nút "Thôi" cao 44px, `decision` kiểm tra bằng `Object.hasOwn`. Để lại: tạo nháp chưa có Idempotency-Key (API `POST /matches` không nhận), vài P3 về hint `aria-describedby` và nút xác nhận không thể hoàn tác dùng kiểu viền.
 
 ---
 

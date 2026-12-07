@@ -70,8 +70,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
           <Pencil aria-hidden="true" />
           Sửa hồ sơ
         </Link>
-        <p className="text-[0.9375rem] text-ink-muted sm:ml-4">
+        <p className="flex flex-wrap gap-x-6 gap-y-2 text-[0.9375rem] text-ink-muted sm:ml-4">
           <TextLink href={`/players/${profile.accountId}`}>Xem hồ sơ công khai</TextLink>
+          <TextLink href="/profile/organizer">Tổ chức kèo</TextLink>
         </p>
       </div>
       <section aria-labelledby="private-heading" className="space-y-3">
