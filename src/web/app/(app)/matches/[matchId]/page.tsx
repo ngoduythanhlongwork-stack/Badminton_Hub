@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, CircleX, ShieldAlert } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, CircleX, ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -85,6 +85,20 @@ export default async function MatchPage({ params }: { params: Params }) {
           {cancelled && <CircleX className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />}
           <span>{note}</span>
         </p>
+      )}
+
+      {join.kind === "host" && (
+        // The Host's own match: their work is on its management page, said first on every screen size (critique F5).
+        <div className="flex max-w-[48rem] flex-col gap-3 border-2 border-ink bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 text-[0.9375rem] font-semibold text-ink">Bạn tổ chức kèo này.</p>
+          <Link
+            href={`/matches/${match.id}/manage`}
+            className={cn(buttonVariants({ variant: "court", size: "sm" }), "shrink-0 max-sm:w-full")}
+          >
+            Quản lý kèo
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </div>
       )}
 
       {join.kind === "open" && (

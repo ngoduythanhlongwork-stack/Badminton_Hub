@@ -63,6 +63,42 @@ export async function createHost(page: Page, displayName = "Lê Minh Khang"): Pr
   return host;
 }
 
+/** A player's organizer application as they would send it from /profile/organizer, without the screens. */
+export async function applyToOrganize(page: Page, player: Host): Promise<void> {
+  await ok(
+    await page.request.post(`${API_URL}/api/v1/organizer-applications`, {
+      headers: { authorization: `Bearer ${player.accessToken}` },
+      data: { reason: "Tổ chức kèo giao lưu cuối tuần", contact: "Zalo 0900 000 000" },
+    }),
+    "organizer application",
+  );
+}
+
+/** The admin decides the player's latest application (F10 will do this on screen). */
+export async function reviewApplication(page: Page, player: Host, decision: "APPROVED" | "REJECTED", rationale: string): Promise<void> {
+  const latest = await page.request.get(`${API_URL}/api/v1/me/organizer-application`, {
+    headers: { authorization: `Bearer ${player.accessToken}` },
+  });
+  const application = await ok(latest, "my organizer application");
+  await ok(
+    await page.request.post(`${API_URL}/api/v1/admin/organizer-applications/${application.id}/review`, {
+      headers: await adminHeaders(page),
+      data: { decision, rationale },
+    }),
+    "organizer review",
+  );
+}
+
+/** Joins (or asks to join) as `player` through the API, so Host specs start with someone to decide on. */
+export async function joinAs(page: Page, player: Host, matchId: string): Promise<void> {
+  await ok(
+    await page.request.post(`${API_URL}/api/v1/matches/${matchId}/join`, {
+      headers: { authorization: `Bearer ${player.accessToken}`, "idempotency-key": `e2e-join-${matchId}-${player.accountId}` },
+    }),
+    "join match",
+  );
+}
+
 export type Venue = { id: string; name: string; area: string; address: string };
 
 export async function createVenue(page: Page, area: string, name = "Sân cầu lông Phú Thọ"): Promise<Venue> {

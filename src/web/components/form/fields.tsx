@@ -43,6 +43,87 @@ export function TextField({ label, hint, error, ...input }: FieldProps) {
   );
 }
 
+const CONTROL =
+  "w-full min-w-0 rounded-md border border-input bg-card px-3.5 text-base text-ink caret-court transition-colors placeholder:text-ink-muted hover:border-ink-muted aria-invalid:border-2 aria-invalid:border-destructive";
+
+/** Several lines of the player's own words (descriptions, rules, reasons); grows by rows, never sideways. */
+export function TextAreaField({
+  label,
+  hint,
+  error,
+  rows = 4,
+  ...textarea
+}: Omit<ComponentProps<"textarea">, "id"> & { label: string; hint?: string; error?: string | null }) {
+  const id = useId();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <textarea
+        id={id}
+        rows={rows}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(hint && `${id}-hint`, error && `${id}-error`)}
+        className={`${CONTROL} block py-3 leading-relaxed`}
+        {...textarea}
+      />
+      {hint && !error && (
+        <p id={`${id}-hint`} className="text-sm text-ink-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A native select: the phone's own picker, which beats any custom list for a handful of fixed choices. */
+export function SelectField({
+  label,
+  hint,
+  error,
+  options,
+  ...select
+}: Omit<ComponentProps<"select">, "id"> & {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  options: { value: string; label: string }[];
+}) {
+  const id = useId();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <select
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(hint && `${id}-hint`, error && `${id}-error`)}
+        className={`${CONTROL} h-12 accent-court`}
+        {...select}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {hint && !error && (
+        <p id={`${id}-hint`} className="text-sm text-ink-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** A password input with a show/hide toggle; the toggle keeps the typed value and the caret. */
 export function PasswordField({ label, hint, error, ...input }: FieldProps) {
   const id = useId();

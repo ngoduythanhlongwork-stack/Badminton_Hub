@@ -218,6 +218,7 @@ function PanelBody({
     case "host":
       return (
         <div className="space-y-3">
+          {/* "Quản lý kèo" sits at the top of the page for the Host (F7); here, only who they are. */}
           <Note>Bạn là Host của kèo này.</Note>
           <TextLink href="/activity?view=hosted">Xem các kèo bạn tổ chức</TextLink>
         </div>

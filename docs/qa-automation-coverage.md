@@ -55,11 +55,27 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Cancel | `e2e/join.spec.ts` | TC9 | Boundary | Under 6 hours before the start the panel warns of a late cancellation | 1280 |
 | Cancel | `e2e/join.spec.ts` | TC10 | Negative | "Lý do khác" with no text is refused; the player stays in | 1280 |
 | Notifications | `e2e/join.spec.ts` | TC11 | Positive | Joining raises the bell's unread count; opening the notification leads to the match and clears it | 1280 |
-| Activity | `e2e/join.spec.ts` | TC12 | Positive | The Host finds their match under "Tôi tổ chức"; tabs are URL links | 1280 |
+| Activity | `e2e/join.spec.ts` | TC12 | Positive | The Host finds their match under "Tôi tổ chức"; it opens its management page; tabs are URL links | 1280 |
 | Activity | `e2e/join.spec.ts` | TC13 | Positive | A new player sees an empty state with the next step in every tab and on `/notifications` | 1280 |
 | Activity | `e2e/join.spec.ts` | TC14 | Negative | A guest opening `/activity` or `/notifications` is sent to log in first | 1280 |
 | F6 routes | `e2e/join.spec.ts` | TC15 | Boundary | No horizontal scroll: joined match with the cancel panel open, `/activity`, `/notifications`; header fits | 360 |
 | F6 routes | `e2e/join.spec.ts` | TC16 | Positive | No serious or critical axe violations on the join panel, `/activity` and `/notifications` | 360 |
+| Organizer | `e2e/host.spec.ts` | TC1 | Positive | A player without the right to publish is sent from `/matches/new` to `/profile/organizer`, applies, and sees the pending application | 1280 |
+| Organizer | `e2e/host.spec.ts` | TC2 | Negative | An application without a reason is refused before it is sent | 1280 |
+| Organizer | `e2e/host.spec.ts` | TC3 | Positive | A rejected application shows the Admin's reason and lets the player apply again | 1280 |
+| Organizer | `e2e/host.spec.ts` | TC4 | Positive | An approved organizer gets "Tạo kèo", which opens the match form | 1280 |
+| Authoring | `e2e/host.spec.ts` | TC5 | Positive | The Host picks a venue by area, fills the form and saves a draft: "Nháp", seen by nobody else | 1280 |
+| Authoring | `e2e/host.spec.ts` | TC6 | Positive | The Host edits the draft and publishes it: it opens, the Host's own place counts, players find it | 1280 |
+| Authoring | `e2e/host.spec.ts` | TC7 | Negative | An end before the start, or no court attestation, is refused and saves nothing | 1280 |
+| Authoring | `e2e/host.spec.ts` | TC8 | Boundary | A published match keeps its details; capacity cannot drop below the places taken | 1280 |
+| Managing | `e2e/host.spec.ts` | TC9 | Positive | From the match page to "Quản lý kèo"; approving a request puts the player in the match | 1280 |
+| Managing | `e2e/host.spec.ts` | TC10 | Positive | Rejecting a request with a preset reason: the player reads that reason | 1280 |
+| Managing | `e2e/host.spec.ts` | TC11 | Positive | Removing a joined player with the Host's own words: the row moves, the player reads them | 1280 |
+| Managing | `e2e/host.spec.ts` | TC12 | Positive | Cancelling the match says who will be told, then the match shows "Đã hủy" and offers no actions | 1280 |
+| Managing | `e2e/host.spec.ts` | TC13 | Negative | Another account cannot manage or edit the match (not found) | 1280 |
+| Activity | `e2e/host.spec.ts` | TC14 | Positive | "Tôi tổ chức" offers "Tạo kèo" and labels a draft, which opens its management page | 1280 |
+| F7 routes | `e2e/host.spec.ts` | TC15 | Boundary | No horizontal scroll: `/profile/organizer`, the match form, management with a reason panel open | 360 |
+| F7 routes | `e2e/host.spec.ts` | TC16 | Positive | No serious or critical axe violations on those pages | 360 |
 
 Shared helpers: `e2e/support/layout.ts` (`VIEWPORTS`, `expectNoHorizontalOverflow`), `e2e/support/a11y.ts` (`blockingA11yViolations`). Every later slice reuses them. `e2e/support/test.ts` (per-test `X-Forwarded-For`, changed from per-worker in F4; import `test` from here), `e2e/support/mailpit.ts` (`latestLink`) and `e2e/support/accounts.ts` (`createVerifiedAccount`, `uniqueEmail`) come from F3; F4 adds `createPlayer` (verified account with a finished profile) and `apiBlock`; specs that need the API are run in CI against a real API (see `src/web/README.md`).
 
