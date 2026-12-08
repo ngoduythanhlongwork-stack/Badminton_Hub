@@ -1,21 +1,17 @@
 # Checkpoint: backend-dev-go — 2026-12-08
 
-## What was done (for F8 paid-match screens; branch frontend/f8-payments; nothing committed)
-- NEW `GET /api/v1/me/transfer-reports` (handler `listPayeeTransferReports`): reports where the caller is the obligation payee (Host). Query: status (default SUBMITTED), matchId (uuid), limit (default 50, 1..100). Bad input -> 400 `invalid_filter`. Newest first (created_at DESC, id DESC). Item = TransferReport + participationId, matchId, payerId, purpose, obligationAmountMinor, currency.
-- Refund responses now carry `payerId`, `payeeId`, `role` (PAYER = caller is the player owed the refund; PAYEE = caller is the Host who must send it). Everywhere a Refund is rendered, including the ledger.
-- BUG fix: a transfer report on a fee-only (no deposit) participation dead-lettered `payments.transfer-reported`. `matches.ErrNoHold` is new; `ExtendHold` returns it when the participation exists without a hold (ErrNotFound / ErrForbidden are kept for unknown / foreign participations); the cmd/api adapter swallows ErrNoHold like ErrHoldExpired.
-- Match responses: optional `paymentInstruction` only for the match's Host (create, update draft, publish, update published, cancel, GET /matches/{id}); never on lists/recommendations or for guests/players.
-- OpenAPI updated (PayeeTransferReport, PayeeTransferReportList, Refund fields, Match.paymentInstruction).
+## Session 1 (F8 paid-match screens; branch frontend/f8-payments; nothing committed)
+- NEW `GET /api/v1/me/transfer-reports` (payee list); Refund responses carry payerId/payeeId/role; fixed fee-only transfer report dead-letter (`matches.ErrNoHold`); Host-only `paymentInstruction` on match responses; OpenAPI updated.
+- Risk: no index starting with obligations.payee_id. Web must regenerate `lib/api/schema.d.ts`.
 
-## Files changed (src/backend + docs/api/openapi.json only)
-- internal/modules/payments/{payee_reports.go (new), refunds.go, refunds_test.go (new), payments_integration_test.go}
-- internal/modules/matches/{matches.go, postgres.go, postgres_integration_test.go}
-- internal/httpapi/{r1.go, r2.go, match_response_test.go (new)}
-- cmd/api/{r1.go, r1_test.go, r2_integration_test.go, malformed_input_integration_test.go}
-
-## Current state
-- gofmt clean; go vet (with and without the integration tag), go build, go test ./... pass; integration tests for payments, matches, httpapi and cmd pass.
-
-## Next steps / risks
-- The payee list query has no index that starts with payee_id (obligations index is payer_id,payee_id,...). Fine for the pilot; add `obligations(payee_id, match_id)` if it gets slow.
-- Web must regenerate `lib/api/schema.d.ts` (`npm run api:types`).
+## Session 2 (san-dang-choi D-26 badges + D-27 avatar presets; branch frontend/san-dang-choi; nothing committed)
+### What was done
+- Avatar: `avatarUrl` only null or one of 8 `preset:*` codes (players/avatar.go, `ErrInvalidAvatar` -> 400 validation_failed with `error.details.field="avatarUrl"`). Non-preset stored values read as null (owner + public). `PublicPlayer.avatar` added.
+- Badges: players/badges.go `ComputeBadges` (FIRST_MATCH 1, PRESENT_10 10, NEW_PARTNERS 10 distinct co-present others, STEADY_HOST 5 completed hosted); earnedAt = qualifying match end_at. Facts from matches/play_history.go (`Service.PlayHistory`; present = CHECKED_IN/COMPLETED, match not CANCELLED, end_at<=now). cmd/api/badges.go composes (case_subjects precedent).
+- Migration 0019 players `badges_public boolean NOT NULL DEFAULT false`; `badgesPublic` on owner profile; request field optional, omitted/null = unchanged (exception to full-snapshot PUT).
+- Routes: `GET /me/badges` (myBadges), `GET /players/{playerID}/badges` (publicPlayerBadges; earned only, empty unless opted in; 404/400 like publicPlayer). OpenAPI: Badge, BadgeList.
+### Current state
+- gofmt clean; vet/build/test pass; integration 233 PASS, 0 skip. Report: scratchpad backend-f10b-report.md.
+### Next steps / risks
+- Web: regenerate schema.d.ts; PublicPlayer.avatar and OwnerProfile.badgesPublic are new required fields.
+- No index for participations by player_id with COMPLETED or matches by host_id; fine for pilot.
