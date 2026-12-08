@@ -49,7 +49,7 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Join | `e2e/join.spec.ts` | TC3 | Negative | Two players race for the last place: one joins, the other sees "Kèo đã đủ người" | 1280 |
 | Join | `e2e/join.spec.ts` | TC4 | Positive | A match the Host approves: "Xin tham gia" → "Đang chờ Host duyệt", listed under "Sắp tới" | 1280 |
 | Join | `e2e/join.spec.ts` | TC5 | Negative | An instant match outside the player's level explains why; no button | 1280 |
-| Join | `e2e/join.spec.ts` | TC6 | Positive | A paid match shows its fee and that web joining comes later; no button | 1280 |
+| Join | `e2e/join.spec.ts` | TC6 | Positive | A paid match without a deposit shows its fee and "trước giờ chơi" before the "Tham gia" button (F8) | 1280 |
 | Join | `e2e/join.spec.ts` | TC7 | Positive | A guest gets "Đăng nhập để tham gia" and comes back to the match | 1280 |
 | Cancel | `e2e/join.spec.ts` | TC8 | Positive | Cancel shows the 6-hour rule, takes a reason, frees the place; the match moves to "Lịch sử" | 1280 |
 | Cancel | `e2e/join.spec.ts` | TC9 | Boundary | Under 6 hours before the start the panel warns of a late cancellation | 1280 |
@@ -76,6 +76,20 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Activity | `e2e/host.spec.ts` | TC14 | Positive | "Tôi tổ chức" offers "Tạo kèo" and labels a draft, which opens its management page | 1280 |
 | F7 routes | `e2e/host.spec.ts` | TC15 | Boundary | No horizontal scroll: `/profile/organizer`, the match form, management with a reason panel open | 360 |
 | F7 routes | `e2e/host.spec.ts` | TC16 | Positive | No serious or critical axe violations on those pages | 360 |
+| Paying | `e2e/paid.spec.ts` | TC1 | Positive | Joining a match with a deposit: fee and "Đặt cọc 30.000" first, then "Đang giữ chỗ đến" with the server's time; the payment page shows both amounts, the recipient and the instructions | 1280 |
+| Paying | `e2e/paid.spec.ts` | TC2 | Positive | Reporting a transfer: the report reads "Chờ Host xác nhận" and, after a reload, the hold shows the server's extended time "… chờ Host xác nhận" | 1280 |
+| Paying | `e2e/paid.spec.ts` | TC3 | Boundary | Double-clicking "Báo đã chuyển" records exactly one report (one Idempotency-Key) | 1280 |
+| Paying | `e2e/paid.spec.ts` | TC4 | Negative | A report without a transaction reference is refused in the browser (aria-invalid, focus) and nothing reaches the API | 1280 |
+| Paying | `e2e/paid.spec.ts` | TC5 | Positive | A fee without a deposit: "Bạn đã tham gia" at once, the fee due "trước giờ chơi", no hold; the Host's row reads "Đã báo chuyển 80.000" | 1280 |
+| Confirming | `e2e/paid.spec.ts` | TC6 | Positive | The Host confirms the deposit in "Quản lý kèo" ("Đã nhận tiền" → amount → "Xác nhận đã nhận"): notice names the player, row reads "Đã nhận 30.000", participation JOINED; the player sees "Bạn đã tham gia", the 50.000 left and "Host đã nhận 30.000" | 1280 |
+| Confirming | `e2e/paid.spec.ts` | TC7 | Positive | On `/payments` the Host opens "Đã nhận tiền" and records a smaller amount (20.000): the row leaves the list; the player sees "Host đã nhận 20.000" and "còn 10.000" | 1280 |
+| Confirming | `e2e/paid.spec.ts` | TC8 | Negative | "Không thấy tiền" with the Host's own reason: the player reads "Host chưa thấy khoản này", the reason and "báo lại", then reports again | 1280 |
+| Refunds | `e2e/paid.spec.ts` | TC9 | Positive | The Host cancels a match a player paid for: `/refunds` shows the player, 30.000 and the match; "Báo đã hoàn" → "Chờ người chơi xác nhận"; the player sees the reference and confirms → "Đã nhận lại tiền" | 1280 |
+| Refunds | `e2e/paid.spec.ts` | TC10 | Negative | The player reports a refund did not arrive ("Báo chưa nhận được"): the player reads "Bạn đã báo chưa nhận được: <lý do>", the Host "<tên> báo chưa nhận được: <lý do>" | 1280 |
+| Authoring | `e2e/paid.spec.ts` | TC11 | Positive | A paid draft made through the form shows fee, deposit and the recipient in "Người chơi sẽ thấy" | 1280 |
+| Authoring | `e2e/paid.spec.ts` | TC12 | Negative | A deposit above the fee and a fee without payment details are refused; nothing is saved | 1280 |
+| F8 routes | `e2e/paid.spec.ts` | TC13 | Boundary | No horizontal scroll: the payment page, `/refunds`, `/payments` with the "Đã nhận tiền" panel open | 360 |
+| F8 routes | `e2e/paid.spec.ts` | TC14 | Positive | No serious or critical axe violations: the payment page, `/refunds`, `/payments` with "Không thấy tiền" open | 360 |
 
 Shared helpers: `e2e/support/layout.ts` (`VIEWPORTS`, `expectNoHorizontalOverflow`), `e2e/support/a11y.ts` (`blockingA11yViolations`). Every later slice reuses them. `e2e/support/test.ts` (per-test `X-Forwarded-For`, changed from per-worker in F4; import `test` from here), `e2e/support/mailpit.ts` (`latestLink`) and `e2e/support/accounts.ts` (`createVerifiedAccount`, `uniqueEmail`) come from F3; F4 adds `createPlayer` (verified account with a finished profile) and `apiBlock`; specs that need the API are run in CI against a real API (see `src/web/README.md`).
 

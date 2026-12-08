@@ -707,6 +707,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/transfer-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transfer reports the caller is owed money for
+         * @description Transfer reports on payment obligations where the caller is the payee (the Host), so the Host can acknowledge them or mark them not found without opening each participant's ledger. Newest first by createdAt, then id. A player never sees their own outgoing reports here. An invalid status, matchId or limit answers 400 invalid_filter.
+         */
+        get: operations["listPayeeTransferReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/refunds": {
         parameters: {
             query?: never;
@@ -1319,6 +1339,8 @@ export interface components {
             status: components["schemas"]["MatchStatus"];
             /** Format: date-time */
             updatedAt: string;
+            /** @description Present only when the caller is this match's Host and the match has a payment recipient or instructions: on create, draft update, publish, published update, cancel and GET /matches/{matchID}. Omitted for everyone else, including guests and joined players (they read it from their payment obligations), and never present in lists (GET /matches) or recommendations. */
+            paymentInstruction?: components["schemas"]["PaymentInstruction"];
         };
         MatchPage: {
             items: components["schemas"]["Match"][];
@@ -1451,6 +1473,44 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @description A transfer report seen by the Host who is owed the money, with the facts of its obligation. */
+        PayeeTransferReport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            obligationId: string;
+            /** Format: int64 */
+            amountMinor: number;
+            /** Format: date-time */
+            claimedAt: string;
+            reference: string;
+            evidenceRef: string;
+            /** @enum {string} */
+            status: "SUBMITTED" | "ACKNOWLEDGED" | "NOT_FOUND" | "DISPUTED";
+            resolutionReason: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            participationId: string;
+            /** Format: uuid */
+            matchId: string;
+            /**
+             * Format: uuid
+             * @description Account id of the player who reported the transfer and owes the obligation.
+             */
+            payerId: string;
+            /** @enum {string} */
+            purpose: "MATCH_DEPOSIT" | "MATCH_PAYMENT";
+            /**
+             * Format: int64
+             * @description Amount owed by the obligation; amountMinor is what the player says they sent.
+             */
+            obligationAmountMinor: number;
+            currency: string;
+        };
+        PayeeTransferReportList: {
+            items: components["schemas"]["PayeeTransferReport"][];
+        };
         Receipt: {
             /** Format: uuid */
             id: string;
@@ -1473,6 +1533,21 @@ export interface components {
             participationId: string;
             /** Format: uuid */
             matchId: string;
+            /**
+             * Format: uuid
+             * @description Account id of the player who paid and is owed this refund.
+             */
+            payerId: string;
+            /**
+             * Format: uuid
+             * @description Account id of the Host who received the money and must send this refund.
+             */
+            payeeId: string;
+            /**
+             * @description The caller's side of this refund. PAYER: the caller is the player who paid and is owed the refund (confirms or disputes it once the Host reports it sent). PAYEE: the caller is the Host who received the money and must send it back (reports it as sent).
+             * @enum {string}
+             */
+            role: "PAYER" | "PAYEE";
             /** Format: int64 */
             amountMinor: number;
             currency: string;
@@ -3418,6 +3493,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransferReport"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    listPayeeTransferReports: {
+        parameters: {
+            query?: {
+                /** @description Report status to list. */
+                status?: "SUBMITTED" | "ACKNOWLEDGED" | "NOT_FOUND" | "DISPUTED";
+                /** @description Only reports for this match. */
+                matchId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeTransferReportList"];
                 };
             };
             /** @description Error */

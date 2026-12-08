@@ -1,5 +1,6 @@
 import type { components } from "@/lib/api/schema";
 import type { ParticipationStatus } from "@/lib/participations/join-state";
+import { AMOUNT_MAX, formatMoney, parseAmount } from "@/lib/format/money";
 import { isUuid } from "@/lib/ids";
 import type { Match } from "./labels";
 
@@ -19,6 +20,8 @@ export const CAPACITY_MIN = 2;
 export const CAPACITY_MAX = 40;
 export const APPLICATION_MAX = 1000;
 export const CONTACT_MAX = 200;
+export const RECIPIENT_MAX = 200;
+export const INSTRUCTIONS_MAX = 1000;
 
 /* ------------------------------------------------------------------ wall clock in the venue's zone */
 
@@ -88,8 +91,10 @@ function level(value: string): number | null {
 export type DraftCheck = { request: MatchDraftRequest | null; errors: Record<string, string> };
 
 /**
- * The form's fields as the API's draft, or the problem with each field. Every match is free until
- * paid joining arrives (F8): fee and deposit are 0. `now` keeps the start in the future.
+ * The form's fields as the API's draft, or the problem with each field. `now` keeps the start in the
+ * future. Money (F8): a fee of 0 is a free match; the deposit is the part paid on joining and holds the
+ * place. Wherever there is a fee the player must know where to send it, so recipient and instructions
+ * are required then (the API asks only when there is a deposit).
  */
 export function readDraft(form: FormData, timeZone: string, now: Date): DraftCheck {
   const errors: Record<string, string> = {};
@@ -138,7 +143,22 @@ export function readDraft(form: FormData, timeZone: string, now: Date): DraftChe
   else if (rules.length > TEXT_MAX) errors.rules = `Luật kèo tối đa ${TEXT_MAX} ký tự.`;
   if (form.get("courtAttested") !== "on") errors.courtAttested = "Xác nhận bạn đã đặt sân trước khi lưu.";
 
+  const fee = text(form, "fee") === "" ? 0 : parseAmount(text(form, "fee"));
+  const deposit = text(form, "deposit") === "" ? 0 : parseAmount(text(form, "deposit"));
+  const recipient = text(form, "paymentRecipient");
+  const instructions = text(form, "paymentInstructions");
+  if (fee === null || fee > AMOUNT_MAX) errors.fee = `Nhập phí bằng số đồng, tối đa ${formatMoney(AMOUNT_MAX, "VND")}; để 0 nếu kèo miễn phí.`;
+  if (deposit === null) errors.deposit = "Nhập tiền cọc bằng số đồng; để 0 nếu không thu cọc.";
+  else if (fee !== null && deposit > fee) errors.deposit = "Tiền cọc không được lớn hơn phí mỗi người.";
+  if (fee !== null && fee > 0) {
+    if (!recipient) errors.paymentRecipient = "Ghi tài khoản nhận tiền để người chơi biết chuyển cho ai.";
+    if (!instructions) errors.paymentInstructions = "Ghi cách chuyển khoản, ví dụ nội dung cần ghi.";
+  }
+  if (recipient.length > RECIPIENT_MAX) errors.paymentRecipient = `Tài khoản nhận tiền tối đa ${RECIPIENT_MAX} ký tự.`;
+  if (instructions.length > INSTRUCTIONS_MAX) errors.paymentInstructions = `Hướng dẫn tối đa ${INSTRUCTIONS_MAX} ký tự.`;
+
   if (Object.keys(errors).length > 0) return { request: null, errors };
+  const paid = fee! > 0;
   return {
     request: {
       title,
@@ -153,9 +173,11 @@ export function readDraft(form: FormData, timeZone: string, now: Date): DraftChe
       minLevel: minLevel!,
       maxLevel: maxLevel!,
       capacity,
-      feeMinor: 0,
-      depositMinor: 0,
+      feeMinor: fee!,
+      depositMinor: deposit!,
       currency: "VND",
+      // A free match keeps no payment details, even if some were typed before the fee went back to 0.
+      ...(paid && { paymentRecipient: recipient, paymentInstructions: instructions }),
       joinMode: joinMode!,
       hostPlays: form.get("hostPlays") === "on",
       courtAttested: true,

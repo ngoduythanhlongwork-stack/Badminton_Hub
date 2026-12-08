@@ -39,7 +39,6 @@ export type JoinState =
   | { kind: "full" }
   | { kind: "guest" }
   | { kind: "incomplete" }
-  | { kind: "paid" }
   | { kind: "level" }
   | { kind: "open"; needsApproval: boolean; previous: "CANCELLED" | "EXPIRED" | null };
 
@@ -70,7 +69,6 @@ export function joinState(match: Match, participation: Participation | null, vie
   if (match.status === "FULL") return { kind: "full" };
   if (viewer.kind === "guest") return { kind: "guest" };
   if (viewer.kind === "incomplete") return { kind: "incomplete" };
-  if (match.feeMinor > 0 || match.depositMinor > 0) return { kind: "paid" };
   const needsApproval = match.joinMode === "APPROVAL_REQUIRED";
   // An instant match takes only players inside its level range; the Host can approve anyone (backend Join).
   if (!needsApproval && (viewer.level < match.minLevel || viewer.level > match.maxLevel)) return { kind: "level" };

@@ -11,6 +11,27 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// Refund roles, from the caller's side. The refund's payer is the player who
+// paid and is owed the money back; its payee is the Host who must send it.
+const (
+	RefundRolePayer = "PAYER"
+	RefundRolePayee = "PAYEE"
+)
+
+// RoleFor returns the caller's side of the refund, or "" when the caller is
+// neither party.
+func (r Refund) RoleFor(accountID string) string {
+	switch {
+	case accountID == "":
+		return ""
+	case accountID == r.PayerID:
+		return RefundRolePayer
+	case accountID == r.PayeeID:
+		return RefundRolePayee
+	}
+	return ""
+}
+
 func (s *Service) Refunds(ctx context.Context, actor string) ([]Refund, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id,participation_id,match_id,payer_id,payee_id,source_kind,policy_version,amount_minor,currency,status,due_at,sent_amount_minor,sent_at,sent_reference,evidence_ref,dispute_reason,created_at,updated_at FROM payments.refunds WHERE payer_id=$1 OR payee_id=$1 ORDER BY created_at DESC`, actor)
 	if err != nil {

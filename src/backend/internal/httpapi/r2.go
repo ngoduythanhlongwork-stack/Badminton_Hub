@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -17,6 +18,7 @@ func (routes R1Routes) registerR2(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/payment-obligations/{obligationID}/transfer-reports", routes.auth(http.HandlerFunc(routes.reportTransfer)))
 	mux.Handle("POST /api/v1/transfer-reports/{reportID}/acknowledge", routes.auth(http.HandlerFunc(routes.acknowledgeTransfer)))
 	mux.Handle("POST /api/v1/transfer-reports/{reportID}/not-found", routes.auth(http.HandlerFunc(routes.transferNotFound)))
+	mux.Handle("GET /api/v1/me/transfer-reports", routes.auth(http.HandlerFunc(routes.listPayeeTransferReports)))
 	mux.Handle("GET /api/v1/me/refunds", routes.auth(http.HandlerFunc(routes.listRefunds)))
 	mux.Handle("POST /api/v1/refunds/{refundID}/report-sent", routes.auth(http.HandlerFunc(routes.reportRefundSent)))
 	mux.Handle("POST /api/v1/refunds/{refundID}/confirm", routes.auth(http.HandlerFunc(routes.confirmRefund)))
@@ -58,7 +60,7 @@ func (routes R1Routes) paymentLedger(w http.ResponseWriter, r *http.Request) {
 	}
 	refunds := make([]map[string]any, 0, len(ledger.Refunds))
 	for _, item := range ledger.Refunds {
-		refunds = append(refunds, refundResponse(item))
+		refunds = append(refunds, refundResponse(item, principal.AccountID))
 	}
 	writeJSON(w, map[string]any{"obligations": obligations, "transferReports": reports, "receipts": receipts, "refunds": refunds})
 }
@@ -97,7 +99,7 @@ func (routes R1Routes) updatePublishedMatch(w http.ResponseWriter, r *http.Reque
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponse(item))
+	writeJSON(w, matchResponseFor(item, principal.AccountID))
 }
 
 func (routes R1Routes) cancelParticipation(w http.ResponseWriter, r *http.Request) {
@@ -139,7 +141,7 @@ func (routes R1Routes) cancelMatch(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponse(item))
+	writeJSON(w, matchResponseFor(item, principal.AccountID))
 }
 
 func (routes R1Routes) paymentObligations(w http.ResponseWriter, r *http.Request) {
@@ -222,6 +224,33 @@ func (routes R1Routes) transferNotFound(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, transferReportResponse(item))
 }
 
+// listPayeeTransferReports lists transfer reports the caller is owed money
+// for (the caller is the Host), so they can acknowledge or mark them not found.
+func (routes R1Routes) listPayeeTransferReports(w http.ResponseWriter, r *http.Request) {
+	limit, ok := queryInt(r, "limit", 50)
+	if !ok {
+		WriteError(w, r, http.StatusBadRequest, "invalid_filter", "A query filter is invalid.")
+		return
+	}
+	principal, _ := PrincipalFromContext(r.Context())
+	query := r.URL.Query()
+	items, err := routes.Payments.PayeeTransferReports(r.Context(), payments.PayeeTransferReportFilter{ActorID: principal.AccountID, Status: query.Get("status"), MatchID: query.Get("matchId"), Limit: limit})
+	if errors.Is(err, payments.ErrInvalid) {
+		// Every input of this endpoint is a query filter.
+		WriteError(w, r, http.StatusBadRequest, "invalid_filter", "A query filter is invalid.")
+		return
+	}
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	response := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		response = append(response, payeeTransferReportResponse(item))
+	}
+	writeJSON(w, map[string]any{"items": response})
+}
+
 func (routes R1Routes) listRefunds(w http.ResponseWriter, r *http.Request) {
 	principal, _ := PrincipalFromContext(r.Context())
 	items, err := routes.Payments.Refunds(r.Context(), principal.AccountID)
@@ -231,7 +260,7 @@ func (routes R1Routes) listRefunds(w http.ResponseWriter, r *http.Request) {
 	}
 	response := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		response = append(response, refundResponse(item))
+		response = append(response, refundResponse(item, principal.AccountID))
 	}
 	writeJSON(w, map[string]any{"items": response})
 }
@@ -257,7 +286,7 @@ func (routes R1Routes) reportRefundSent(w http.ResponseWriter, r *http.Request) 
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, refundResponse(item))
+	writeJSON(w, refundResponse(item, principal.AccountID))
 }
 
 func (routes R1Routes) confirmRefund(w http.ResponseWriter, r *http.Request) {
@@ -284,7 +313,7 @@ func (routes R1Routes) resolveRefund(w http.ResponseWriter, r *http.Request, dec
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, refundResponse(item))
+	writeJSON(w, refundResponse(item, principal.AccountID))
 }
 
 func (routes R1Routes) listNotifications(w http.ResponseWriter, r *http.Request) {
@@ -322,11 +351,23 @@ func obligationResponse(item payments.Obligation) map[string]any {
 func transferReportResponse(item payments.TransferReport) map[string]any {
 	return map[string]any{"id": item.ID, "obligationId": item.ObligationID, "amountMinor": item.AmountMinor, "claimedAt": item.ClaimedAt, "reference": item.Reference, "evidenceRef": item.EvidenceRef, "status": item.Status, "resolutionReason": item.ResolutionReason, "createdAt": item.CreatedAt}
 }
+func payeeTransferReportResponse(item payments.PayeeTransferReport) map[string]any {
+	response := transferReportResponse(item.TransferReport)
+	response["participationId"] = item.ParticipationID
+	response["matchId"] = item.MatchID
+	response["payerId"] = item.PayerID
+	response["purpose"] = item.Purpose
+	response["obligationAmountMinor"] = item.ObligationAmountMinor
+	response["currency"] = item.Currency
+	return response
+}
 func receiptResponse(item payments.Receipt) map[string]any {
 	return map[string]any{"id": item.ID, "obligationId": item.ObligationID, "transferReportId": item.TransferReportID, "amountMinor": item.AmountMinor, "state": item.State, "revision": item.Revision, "recordedAt": item.RecordedAt}
 }
-func refundResponse(item payments.Refund) map[string]any {
-	return map[string]any{"id": item.ID, "participationId": item.ParticipationID, "matchId": item.MatchID, "amountMinor": item.AmountMinor, "currency": item.Currency, "sourceKind": item.SourceKind, "policyVersion": item.PolicyVersion, "status": item.Status, "dueAt": item.DueAt, "sentAmountMinor": item.SentAmountMinor, "sentAt": item.SentAt, "sentReference": item.SentReference, "evidenceRef": item.EvidenceRef, "disputeReason": item.DisputeReason, "updatedAt": item.UpdatedAt}
+
+// refundResponse renders a refund for the caller; role is the caller's side.
+func refundResponse(item payments.Refund, callerID string) map[string]any {
+	return map[string]any{"id": item.ID, "participationId": item.ParticipationID, "matchId": item.MatchID, "payerId": item.PayerID, "payeeId": item.PayeeID, "role": item.RoleFor(callerID), "amountMinor": item.AmountMinor, "currency": item.Currency, "sourceKind": item.SourceKind, "policyVersion": item.PolicyVersion, "status": item.Status, "dueAt": item.DueAt, "sentAmountMinor": item.SentAmountMinor, "sentAt": item.SentAt, "sentReference": item.SentReference, "evidenceRef": item.EvidenceRef, "disputeReason": item.DisputeReason, "updatedAt": item.UpdatedAt}
 }
 func notificationResponse(item notifications.Notification) map[string]any {
 	return map[string]any{"id": item.ID, "purpose": item.Purpose, "title": item.Title, "body": item.Body, "actionPath": item.ActionPath, "createdAt": item.ScheduledAt, "readAt": item.ReadAt}

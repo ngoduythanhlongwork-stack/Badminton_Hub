@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { TransferConfirmation } from "./PaymentPages";
 
 /** Page Objects for the Host's screens (F7): the organizer application, the match form and match management. */
 
@@ -45,6 +46,11 @@ export type MatchDetails = {
   hostPlays: boolean;
   rules: string;
   attest: boolean;
+  /** Money (F8), in đồng. A fee of 0 is a free match. */
+  fee?: number;
+  deposit?: number;
+  recipient?: string;
+  instructions?: string;
 };
 
 export const DEFAULT_DETAILS: MatchDetails = {
@@ -105,6 +111,10 @@ export class MatchFormPage {
     if (d.hostPlays !== undefined) await form.getByRole("checkbox", { name: /Tôi cũng chơi/ }).setChecked(d.hostPlays);
     if (d.rules !== undefined) await form.getByRole("textbox", { name: "Luật kèo" }).fill(d.rules);
     if (d.attest !== undefined) await form.getByRole("checkbox", { name: /Tôi đã đặt sân/ }).setChecked(d.attest);
+    if (d.fee !== undefined) await form.getByRole("spinbutton", { name: "Phí mỗi người" }).fill(String(d.fee));
+    if (d.deposit !== undefined) await form.getByRole("spinbutton", { name: "Tiền cọc khi tham gia" }).fill(String(d.deposit));
+    if (d.recipient !== undefined) await form.getByRole("textbox", { name: "Tài khoản nhận tiền" }).fill(d.recipient);
+    if (d.instructions !== undefined) await form.getByRole("textbox", { name: "Hướng dẫn chuyển khoản" }).fill(d.instructions);
   }
 
   async saveDraft(): Promise<void> {
@@ -172,6 +182,16 @@ export class ManageMatchPage {
 
   participant(name: string): Locator {
     return this.page.getByRole("main").getByRole("listitem").filter({ hasText: name });
+  }
+
+  /** The Host's answer to a player's transfer report, in the player's row (F8). */
+  confirmation(name: string): TransferConfirmation {
+    return new TransferConfirmation(this.participant(name));
+  }
+
+  /** What the row says about the player's money: "Đã báo chuyển …", "Đã nhận …". */
+  payment(name: string): Locator {
+    return this.participant(name).getByTestId("payment-state");
   }
 
   async approve(name: string): Promise<void> {

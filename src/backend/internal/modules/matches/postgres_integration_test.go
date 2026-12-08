@@ -167,6 +167,45 @@ func TestPaidHoldOccupiesSlotAndExpiryReportRaceRevivesIt(t *testing.T) {
 	}
 }
 
+// A match with a fee but no deposit joins the player straight away, so there is
+// no hold to extend. A transfer report on it must say "no hold" rather than
+// "not found": the outbox treats not-found as a failure and retries it until
+// the message is dead-lettered, while a report without a hold is a no-op.
+func TestExtendHoldWithoutHoldIsDistinctFromUnknownParticipation(t *testing.T) {
+	r := integrationRepo(t)
+	t0 := time.Now().UTC()
+	matchID := "9a000000-0000-4000-8000-000000000001"
+	hostID := "9b000000-0000-4000-8000-000000000001"
+	playerID := "9c000000-0000-4000-8000-000000000001"
+	m := Match{ID: matchID, HostID: hostID, Title: "Kèo chỉ thu phí", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: t0.Add(4 * time.Hour), EndAt: t0.Add(5 * time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, FeeMinor: 80_000, Currency: "VND", PaymentRecipient: "Host", PaymentInstructions: "Chuyển khoản theo mã lượt", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, CourtAttested: true, CourtAttestedAt: t0, Status: StatusDraft, CreatedAt: t0, UpdatedAt: t0}
+	if _, err := r.Create(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Publish(context.Background(), hostID, matchID, t0); err != nil {
+		t.Fatal(err)
+	}
+	participation, err := r.Join(context.Background(), playerID, matchID, "fee-only-join", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if participation.Status != ParticipationJoined || participation.Hold != nil {
+		t.Fatalf("fee-only join=%+v", participation)
+	}
+	if _, err = r.ExtendHold(context.Background(), playerID, participation.ID, t0.Add(time.Minute)); !errors.Is(err, ErrNoHold) {
+		t.Fatalf("report without hold error=%v, want ErrNoHold", err)
+	}
+	if _, err = r.ExtendHold(context.Background(), "9d000000-0000-4000-8000-000000000001", participation.ID, t0.Add(time.Minute)); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("other player error=%v, want ErrForbidden", err)
+	}
+	if _, err = r.ExtendHold(context.Background(), playerID, "9e000000-0000-4000-8000-000000000001", t0.Add(time.Minute)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown participation error=%v, want ErrNotFound", err)
+	}
+	stored, err := r.Participation(context.Background(), participation.ID)
+	if err != nil || stored.Status != ParticipationJoined {
+		t.Fatalf("stored=%+v error=%v", stored, err)
+	}
+}
+
 func TestLateAcknowledgementNeverRestoresParticipation(t *testing.T) {
 	r := integrationRepo(t)
 	t0 := time.Now().UTC()

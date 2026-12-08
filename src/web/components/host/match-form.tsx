@@ -10,7 +10,16 @@ import { TextLink } from "@/components/form/text-link";
 import { useCheckedAction } from "@/components/form/use-checked-action";
 import { Button } from "@/components/ui/button";
 import { useIdempotencyKey } from "@/lib/actions/idempotency";
-import { CAPACITY_MAX, CAPACITY_MIN, readDraft, readPublishedUpdate, TEXT_MAX, TITLE_MAX } from "@/lib/matches/authoring";
+import {
+  CAPACITY_MAX,
+  CAPACITY_MIN,
+  INSTRUCTIONS_MAX,
+  readDraft,
+  readPublishedUpdate,
+  RECIPIENT_MAX,
+  TEXT_MAX,
+  TITLE_MAX,
+} from "@/lib/matches/authoring";
 import { FORMATS, PLAY_STYLES, SKILL_LEVELS, type Option } from "@/lib/players/labels";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +41,11 @@ export type DraftValues = {
   hostPlays: boolean;
   rules: string;
   courtAttested: boolean;
+  /** Money (F8), in đồng as typed; "" or "0" is free. */
+  fee: string;
+  deposit: string;
+  paymentRecipient: string;
+  paymentInstructions: string;
 };
 
 export const EMPTY_DRAFT: DraftValues = {
@@ -50,6 +64,10 @@ export const EMPTY_DRAFT: DraftValues = {
   hostPlays: true,
   rules: "",
   courtAttested: false,
+  fee: "0",
+  deposit: "0",
+  paymentRecipient: "",
+  paymentInstructions: "",
 };
 
 /** Written for the Host: what each way of joining means for the people who ask (backend Join). */
@@ -205,6 +223,54 @@ export function DraftForm({
         <Check name="hostPlays" defaultChecked={values.hostPlays} label="Tôi cũng chơi trong kèo này">
           Bạn giữ một chỗ trong số người tối đa ngay khi đăng kèo.
         </Check>
+      </Group>
+
+      <Group title="Phí và chuyển khoản">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            label="Phí mỗi người"
+            name="fee"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1000}
+            defaultValue={values.fee}
+            hint="Số đồng mỗi người trả. Để 0 nếu kèo miễn phí."
+            error={errors.fee}
+          />
+          <TextField
+            label="Tiền cọc khi tham gia"
+            name="deposit"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1000}
+            defaultValue={values.deposit}
+            hint="Phần phí chuyển ngay khi tham gia; chỗ được giữ 30 phút để chuyển. Để 0 nếu chỉ thu phí trước giờ chơi."
+            error={errors.deposit}
+          />
+        </div>
+        <TextField
+          label="Tài khoản nhận tiền"
+          name="paymentRecipient"
+          maxLength={RECIPIENT_MAX}
+          autoComplete="off"
+          defaultValue={values.paymentRecipient}
+          hint="Ngân hàng, số tài khoản và tên chủ tài khoản. Chỉ người đã tham gia kèo thấy."
+          error={errors.paymentRecipient}
+        />
+        <TextAreaField
+          label="Hướng dẫn chuyển khoản"
+          name="paymentInstructions"
+          rows={3}
+          maxLength={INSTRUCTIONS_MAX}
+          defaultValue={values.paymentInstructions}
+          hint="Nội dung chuyển khoản cần ghi, và bạn xác nhận tiền vào lúc nào."
+          error={errors.paymentInstructions}
+        />
+        <p className="text-sm leading-relaxed text-pretty text-ink-muted">
+          Người chơi chuyển khoản thẳng cho bạn, ngoài Badminton Hub. Bạn xác nhận từng khoản nhận được; sau khi đăng, phí và cọc không đổi được.
+        </p>
       </Group>
 
       <Group title="Luật kèo">

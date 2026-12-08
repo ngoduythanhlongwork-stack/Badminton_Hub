@@ -1999,6 +1999,77 @@
         }
       }
     },
+    "/api/v1/me/transfer-reports": {
+      "get": {
+        "operationId": "listPayeeTransferReports",
+        "summary": "Transfer reports the caller is owed money for",
+        "description": "Transfer reports on payment obligations where the caller is the payee (the Host), so the Host can acknowledge them or mark them not found without opening each participant's ledger. Newest first by createdAt, then id. A player never sees their own outgoing reports here. An invalid status, matchId or limit answers 400 invalid_filter.",
+        "tags": [
+          "payments"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Report status to list.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SUBMITTED",
+                "ACKNOWLEDGED",
+                "NOT_FOUND",
+                "DISPUTED"
+              ],
+              "default": "SUBMITTED"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "query",
+            "required": false,
+            "description": "Only reports for this match.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeTransferReportList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/refunds": {
       "get": {
         "operationId": "listRefunds",
@@ -4052,6 +4123,10 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "paymentInstruction": {
+            "$ref": "#/components/schemas/PaymentInstruction",
+            "description": "Present only when the caller is this match's Host and the match has a payment recipient or instructions: on create, draft update, publish, published update, cancel and GET /matches/{matchID}. Omitted for everyone else, including guests and joined players (they read it from their payment obligations), and never present in lists (GET /matches) or recommendations."
           }
         },
         "required": [
@@ -4513,6 +4588,109 @@
           "createdAt"
         ]
       },
+      "PayeeTransferReport": {
+        "description": "A transfer report seen by the Host who is owed the money, with the facts of its obligation.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "obligationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "claimedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "evidenceRef": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBMITTED",
+              "ACKNOWLEDGED",
+              "NOT_FOUND",
+              "DISPUTED"
+            ]
+          },
+          "resolutionReason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "participationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account id of the player who reported the transfer and owes the obligation."
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "MATCH_DEPOSIT",
+              "MATCH_PAYMENT"
+            ]
+          },
+          "obligationAmountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Amount owed by the obligation; amountMinor is what the player says they sent."
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "obligationId",
+          "amountMinor",
+          "claimedAt",
+          "reference",
+          "evidenceRef",
+          "status",
+          "resolutionReason",
+          "createdAt",
+          "participationId",
+          "matchId",
+          "payerId",
+          "purpose",
+          "obligationAmountMinor",
+          "currency"
+        ]
+      },
+      "PayeeTransferReportList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayeeTransferReport"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "Receipt": {
         "type": "object",
         "properties": {
@@ -4571,6 +4749,24 @@
           "matchId": {
             "type": "string",
             "format": "uuid"
+          },
+          "payerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account id of the player who paid and is owed this refund."
+          },
+          "payeeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account id of the Host who received the money and must send this refund."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "PAYER",
+              "PAYEE"
+            ],
+            "description": "The caller's side of this refund. PAYER: the caller is the player who paid and is owed the refund (confirms or disputes it once the Host reports it sent). PAYEE: the caller is the Host who received the money and must send it back (reports it as sent)."
           },
           "amountMinor": {
             "type": "integer",
@@ -4637,6 +4833,9 @@
           "id",
           "participationId",
           "matchId",
+          "payerId",
+          "payeeId",
+          "role",
           "amountMinor",
           "currency",
           "sourceKind",

@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/netip"
 	"testing"
 	"time"
 
+	"badmintonhub/internal/modules/matches"
 	"badmintonhub/internal/modules/players"
 )
 
@@ -59,5 +62,55 @@ func TestMaintenanceRunsImmediatelyAndStops(t *testing.T) {
 	}
 	if err := worker.Stop(time.Second); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// holdRepository fakes only ExtendHold; every other repository method is left
+// nil and would panic if the adapter ever called it.
+type holdRepository struct {
+	matches.Repository
+	matches.R2Repository
+	err error
+}
+
+func (r holdRepository) ExtendHold(context.Context, string, string, time.Time) (matches.Participation, error) {
+	return matches.Participation{}, r.err
+}
+
+type nilMatchContracts struct {
+	matches.PublishEligibility
+	matches.JoinEligibility
+	matches.VenueCatalog
+}
+
+// The transfer-reported outbox message retries until it is dead-lettered when
+// the adapter returns an error, so only outcomes that will never change on a
+// retry may be swallowed: an expired hold, and a participation that never had
+// a hold (a match with a fee but no deposit). An unknown participation or a
+// database failure must still surface.
+func TestApplyTransferReportSwallowsOnlyPermanentHoldOutcomes(t *testing.T) {
+	failure := errors.New("database unavailable")
+	for _, tc := range []struct {
+		name    string
+		repoErr error
+		want    error
+	}{
+		{"applied", nil, nil},
+		{"hold expired", matches.ErrHoldExpired, nil},
+		{"no hold for a fee-only match", fmt.Errorf("extend: %w", matches.ErrNoHold), nil},
+		{"unknown participation", matches.ErrNotFound, matches.ErrNotFound},
+		{"database failure", failure, failure},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			contracts := nilMatchContracts{}
+			service, err := matches.NewService(holdRepository{err: tc.repoErr}, contracts, contracts, contracts, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := matchSettlement{matches: service}.ApplyTransferReport(context.Background(), "player", "participation", time.Now())
+			if !errors.Is(got, tc.want) || (tc.want == nil && got != nil) {
+				t.Fatalf("error=%v, want %v", got, tc.want)
+			}
+		})
 	}
 }

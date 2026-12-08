@@ -414,6 +414,23 @@ func (r *PostgresRepository) loadHold(ctx context.Context, q rowQuerier, p *Part
 	return err
 }
 
+// missingHoldError tells an unknown participation (ErrNotFound) apart from one
+// that exists without a hold (ErrNoHold), after the hold join found no row.
+func missingHoldError(ctx context.Context, q rowQuerier, player, participationID string) error {
+	var owner string
+	err := q.QueryRow(ctx, `SELECT player_id FROM matches.participations WHERE id=$1`, participationID).Scan(&owner)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return ErrNotFound
+	case err != nil:
+		return err
+	case owner != player:
+		return ErrForbidden
+	default:
+		return ErrNoHold
+	}
+}
+
 func (r *PostgresRepository) ExtendHold(ctx context.Context, player, participationID string, now time.Time) (Participation, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -426,7 +443,7 @@ func (r *PostgresRepository) ExtendHold(ctx context.Context, player, participati
 	err = tx.QueryRow(ctx, `SELECT p.id,p.match_id,p.player_id,p.status,p.decision_reason,p.created_at,p.updated_at,h.id,h.participation_id,h.status,h.expires_at,h.transfer_reported_at,m.start_at,m.end_at,m.capacity,m.status FROM matches.participations p JOIN matches.holds h ON h.participation_id=p.id JOIN matches.matches m ON m.id=p.match_id WHERE p.id=$1 FOR UPDATE OF m,p,h`, participationID).Scan(&p.ID, &p.MatchID, &p.PlayerID, &p.Status, &p.DecisionReason, &p.CreatedAt, &p.UpdatedAt, &hold.ID, &hold.ParticipationID, &hold.Status, &hold.ExpiresAt, &hold.TransferReportedAt, &m.StartAt, &m.EndAt, &m.Capacity, &m.Status)
 	m.ID = p.MatchID
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Participation{}, ErrNotFound
+		return Participation{}, missingHoldError(ctx, tx, player, participationID)
 	}
 	if err != nil {
 		return Participation{}, err

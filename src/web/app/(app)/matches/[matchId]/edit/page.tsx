@@ -37,6 +37,11 @@ function draftValues(match: Match): DraftValues {
     hostPlays: match.hostPlays,
     rules: match.rules,
     courtAttested: match.courtAttestation.attested,
+    fee: String(match.feeMinor),
+    deposit: String(match.depositMinor),
+    // Only the Host gets these back from the API (F8), which is who edits a draft.
+    paymentRecipient: match.paymentInstruction?.recipient ?? "",
+    paymentInstructions: match.paymentInstruction?.instructions ?? "",
   };
 }
 

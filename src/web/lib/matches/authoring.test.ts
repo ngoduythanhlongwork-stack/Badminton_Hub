@@ -107,6 +107,30 @@ describe("readDraft", () => {
   test("not playing leaves the Host out of the places", () => {
     expect(readDraft(form({ hostPlays: null }), VN, NOW).request?.hostPlays).toBe(false);
   });
+  test("a paid match carries its fee, deposit and where to send the money", () => {
+    const { request, errors } = readDraft(
+      form({ fee: "80.000", deposit: "30000", paymentRecipient: "Ngân hàng Demo · 0000", paymentInstructions: "Ghi tên bạn" }),
+      VN,
+      NOW,
+    );
+    expect(errors).toEqual({});
+    expect(request).toMatchObject({ feeMinor: 80000, depositMinor: 30000, paymentRecipient: "Ngân hàng Demo · 0000", paymentInstructions: "Ghi tên bạn" });
+  });
+
+  test("a deposit cannot exceed the fee: the player would be asked for more than the match costs", () => {
+    expect(readDraft(form({ fee: "50000", deposit: "60000", paymentRecipient: "x", paymentInstructions: "y" }), VN, NOW).errors.deposit).toBeDefined();
+  });
+
+  test("a fee without payment details is refused even with no deposit: the player must know where to pay", () => {
+    const { errors } = readDraft(form({ fee: "80000", deposit: "0" }), VN, NOW);
+    expect(Object.keys(errors).sort()).toEqual(["paymentInstructions", "paymentRecipient"]);
+  });
+
+  test("a free match drops payment details typed before the fee went back to 0", () => {
+    const { request } = readDraft(form({ fee: "0", paymentRecipient: "Ngân hàng Demo", paymentInstructions: "Ghi tên" }), VN, NOW);
+    expect(request?.feeMinor).toBe(0);
+    expect(request).not.toHaveProperty("paymentRecipient");
+  });
 });
 
 describe("readPublishedUpdate", () => {

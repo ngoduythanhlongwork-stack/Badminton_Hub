@@ -84,6 +84,11 @@ func TestMalformedInputNeverReturns500(t *testing.T) {
 		{http.MethodGet, "/admin/moderation/cases?cursor=abc", admin.AccessToken, http.StatusBadRequest, "validation_failed"},
 		{http.MethodGet, "/admin/venues?cursor=abc", admin.AccessToken, http.StatusBadRequest, "validation_failed"},
 		{http.MethodGet, "/admin/organizer-applications?cursor=abc", admin.AccessToken, http.StatusBadRequest, "validation_failed"},
+		{http.MethodGet, "/me/transfer-reports?limit=0", host.AccessToken, http.StatusBadRequest, "invalid_filter"},
+		{http.MethodGet, "/me/transfer-reports?limit=101", host.AccessToken, http.StatusBadRequest, "invalid_filter"},
+		{http.MethodGet, "/me/transfer-reports?limit=abc", host.AccessToken, http.StatusBadRequest, "invalid_filter"},
+		{http.MethodGet, "/me/transfer-reports?status=PAID", host.AccessToken, http.StatusBadRequest, "invalid_filter"},
+		{http.MethodGet, "/me/transfer-reports?matchId=not-a-uuid", host.AccessToken, http.StatusBadRequest, "invalid_filter"},
 	} {
 		status, code := malformedRequest(t, tc.method, base+tc.path, tc.token)
 		if status >= 500 || status != tc.wantStatus || code != tc.wantCode {

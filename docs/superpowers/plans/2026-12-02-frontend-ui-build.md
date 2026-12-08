@@ -438,9 +438,20 @@ Helper Admin: `e2e/support/admin.ts` → `createAdmin(): Promise<Session>` đăn
 - `/refunds`: Host báo đã hoàn → người chơi xác nhận đã nhận hoặc khiếu nại.
 - Chưa có upload ảnh bằng chứng: chỉ nhập mã tham chiếu giao dịch dạng chữ.
 
-- [ ] **Step 1: Viết `e2e/paid.spec.ts` (fail)** — tham gia kèo có phí → thấy số tiền, đồng hồ giữ chỗ; báo chuyển khoản → trạng thái "Chờ Host xác nhận", đồng hồ kéo dài; gửi báo cáo hai lần với cùng thao tác → server ghi một báo cáo; Host xác nhận → người chơi thấy đã được xác nhận; Host báo không thấy → người chơi thấy hướng dẫn tiếp theo; Host hủy kèo → khoản hoàn xuất hiện ở `/refunds`, Host báo đã hoàn, người chơi xác nhận.
-- [ ] **Step 2–3: Design Loop** (luồng: "chuyển khoản giữ chỗ", "xác nhận tiền của Host", "hoàn tiền"). Ở bước `clarify` rà riêng mọi câu chữ về tiền.
-- [ ] **Step 4: `/impeccable extract`** rồi commit — `git commit -am "feat(web): add manual transfer, confirmation and refund flows"`
+- [x] **Step 1: Viết `e2e/paid.spec.ts` (fail)** — tham gia kèo có phí → thấy số tiền, đồng hồ giữ chỗ; báo chuyển khoản → trạng thái "Chờ Host xác nhận", đồng hồ kéo dài; gửi báo cáo hai lần với cùng thao tác → server ghi một báo cáo; Host xác nhận → người chơi thấy đã được xác nhận; Host báo không thấy → người chơi thấy hướng dẫn tiếp theo; Host hủy kèo → khoản hoàn xuất hiện ở `/refunds`, Host báo đã hoàn, người chơi xác nhận.
+- [x] **Step 2–3: Design Loop** (luồng: "chuyển khoản giữ chỗ", "xác nhận tiền của Host", "hoàn tiền"). Ở bước `clarify` rà riêng mọi câu chữ về tiền.
+- [x] **Step 4: `/impeccable extract`** rồi commit — `git commit -am "feat(web): add manual transfer, confirmation and refund flows"`
+
+**Lệch so với kế hoạch (2026-12-08):**
+- Backend thêm hai chỗ nhỏ (người dùng chọn): `GET /me/transfer-reports` (Host xem các lần báo chuyển đang chờ, lọc theo kèo) và `role`, `payerId`, `payeeId` trong `Refund`; response của kèo có `paymentInstruction` (người nhận, hướng dẫn) chỉ khi người xem là Host; người chơi đọc nó từ nghĩa vụ của mình, nơi backend đã chép sẵn. OpenAPI và `schema.d.ts` cập nhật theo.
+- Kèo có phí mà không cọc (người dùng chọn "cho phép, nói rõ"): người chơi vào kèo ngay và chuyển phí trước giờ chơi; join panel và trang kèo nói điều này trước khi bấm. Form tạo kèo bắt buộc người nhận và hướng dẫn khi phí > 0; cọc không được lớn hơn phí. Trạng thái "kèo có phí, chưa thể tham gia trên web" của F6 bỏ đi (join.spec TC6 cập nhật).
+- Ngay sau khi tham gia, API chưa ghi nghĩa vụ (outbox) nên ledger trả 404: link "Chuyển khoản" mang `?match=`, trang thanh toán kiểm tra lượt đó thuộc người xem rồi hiện "Đang chuẩn bị…" và tự tải lại.
+- Hết giờ giữ chỗ (30 phút) không có trong E2E; countdown có unit test và sau khi hết giờ tải lại tối đa 12 lần rồi nhờ người dùng tải lại trang.
+- "Chưa nhận được" khoản hoàn chỉ được ghi lại: backend không có bước tiếp theo, không thông báo, không có Admin xử lý. Màn hình nói thẳng điều này, không dùng chữ "khiếu nại".
+- Critique A (khoảng 26/40, 1 P0): P0 là câu trả lời một chạm không hoàn tác được (API không có lệnh sửa hay hủy xác nhận đã nhận). Đã sửa: "Đã nhận tiền" và "Đã nhận được tiền" mở panel xác nhận, số tiền điền sẵn và đọc lại dạng tiền ("= 30.000 ₫"), hai panel loại trừ nhau. P1 đã sửa: khoản hoàn ghi mã giao dịch người chơi đã dùng (để Host biết chuyển lại cho ai); khối giữ chỗ không mâu thuẫn với trạng thái "không thấy tiền"; dải "Chuyển khoản" đầu trang trên điện thoại; câu chữ về tranh chấp không hứa quá; sao chép số tài khoản; form tiền phí chỉ mở sau khi Host xác nhận cọc.
+- Critique B (15/20 theo audit; axe 0, detector 0): đã sửa `/payments` hiện số cọc còn thiếu thay vì cả khoản; điều khoản phí riêng cho kèo cần duyệt; cảnh báo khi Host xác nhận tiền của người không còn giữ chỗ (cọc sẽ thành khoản hoàn LATE_MONEY), các lần báo đó vẫn hiện trong nhóm "Đã rời" (mở sẵn); lời hủy tham gia theo số Host đã xác nhận; countdown có giới hạn; một ledger lỗi không làm hỏng cả trang. Còn lại: nút `sm` cao 40px (giữ theo hệ nút hiện có).
+- Lỗ hổng backend ghi vào backlog: xác nhận đã nhận không kiểm tra nghĩa vụ đã bị hủy (`CANCELLED`).
+- TDD: spec viết trước, lần chạy đầu sau khi dựng màn hình (như F7). Kết quả: paid.spec 14/14, toàn bộ E2E 106/106, vitest 200/200.
 
 ---
 
