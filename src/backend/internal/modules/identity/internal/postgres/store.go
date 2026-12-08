@@ -64,6 +64,16 @@ func (s *Store) AccountByID(ctx context.Context, accountID string) (application.
 	return accountByID(ctx, s.pool, accountID)
 }
 
+func (s *Store) AccountCreatedAt(ctx context.Context, accountID string) (application.Account, time.Time, error) {
+	var a application.Account
+	var createdAt time.Time
+	err := s.pool.QueryRow(ctx, `SELECT id,email,state,email_verified_at,created_at FROM identity.accounts WHERE id=$1`, accountID).Scan(&a.ID, &a.Email, &a.State, &a.EmailVerifiedAt, &createdAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return application.Account{}, time.Time{}, application.ErrNotFound
+	}
+	return a, createdAt, err
+}
+
 type querier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }

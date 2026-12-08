@@ -47,6 +47,42 @@ func paymentCopy(kind string) (string, string) {
 	}
 }
 
+// Copy for MODERATION_DECIDED. It is the same for the reporter and the target
+// and never carries the decision: the inbox shows only that something changed,
+// and the case itself is read on /reports.
+const (
+	moderationDecidedTitle = "Admin đã xử lý một báo cáo liên quan đến bạn"
+	moderationDecidedBody  = "Xem kết quả và thời hạn kháng nghị trong mục Báo cáo."
+	moderationDecidedPath  = "/reports"
+)
+
+// ModerationDecidedHandler consumes moderation.case-decided and notifies the
+// reporter and, when there is one, the target of the case.
+func (s *Service) ModerationDecidedHandler() outbox.Handler {
+	type caseDecided struct {
+		EventID       string    `json:"eventId"`
+		ReporterID    string    `json:"reporterId"`
+		TargetActorID string    `json:"targetActorId"`
+		OccurredAt    time.Time `json:"occurredAt"`
+	}
+	return func(ctx context.Context, message outbox.Message) error {
+		var payload caseDecided
+		if err := json.Unmarshal(message.Payload, &payload); err != nil {
+			return errors.New("decode moderation decided event")
+		}
+		recipients := []string{payload.ReporterID}
+		if payload.TargetActorID != "" && payload.TargetActorID != payload.ReporterID {
+			recipients = append(recipients, payload.TargetActorID)
+		}
+		for _, recipient := range recipients {
+			if err := s.create(ctx, payload.EventID, 1, recipient, "MODERATION_DECIDED", moderationDecidedTitle, moderationDecidedBody, moderationDecidedPath, payload.OccurredAt, nil, true); err != nil {
+				return fmt.Errorf("notifying moderation decision: %w", err)
+			}
+		}
+		return nil
+	}
+}
+
 func (s *Service) JoinedHandler() outbox.Handler {
 	return func(ctx context.Context, message outbox.Message) error {
 		var payload event

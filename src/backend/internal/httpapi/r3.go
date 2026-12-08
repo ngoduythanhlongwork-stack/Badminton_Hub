@@ -20,6 +20,7 @@ func (routes R1Routes) registerR3(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/matches/{matchID}/room/messages", routes.auth(http.HandlerFunc(routes.sendRoomMessage)))
 	mux.Handle("POST /api/v1/moderation/reports", routes.auth(http.HandlerFunc(routes.reportAbuse)))
 	mux.Handle("GET /api/v1/me/blocks", routes.auth(http.HandlerFunc(routes.listBlocks)))
+	mux.Handle("GET /api/v1/me/moderation/cases", routes.auth(http.HandlerFunc(routes.listMyModerationCases)))
 	mux.Handle("PUT /api/v1/me/blocks/{accountID}", routes.auth(http.HandlerFunc(routes.blockAccount)))
 	mux.Handle("DELETE /api/v1/me/blocks/{accountID}", routes.auth(http.HandlerFunc(routes.unblockAccount)))
 	mux.Handle("GET /api/v1/admin/moderation/cases", routes.auth(http.HandlerFunc(routes.listCases)))
@@ -176,7 +177,34 @@ func (routes R1Routes) caseDetail(w http.ResponseWriter, r *http.Request) {
 	for _, entry := range detail.Audit {
 		audit = append(audit, map[string]any{"actorId": entry.ActorID, "action": entry.Action, "beforeState": entry.BeforeState, "afterState": entry.AfterState, "reason": entry.Reason, "createdAt": entry.CreatedAt})
 	}
-	writeJSON(w, map[string]any{"case": detail.Case, "audit": audit})
+	writeJSON(w, map[string]any{"case": detail.Case, "audit": audit, "subject": routes.caseSubject(r, detail.Case)})
+}
+
+// caseSubject previews the reported subject. A missing subject, or one that
+// cannot be read right now, is null: the case itself must still be reviewable.
+func (routes R1Routes) caseSubject(r *http.Request, c moderation.Case) any {
+	if routes.CaseSubjects == nil {
+		return nil
+	}
+	subject, err := routes.CaseSubjects.CaseSubject(r.Context(), c.SubjectType, c.SubjectID)
+	if err != nil {
+		routes.logger().Warn("moderation case subject preview unavailable", "request_id", RequestID(r.Context()), "case_id", c.ID, "subject_type", c.SubjectType, "error", err.Error())
+		return nil
+	}
+	return subject
+}
+func (routes R1Routes) listMyModerationCases(w http.ResponseWriter, r *http.Request) {
+	p, _ := PrincipalFromContext(r.Context())
+	limit, ok := pageLimit(w, r)
+	if !ok {
+		return
+	}
+	page, e := routes.Moderation.MyCases(r.Context(), p.AccountID, limit, r.URL.Query().Get("cursor"))
+	if e != nil {
+		routes.writeDomainError(w, r, e)
+		return
+	}
+	writeJSON(w, map[string]any{"items": page.Items, "nextCursor": page.NextCursor})
 }
 func (routes R1Routes) assignCase(w http.ResponseWriter, r *http.Request) {
 	p, _ := PrincipalFromContext(r.Context())
@@ -222,7 +250,8 @@ func (routes R1Routes) appealCase(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, e)
 		return
 	}
-	writeJSON(w, c)
+	// The appellant's own view, never the admin's: a target must not learn who reported them.
+	writeJSON(w, moderation.ViewAfterAppeal(c, p.AccountID))
 }
 func (routes R1Routes) requireAdmin(w http.ResponseWriter, r *http.Request, accountID string) bool {
 	ok, e := routes.Identity.HasPermission(r.Context(), identity.PermissionQuery{AccountID: accountID, Permission: identity.PermissionAccountManage, ScopeType: "GLOBAL"})

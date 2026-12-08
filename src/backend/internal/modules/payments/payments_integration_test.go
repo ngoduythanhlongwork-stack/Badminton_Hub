@@ -334,3 +334,47 @@ func TestCancellationRefundRequiresPlayerConfirmation(t *testing.T) {
 		t.Fatalf("confirmed=%+v error=%v", refund, err)
 	}
 }
+
+// A PAYMENT moderation case names a record id without saying which table it is
+// in; the preview must find obligations, transfer reports and refunds alike and
+// say which one it found.
+func TestPaymentSubjectIdentifiesEachRecordKind(t *testing.T) {
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	service, settlement := integrationService(t, now)
+	settlement.joined = false
+	event := PaymentRequiredEvent{EventID: "pay-event-subject", ParticipationID: "64000000-0000-4000-8000-000000000001", MatchID: "65000000-0000-4000-8000-000000000001", PayerID: "66000000-0000-4000-8000-000000000001", PayeeID: "67000000-0000-4000-8000-000000000001", FeeMinor: 30_000, DepositMinor: 30_000, Currency: "VND", PaymentRecipient: "Host", PaymentInstructions: "Chuyển khoản", PolicyVersion: "MVP-2026-10-D15", InstructionVersion: 1, HoldExpiresAt: now.Add(30 * time.Minute), MatchStartAt: now.Add(time.Hour), OccurredAt: now}
+	deliverPaymentRequired(t, service, event)
+	obligations, err := service.Obligations(ctx, event.PayerID, event.ParticipationID)
+	if err != nil || len(obligations) == 0 {
+		t.Fatalf("obligations=%+v err=%v", obligations, err)
+	}
+	report, err := service.ReportTransfer(ctx, ReportTransferRequest{ActorID: event.PayerID, ObligationID: obligations[0].ID, IdempotencyKey: "subject-report", AmountMinor: 25_000, ClaimedAt: now, Reference: "SUBJ"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.Acknowledge(ctx, AcknowledgeRequest{ActorID: event.PayeeID, ReportID: report.ID, IdempotencyKey: "subject-ack", AmountReceivedMinor: 25_000}); err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(map[string]any{"eventId": "deposit-satisfied:" + obligations[0].ID, "participationId": event.ParticipationID, "hostId": event.PayeeID, "occurredAt": now.Add(31 * time.Minute)})
+	if err = service.DepositSatisfiedHandler()(ctx, outbox.Message{Payload: payload}); err != nil {
+		t.Fatal(err)
+	}
+	refunds, err := service.Refunds(ctx, event.PayerID)
+	if err != nil || len(refunds) != 1 {
+		t.Fatalf("refunds=%+v err=%v", refunds, err)
+	}
+	for id, want := range map[string]PaymentSummary{
+		obligations[0].ID: {Record: RecordObligation, AmountMinor: obligations[0].AmountMinor, Currency: "VND", MatchID: event.MatchID},
+		report.ID:         {Record: RecordTransferReport, AmountMinor: 25_000, Currency: "VND", Status: "ACKNOWLEDGED", MatchID: event.MatchID},
+		refunds[0].ID:     {Record: RecordRefund, AmountMinor: refunds[0].AmountMinor, Currency: "VND", Status: refunds[0].Status, MatchID: event.MatchID},
+	} {
+		got, err := service.PaymentSubject(ctx, id)
+		if err != nil || got.Record != want.Record || got.AmountMinor != want.AmountMinor || got.Currency != want.Currency || got.MatchID != want.MatchID || got.Status == "" || (want.Status != "" && got.Status != want.Status) {
+			t.Errorf("%s: got %+v err=%v, want %+v", want.Record, got, err, want)
+		}
+	}
+	if _, err = service.PaymentSubject(ctx, "68000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown id err=%v, want ErrNotFound", err)
+	}
+}

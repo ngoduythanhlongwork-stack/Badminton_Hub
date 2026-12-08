@@ -19,6 +19,7 @@ var (
 	ErrForbidden = errors.New("room action forbidden")
 	ErrInvalid   = errors.New("invalid room message")
 	ErrConflict  = errors.New("room command conflict")
+	ErrNotFound  = errors.New("room message not found")
 )
 
 type Access struct {
@@ -164,4 +165,25 @@ func (s *Service) byID(ctx context.Context, q rowQuerier, messageID string) (Mes
 	var m Message
 	err := q.QueryRow(ctx, `SELECT id,match_id,sender_id,body,created_at FROM communication.messages WHERE id=$1`, messageID).Scan(&m.ID, &m.MatchID, &m.SenderID, &m.Body, &m.CreatedAt)
 	return m, err
+}
+
+// MessageSummary is a read-only view of one message, hidden or visible, for an
+// admin reviewing a report about it. It bypasses room access on purpose: the
+// caller must already be authorized to review moderation cases.
+type MessageSummary struct {
+	ID, MatchID, SenderID, Body, ModerationState string
+	CreatedAt                                    time.Time
+}
+
+// MessageSummary returns ErrNotFound for an unknown message.
+func (s *Service) MessageSummary(ctx context.Context, messageID string) (MessageSummary, error) {
+	var m MessageSummary
+	err := s.pool.QueryRow(ctx, `SELECT id::text,match_id::text,sender_id::text,body,moderation_state,created_at FROM communication.messages WHERE id=$1`, messageID).Scan(&m.ID, &m.MatchID, &m.SenderID, &m.Body, &m.ModerationState, &m.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MessageSummary{}, ErrNotFound
+	}
+	if err != nil {
+		return MessageSummary{}, fmt.Errorf("reading message summary: %w", err)
+	}
+	return m, nil
 }
