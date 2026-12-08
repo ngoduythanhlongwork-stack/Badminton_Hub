@@ -209,6 +209,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My play badges
+         * @description All four badges in a fixed order (FIRST_MATCH, PRESENT_10, NEW_PARTNERS, STEADY_HOST), earned or not, with progress.
+         */
+        get: operations["myBadges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/players/{playerID}": {
         parameters: {
             query?: never;
@@ -218,6 +238,26 @@ export interface paths {
         };
         /** Public player profile */
         get: operations["publicPlayer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/players/{playerID}/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public play badges
+         * @description Only earned badges, and an empty list unless the player turned badgesPublic on. Unknown or unfinished players are 404, like GET /players/{playerID}.
+         */
+        get: operations["publicPlayerBadges"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1310,7 +1350,11 @@ export interface components {
             accountId: string;
             status: components["schemas"]["OnboardingStatus"];
             displayName: string | null;
-            avatarUrl: string | null;
+            /**
+             * @description A preset code or null. A stored value that is not a preset reads as null.
+             * @enum {string|null}
+             */
+            avatarUrl: "preset:racket" | "preset:shuttle" | "preset:net" | "preset:service-box" | "preset:flight" | "preset:smash" | "preset:shoe" | "preset:scoreboard" | null;
             /** Format: date */
             dateOfBirth: string | null;
             /** @enum {string|null} */
@@ -1328,6 +1372,8 @@ export interface components {
             /** @enum {string} */
             reliability: "NEW" | "RELIABLE" | "GOOD" | "NEEDS_IMPROVEMENT";
             matchCount: number;
+            /** @description Whether other people see the player's earned badges. Default false. */
+            badgesPublic: boolean;
             /** Format: date-time */
             completedAt: string | null;
             /** Format: date-time */
@@ -1337,6 +1383,11 @@ export interface components {
             /** Format: uuid */
             accountId: string;
             displayName: string;
+            /**
+             * @description The player's preset avatar code, or null to show initials. A stored value that is not a preset reads as null.
+             * @enum {string|null}
+             */
+            avatar: "preset:racket" | "preset:shuttle" | "preset:net" | "preset:service-box" | "preset:flight" | "preset:smash" | "preset:shoe" | "preset:scoreboard" | null;
             /** @enum {string} */
             skillLevel: "BEGINNER" | "BEGINNER_PLUS" | "INTERMEDIATE" | "INTERMEDIATE_PLUS" | "ADVANCED" | "COMPETITIVE";
             /** @enum {string} */
@@ -1344,6 +1395,23 @@ export interface components {
             reliabilityScore: number | null;
             reliabilitySampleSize: number;
             matchCount: number;
+        };
+        /** @description A play badge (D-26), computed on read from attendance and match state. FIRST_MATCH: present (CHECKED_IN or COMPLETED) at 1 ended match. PRESENT_10: present at 10 distinct ended matches. NEW_PARTNERS: 10 distinct other people present at the same matches. STEADY_HOST: hosted 5 matches that reached COMPLETED. Targets are 1, 10, 10 and 5. */
+        Badge: {
+            /** @enum {string} */
+            code: "FIRST_MATCH" | "PRESENT_10" | "NEW_PARTNERS" | "STEADY_HOST";
+            earned: boolean;
+            /** @description Capped at target. */
+            progress: number;
+            target: number;
+            /**
+             * Format: date-time
+             * @description When the match that met the condition ended; null until earned.
+             */
+            earnedAt: string | null;
+        };
+        BadgeList: {
+            items: components["schemas"]["Badge"][];
         };
         /** @enum {string} */
         VenueStatus: "DRAFT" | "PUBLISHED" | "HIDDEN";
@@ -2001,10 +2069,14 @@ export interface components {
         ReasonRequest: {
             reason: string;
         };
-        /** @description A full draft snapshot: a field that is omitted or null is cleared. */
+        /** @description A full draft snapshot: a field that is omitted or null is cleared, except badgesPublic, which omitted or null leaves unchanged. */
         OnboardingRequest: {
             displayName?: string | null;
-            avatarUrl?: string | null;
+            /**
+             * @description D-27: one of the eight drawn presets, or null. Any other value fails with validation_failed and error.details.field = "avatarUrl". An empty string is treated as null.
+             * @enum {string|null}
+             */
+            avatarUrl?: "preset:racket" | "preset:shuttle" | "preset:net" | "preset:service-box" | "preset:flight" | "preset:smash" | "preset:shoe" | "preset:scoreboard" | null;
             /** Format: date */
             dateOfBirth?: string | null;
             /** @enum {string|null} */
@@ -2017,6 +2089,8 @@ export interface components {
             playStyles?: ("CASUAL" | "SOCIAL" | "TRAINING" | "COMPETITIVE")[] | null;
             usualPeriods?: ("MORNING" | "AFTERNOON" | "EVENING")[] | null;
             regularArea?: string | null;
+            /** @description Show earned badges on the public profile (D-26). Unlike the other fields, omitted or null keeps the current value. */
+            badgesPublic?: boolean | null;
         };
         OrganizerApplicationRequest: {
             reason: string;
@@ -2614,6 +2688,35 @@ export interface operations {
             };
         };
     };
+    myBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadgeList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     publicPlayer: {
         parameters: {
             query?: never;
@@ -2632,6 +2735,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicPlayer"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    publicPlayerBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playerID: components["parameters"]["playerID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadgeList"];
                 };
             };
             /** @description Error */

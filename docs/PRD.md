@@ -64,6 +64,8 @@ are eligible for the pilot. Initial skill is an estimate with confidence, not an
 
 Show badminton identity: level/rating, match count/history, reliability, preferred formats, style, and area. Rating may use an internal numeric scale while presenting understandable level bands.
 
+Revised 2026-12-08 (D-26, D-27): a player may pick one of eight drawn court avatars instead of initials (no photo upload), and earns four play badges (first match, present at 10 matches, played with 10 different people, Host who held 5 matches to completion). Badges reward behaviour that helps matches happen; there are no points, leaderboards, streaks or comparisons between players. Earned badges show on the public profile only when the player turns that on.
+
 ### E04 Venue discovery
 
 List and detail views include photos, address/map location, opening hours, amenities,
@@ -288,7 +290,7 @@ Home
 - Video analysis or livestream.
 - Advanced wallet.
 - Membership subscriptions.
-- Gamification.
+- Gamification beyond the four play badges of D-26: no points, leaderboards, streaks, levels-as-rewards or comparisons between players.
 - Complex league ranking.
 - In-app court booking, payment gateway callbacks, platform custody of money and automated settlement.
 - AI search beta, waitlist, QR check-in and push are outside the current specification baseline.

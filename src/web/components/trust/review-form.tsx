@@ -12,7 +12,7 @@ import { useIdempotencyKey } from "@/lib/actions/idempotency";
 import { readReview, REVIEW_TAGS, SCALE, SKILL_FEEDBACK } from "@/lib/trust/review";
 
 /** `level` is the level the player gave themselves, the yardstick of "so với hồ sơ"; null when unreadable. */
-export type ReviewTarget = { playerId: string; name: string; level?: string | null; reviewed: boolean };
+export type ReviewTarget = { playerId: string; name: string; level?: string | null; avatar?: string | null; reviewed: boolean };
 
 /*
  * "Đánh giá kèo" (plan F9): a block per player who was there, then two questions about the match,
@@ -126,7 +126,7 @@ function PlayerQuestions({ target, error }: { target: ReviewTarget; error?: stri
       <legend className="sr-only">{target.name}</legend>
       {/* The legend is for screen readers; this is the same name with its face. */}
       <div aria-hidden="true" className="flex items-center gap-3">
-        <PlayerAvatar name={target.name} size="sm" />
+        <PlayerAvatar name={target.name} avatar={target.avatar} size="sm" />
         <div className="min-w-0">
           <p className="font-semibold [overflow-wrap:anywhere] text-ink">{target.name}</p>
           {target.level && <p className="text-sm text-ink-muted">Hồ sơ: {target.level} · tự đánh giá</p>}
@@ -159,7 +159,7 @@ export function Reviewed({ target }: { target: ReviewTarget }) {
   return (
     <div role="group" aria-labelledby={id} className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card p-4">
       <p id={id} className="flex min-w-0 items-center gap-3 font-semibold [overflow-wrap:anywhere] text-ink">
-        <PlayerAvatar name={target.name} size="sm" />
+        <PlayerAvatar name={target.name} avatar={target.avatar} size="sm" />
         {target.name}
       </p>
       <p className="inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold text-court-deep">

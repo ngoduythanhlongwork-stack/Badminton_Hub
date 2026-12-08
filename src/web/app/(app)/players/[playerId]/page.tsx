@@ -5,7 +5,8 @@ import { TextLink } from "@/components/form/text-link";
 import { PlayerSummary } from "@/components/players/player-summary";
 import { BlockControls } from "@/components/trust/block-controls";
 import { ReportToggle } from "@/components/trust/report-toggle";
-import { getPublicPlayer } from "@/lib/players/current";
+import { getPublicBadges, getPublicPlayer } from "@/lib/players/current";
+import { BadgeSection } from "@/components/players/badges";
 import { blocks } from "@/lib/trust/data";
 import { isLiveSession } from "@/lib/session/options";
 import { getSession } from "@/lib/session/session";
@@ -29,7 +30,10 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
   const signedIn = isLiveSession(session);
   const own = signedIn && session.accountId === player.accountId;
   // An unreadable block list only costs the "Bỏ chặn" state: blocking again is harmless.
-  const blocked = signedIn && !own ? await blocks(player.accountId).catch(() => false) : false;
+  const [blocked, badges] = await Promise.all([
+    signedIn && !own ? blocks(player.accountId).catch(() => false) : false,
+    getPublicBadges(player.accountId),
+  ]);
   const query = await searchParams;
   const name = player.displayName;
   const done =
@@ -55,6 +59,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
           </p>
         </details>
       </div>
+      <BadgeSection own={false} badges={badges} />
       {own && (
         <p className="text-[0.9375rem] text-ink-muted">
           Đây là cách người khác thấy hồ sơ của bạn. <TextLink href="/profile">Về trang hồ sơ</TextLink>

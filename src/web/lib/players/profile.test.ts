@@ -27,6 +27,7 @@ function profile(overrides: Partial<OwnerProfile> = {}): OwnerProfile {
     playStyles: null,
     usualPeriods: null,
     regularArea: null,
+    badgesPublic: false,
     skillConfidence: "NEW",
     reliability: "NEW",
     matchCount: 0,
@@ -143,6 +144,27 @@ describe("step answers", () => {
     );
     expect(edit.errors).toEqual({});
     expect(edit.patch).not.toHaveProperty("dateOfBirth");
+  });
+
+  // The API keeps badgesPublic when it is left out (D-26), so an unticked box must be sent as false,
+  // or a player could never hide their badges again.
+  test("the editor always sends the badge choice, and only a known drawn avatar", () => {
+    const base: [string, string][] = [
+      ["displayName", "An"],
+      ["experience", "3_PLUS_YEARS"],
+      ["skillLevel", "ADVANCED"],
+      ["formats", "SINGLES"],
+      ["styles", "TRAINING"],
+      ["periods", "MORNING"],
+      ["area", "Quận 1"],
+    ];
+    expect(readProfileEdit(form(base), NOW).patch).toMatchObject({ avatarUrl: null, badgesPublic: false });
+    expect(readProfileEdit(form([...base, ["avatar", "preset:shoe"], ["badgesPublic", "on"]]), NOW).patch).toMatchObject({
+      avatarUrl: "preset:shoe",
+      badgesPublic: true,
+    });
+    // An unknown code (an old client, a hand-edited form) falls back to the initials instead of failing the save.
+    expect(readProfileEdit(form([...base, ["avatar", "https://example.com/me.png"]]), NOW).patch).toMatchObject({ avatarUrl: null });
   });
 });
 

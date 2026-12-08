@@ -39,6 +39,8 @@ type R1Routes struct {
 	// CaseSubjects previews what a moderation case points at; nil leaves the
 	// admin case detail's subject null.
 	CaseSubjects CaseSubjectResolver
+	// Badges serves play badges; nil makes the badge routes fail with 500.
+	Badges BadgeReader
 }
 
 func (routes R1Routes) Register(mux *http.ServeMux) {
@@ -58,6 +60,8 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 	mux.Handle("PUT /api/v1/me/onboarding", routes.auth(http.HandlerFunc(routes.saveOnboarding)))
 	mux.Handle("POST /api/v1/me/onboarding/complete", routes.auth(http.HandlerFunc(routes.completeOnboarding)))
 	mux.HandleFunc("GET /api/v1/players/{playerID}", routes.publicPlayer)
+	mux.HandleFunc("GET /api/v1/players/{playerID}/badges", routes.publicPlayerBadges)
+	mux.Handle("GET /api/v1/me/badges", routes.auth(http.HandlerFunc(routes.myBadges)))
 
 	mux.Handle("POST /api/v1/organizer-applications", routes.auth(http.HandlerFunc(routes.applyOrganizer)))
 	mux.Handle("POST /api/v1/admin/organizer-applications/{applicationID}/review", routes.auth(http.HandlerFunc(routes.reviewOrganizer)))
@@ -299,6 +303,7 @@ type onboardingRequest struct {
 	PlayStyles       []players.PlayStyle   `json:"playStyles"`
 	UsualPeriods     []players.UsualPeriod `json:"usualPeriods"`
 	RegularArea      *string               `json:"regularArea"`
+	BadgesPublic     *bool                 `json:"badgesPublic"`
 }
 
 func (routes R1Routes) getOnboarding(w http.ResponseWriter, r *http.Request) {
@@ -346,7 +351,7 @@ func (routes R1Routes) publicPlayer(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, map[string]any{"accountId": profile.AccountID, "displayName": profile.DisplayName, "skillLevel": profile.SkillLevel, "reliability": profile.Reliability, "reliabilityScore": profile.ReliabilityScore, "reliabilitySampleSize": profile.ReliabilitySampleSize, "matchCount": profile.MatchCount})
+	writeJSON(w, map[string]any{"accountId": profile.AccountID, "displayName": profile.DisplayName, "avatar": profile.Avatar, "skillLevel": profile.SkillLevel, "reliability": profile.Reliability, "reliabilityScore": profile.ReliabilityScore, "reliabilitySampleSize": profile.ReliabilitySampleSize, "matchCount": profile.MatchCount})
 }
 
 func (body onboardingRequest) draft() (players.Draft, error) {
@@ -358,7 +363,7 @@ func (body onboardingRequest) draft() (players.Draft, error) {
 		}
 		date = &parsed
 	}
-	return players.Draft{DisplayName: body.DisplayName, AvatarURL: body.AvatarURL, DateOfBirth: date, Gender: body.Gender, Experience: body.Experience, SkillLevel: body.SkillLevel, PreferredFormats: body.PreferredFormats, PlayStyles: body.PlayStyles, UsualPeriods: body.UsualPeriods, RegularArea: body.RegularArea}, nil
+	return players.Draft{DisplayName: body.DisplayName, AvatarURL: body.AvatarURL, DateOfBirth: date, Gender: body.Gender, Experience: body.Experience, SkillLevel: body.SkillLevel, PreferredFormats: body.PreferredFormats, PlayStyles: body.PlayStyles, UsualPeriods: body.UsualPeriods, RegularArea: body.RegularArea, BadgesPublic: body.BadgesPublic}, nil
 }
 
 func ownerProfileResponse(profile players.OwnerProfile) map[string]any {
@@ -373,7 +378,8 @@ func ownerProfileResponse(profile players.OwnerProfile) map[string]any {
 		"preferredFormats": profile.PreferredFormats, "playStyles": profile.PlayStyles,
 		"usualPeriods": profile.UsualPeriods, "regularArea": profile.RegularArea,
 		"skillConfidence": profile.SkillConfidence, "reliability": profile.Reliability,
-		"matchCount": profile.MatchCount, "completedAt": profile.CompletedAt, "updatedAt": profile.UpdatedAt,
+		"matchCount": profile.MatchCount, "badgesPublic": profile.BadgesPublic,
+		"completedAt": profile.CompletedAt, "updatedAt": profile.UpdatedAt,
 	}
 }
 
@@ -899,6 +905,7 @@ func parseOptionalInt64(r *http.Request, name string, target **int64) bool {
 
 func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, err error) {
 	status, code, message := http.StatusInternalServerError, "internal_error", "Đã xảy ra lỗi không mong đợi."
+	var details map[string]any
 	switch {
 	case errors.Is(err, identity.ErrInvalidCredentials):
 		status, code, message = http.StatusUnauthorized, "invalid_credentials", "Email hoặc mật khẩu không hợp lệ."
@@ -940,6 +947,10 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 		status, code, message = http.StatusForbidden, "review_not_allowed", "Chỉ người chơi đã được xác nhận có mặt mới được đánh giá."
 	case errors.Is(err, communication.ErrForbidden), errors.Is(err, moderation.ErrForbidden):
 		status, code, message = http.StatusForbidden, "forbidden", "Bạn không có quyền thực hiện thao tác này."
+	case errors.Is(err, players.ErrInvalidAvatar):
+		// Named so the profile form can mark the avatar picker.
+		status, code, message = http.StatusBadRequest, "validation_failed", "Hình đại diện phải là một trong các hình có sẵn."
+		details = map[string]any{"field": "avatarUrl"}
 	case errors.Is(err, identity.ErrInvalidInput), errors.Is(err, players.ErrInvalidProfile), errors.Is(err, venues.ErrInvalid), errors.Is(err, matches.ErrInvalid), errors.Is(err, payments.ErrInvalid), errors.Is(err, notifications.ErrInvalid), errors.Is(err, communication.ErrInvalid), errors.Is(err, moderation.ErrInvalid):
 		status, code, message = http.StatusBadRequest, "validation_failed", "Dữ liệu gửi lên không hợp lệ."
 	case isInvalidTextRepresentation(err):
@@ -954,7 +965,7 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 	default:
 		routes.logger().Error("unhandled domain error", "request_id", RequestID(r.Context()), "method", r.Method, "path", r.URL.Path, "error", err.Error())
 	}
-	WriteError(w, r, status, code, message)
+	writeErrorDetails(w, r, status, code, message, details)
 }
 
 // statusClientClosedRequest is the de-facto status for a request the client

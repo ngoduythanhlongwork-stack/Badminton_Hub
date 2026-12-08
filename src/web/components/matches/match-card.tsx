@@ -2,6 +2,7 @@ import { Check, MapPin, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import { feeText, levelRange, openSlots, reasonLabels, type Match } from "@/lib/matches/labels";
+import { LevelRuler } from "@/components/players/level-insignia";
 import { labelOf, FORMATS } from "@/lib/players/labels";
 import { cn } from "@/lib/utils";
 import { MatchStatusBadge } from "./match-status";
@@ -10,12 +11,32 @@ import { MatchStatusBadge } from "./match-status";
  * Open slots in shuttle yellow (The One Cork Rule: "still open"); a full match says so in words.
  * Shared by the list, the recommendations and later the Host's own matches.
  */
+/**
+ * One seat per place, filled for those taken (Drawn Fact Rule): the count beside it says the same.
+ * Past 12 places the seats would outgrow the badge, so the words stand alone.
+ */
+function Seats({ taken, capacity }: { taken: number; capacity: number }) {
+  if (capacity > 12) return null;
+  return (
+    <span aria-hidden="true" data-testid="seats" className="inline-flex gap-0.5">
+      {Array.from({ length: capacity }, (_, i) => (
+        <i
+          key={i}
+          data-taken={i < taken || undefined}
+          className={cn("block h-2.5 w-1.5", i < taken ? "bg-shuttle-ink" : "border border-shuttle-ink")}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function SlotBadge({ match }: { match: Pick<Match, "capacity" | "occupied" | "status"> }) {
   const open = openSlots(match);
   if (match.status === "OPEN" && open > 0) {
     return (
-      <span className="bg-shuttle px-1.5 py-0.5 text-sm font-semibold whitespace-nowrap text-shuttle-ink">
+      <span className="inline-flex items-center gap-1.5 bg-shuttle px-1.5 py-0.5 text-sm font-semibold whitespace-nowrap text-shuttle-ink">
         Còn {open}/{match.capacity} chỗ
+        <Seats taken={match.capacity - open} capacity={match.capacity} />
       </span>
     );
   }
@@ -88,10 +109,12 @@ export function MatchCard({
           <span className="font-semibold">{match.venue.area}</span> <span className="text-ink-muted">· {match.venue.name}</span>
         </span>
       </p>
-      <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm">
-        <UsersRound className="size-4 shrink-0 text-court" aria-hidden="true" />
-        <span className="truncate">
+      {/* The level wraps rather than truncates: it is a deciding fact, and the ruler after it flows with the words. */}
+      <p className="mt-1 flex min-w-0 items-start gap-1.5 text-sm">
+        <UsersRound className="mt-0.5 size-4 shrink-0 text-court" aria-hidden="true" />
+        <span className="min-w-0">
           {labelOf(FORMATS, match.format)} · {levelRange(match.minLevel, match.maxLevel)}
+          <LevelRuler min={match.minLevel} max={match.maxLevel} className="relative -top-px ml-2" />
         </span>
       </p>
       {shown.length > 0 && (

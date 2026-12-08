@@ -7,6 +7,7 @@ import { DoneNotice } from "@/components/form/done-notice";
 import { TextLink } from "@/components/form/text-link";
 import { TransferConfirmation } from "@/components/payments/transfer-confirmation";
 import { buttonVariants } from "@/components/ui/button";
+import { MascotPanel } from "@/components/app/mascot-panel";
 import { formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import { formatMoney } from "@/lib/format/money";
 import { getMatch } from "@/lib/matches/data";
@@ -116,13 +117,13 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
       )}
 
       {ordered.length === 0 && owing.length === 0 && toSend === 0 && toConfirm === 0 && (
-        <div data-testid="payments-empty" className="max-w-[40rem] space-y-3 border border-border bg-card p-5">
+        <MascotPanel pose="wave" data-testid="payments-empty" className="max-w-[44rem]">
           <p className="font-display text-[1.5rem] leading-tight font-bold text-ink">Không có khoản nào đang chờ</p>
-          <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">
+          <p className="mt-2 text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">
             Khi bạn tham gia kèo có phí, khoản cần chuyển hiện ở đây. Nếu bạn là Host, các lần người chơi báo đã chuyển cũng hiện ở đây để
             bạn xác nhận.
           </p>
-        </div>
+        </MascotPanel>
       )}
 
       {toSend === 0 && toConfirm === 0 && (

@@ -7,13 +7,14 @@ import { MatchFacts } from "@/components/matches/match-facts";
 import { JoinPanel, type PanelMoney } from "@/components/matches/join-panel";
 import { formatMoney } from "@/lib/format/money";
 import { buttonVariants } from "@/components/ui/button";
+import { SlotBadge } from "@/components/matches/match-card";
 import { MatchStatusBadge } from "@/components/matches/match-status";
 import { PlayerSummary } from "@/components/players/player-summary";
 import { ReportToggle } from "@/components/trust/report-toggle";
 import { formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import { getMatch } from "@/lib/matches/data";
 import { matchesHref } from "@/lib/matches/filters";
-import { feeText, levelRank, openSlots, type MatchStatus } from "@/lib/matches/labels";
+import { feeText, levelRank, type MatchStatus } from "@/lib/matches/labels";
 import { getMyParticipation } from "@/lib/participations/data";
 import type { Participation } from "@/lib/participations/join-state";
 import { getLedger } from "@/lib/payments/data";
@@ -160,11 +161,9 @@ export default async function MatchPage({ params }: { params: Params }) {
       {join.kind === "open" && (
         // On a phone the panel sits below the facts and the Host: say up here that there is room, and take them there (critique F1).
         <div className="flex items-center justify-between gap-4 border border-border bg-card px-4 py-3 lg:hidden">
-          <p className="min-w-0 font-semibold text-ink tabular-nums">
-            <span className="whitespace-nowrap">{feeText(match)}</span> ·{" "}
-            <span className="whitespace-nowrap">
-              Còn {openSlots(match)}/{match.capacity} chỗ
-            </span>
+          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-ink tabular-nums">
+            <span className="whitespace-nowrap">{feeText(match)}</span>
+            <SlotBadge match={match} />
           </p>
           <a
             href={`#${JOIN_PANEL_ID}`}

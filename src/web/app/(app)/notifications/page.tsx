@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageTitle } from "@/components/app/page-title";
 import { TextLink } from "@/components/form/text-link";
+import { MascotPanel } from "@/components/app/mascot-panel";
 import { formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import { getMatch } from "@/lib/matches/data";
 import type { Match } from "@/lib/matches/labels";
@@ -45,7 +46,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           ))}
         </ul>
       ) : (
-        <div data-testid="notifications-empty" className="border border-border bg-card p-5 sm:p-6">
+        <MascotPanel pose={cursor ? null : "wave"} data-testid="notifications-empty">
           <p className="font-display text-[1.5rem] leading-tight font-bold text-ink">
             {cursor ? "Không còn thông báo cũ hơn" : "Chưa có thông báo nào"}
           </p>
@@ -55,7 +56,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           <p className="mt-4">
             {cursor ? <TextLink href="/notifications">Về thông báo mới nhất</TextLink> : <TextLink href="/matches">Tìm kèo</TextLink>}
           </p>
-        </div>
+        </MascotPanel>
       )}
       {(page.nextCursor || cursor) && page.items.length > 0 && (
         <p className="flex flex-wrap gap-x-6 gap-y-2">

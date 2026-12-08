@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sân đang chơi · Đề xuất chi tiết thể thao · Badminton Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap&subset=vietnamese" rel="stylesheet">
+<style>
+  :root {
+    --court: oklch(0.42 0.075 168);
+    --court-deep: oklch(0.34 0.065 168);
+    --court-ink: oklch(0.99 0.005 168);
+    --court-muted: oklch(0.88 0.03 168);
+    --line: oklch(1 0 0);
+    --floor: oklch(0.95 0.01 160);
+    --card: oklch(1 0 0);
+    --border: oklch(0.86 0.015 160);
+    --ink: oklch(0.22 0.02 165);
+    --ink-muted: oklch(0.43 0.02 165);
+    --shuttle: oklch(0.84 0.15 88);
+    --shuttle-ink: oklch(0.22 0.03 80);
+    --input: oklch(0.6 0.015 160);
+    --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --text: "Be Vietnam Pro", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--floor); color: var(--ink); font: 400 0.9375rem/1.5 var(--text); }
+  ::selection { background: var(--shuttle); color: var(--shuttle-ink); }
+  a { color: var(--court); font-weight: 600; text-underline-offset: 4px; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  h1, h2, h3, h4 { font-family: var(--display); font-weight: 700; line-height: 1; text-wrap: balance; margin: 0; }
+  p { margin: 0; text-wrap: pretty; }
+  .wrap { max-width: 84rem; margin: 0 auto; padding: 0 16px; }
+  @media (min-width: 640px) { .wrap { padding: 0 32px; } }
+  .muted { color: var(--ink-muted); }
+  .num { font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  svg.i { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Court band header */
+  .band { background: var(--court); color: var(--court-ink); position: relative; overflow: hidden; }
+  .band .lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .band .wrap { position: relative; padding-top: 56px; padding-bottom: 56px; }
+  .band h1 { font-size: 2.625rem; line-height: 0.98; max-width: 16ch; background: var(--court); display: inline; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding-right: 8px; }
+  @media (min-width: 640px) { .band h1 { font-size: 3.75rem; } }
+  @media (min-width: 1024px) { .band h1 { font-size: clamp(2.75rem, 4.4vw, 5rem); } }
+  .band .lead { margin-top: 20px; max-width: 46ch; font-size: 1.125rem; line-height: 1.55; color: var(--court-ink); background: var(--court); }
+  .band .meta { margin-top: 16px; font-size: 0.8125rem; font-weight: 500; color: var(--court-muted); background: var(--court); display: inline-block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 24px; }
+
+  /* Scope tags */
+  .tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; font: 600 0.875rem/1.25 var(--text); background: var(--card); white-space: nowrap; vertical-align: middle; }
+  .tag-a { border: 2px solid var(--court); color: var(--court); }
+  .tag-b { border: 2px dashed var(--ink); color: var(--ink); }
+  .tag svg.i { width: 16px; height: 16px; }
+
+  section.block { padding: 64px 0; border-top: 2px solid var(--court); }
+  @media (min-width: 1024px) { section.block { padding: 96px 0; } }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .head h2 { font-size: 2.25rem; }
+  @media (min-width: 640px) { .head h2 { font-size: 3rem; } }
+  .intro { margin-top: 16px; max-width: 62ch; font-size: 1.0625rem; line-height: 1.6; color: var(--ink-muted); }
+  .grid { display: grid; gap: 16px; margin-top: 32px; }
+  @media (min-width: 640px) { .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g3, .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1024px) { .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  .tile { background: var(--card); border: 1px solid var(--border); padding: 20px; }
+  .tile h3 { font-size: 1.5rem; }
+  .tile p { margin-top: 6px; }
+  .small { font-size: 0.875rem; line-height: 1.45; }
+
+  /* Mascot */
+  .pose { background: var(--card); border: 1px solid var(--border); }
+  .pose svg.scene { display: block; width: 100%; height: auto; }
+  .pose .cap { padding: 16px 20px 20px; }
+  .pose .cap h3 { font-size: 1.5rem; }
+  @keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-10px); } }
+  .hop { animation: hop 640ms cubic-bezier(0.16, 1, 0.3, 1) 400ms 1 both; }
+  @keyframes draw { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) { .hop, .flight { animation: none !important; } }
+
+  /* Avatars */
+  .avatars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 32px; }
+  @media (min-width: 640px) { .avatars { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 1280px) { .avatars { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+  .av-card { background: var(--card); border: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .av { display: block; width: 72px; height: 72px; }
+  .av-sm { width: 36px; height: 36px; display: block; flex-shrink: 0; }
+  .av-md { width: 56px; height: 56px; display: block; flex-shrink: 0; }
+  .av-lg { width: 80px; height: 80px; display: block; flex-shrink: 0; }
+  .av-name { font: 600 0.875rem/1.25 var(--text); }
+  .av-sizes { display: flex; align-items: flex-end; gap: 8px; }
+
+  /* Level insignia */
+  .levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 32px; }
+  @media (min-width: 768px) { .levels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 1280px) { .levels { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .lv { background: var(--card); border: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .lv svg { width: 72px; height: 72px; display: block; }
+  .lv .name { font: 700 1.5rem/1 var(--display); }
+  .lv .adds { font: 600 0.8125rem/1.35 var(--text); color: var(--court); }
+  .ruler { display: inline-flex; gap: 2px; vertical-align: middle; }
+  .ruler i { width: 10px; height: 8px; border: 1px solid var(--input); background: var(--card); display: block; }
+  .ruler i.on { background: var(--court); border-color: var(--court); }
+
+  /* Reliability + played */
+  .rel { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; font: 600 0.875rem/1.25 var(--text); }
+  .rel-reliable { background: var(--court); color: var(--court-ink); border: 2px solid var(--court); }
+  .rel-good { background: var(--card); color: var(--court); border: 2px solid var(--court); }
+  .rel-needs { background: var(--card); color: var(--ink); border: 1px solid var(--ink); padding: 5px 11px 5px 9px; }
+  .rel-new { background: var(--card); color: var(--ink-muted); border: 2px dashed var(--ink-muted); }
+  .strip { display: flex; gap: 2px; margin-top: 10px; }
+  .strip i { flex: 1 1 0; max-width: 12px; height: 10px; display: block; background: var(--court); }
+  .strip i.off { background: var(--card); border: 1px solid var(--input); }
+  .strip i.dash { background: var(--card); border: 1.5px dashed var(--ink-muted); max-width: 22px; }
+  .board { display: inline-flex; align-items: stretch; gap: 3px; background: var(--court-deep); padding: 4px; vertical-align: middle; }
+  .board b { position: relative; display: grid; place-items: center; min-width: 26px; height: 36px; padding: 0 4px; background: var(--court); color: var(--court-ink); font: 700 1.75rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .board b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--court-deep); }
+  .board.sm b { min-width: 20px; height: 28px; font-size: 1.375rem; }
+
+  /* Medals (B) */
+  .medal { background: var(--card); border: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .medal svg { width: 112px; height: 112px; display: block; }
+  .medal h3 { font-size: 1.5rem; }
+  .medal > .tag { align-self: flex-start; margin-top: auto; }
+
+  /* Before / after */
+  .pairs { display: grid; gap: 48px; margin-top: 40px; }
+  .pair h3 { font-size: 1.875rem; }
+  .pair .why { margin-top: 8px; max-width: 70ch; color: var(--ink-muted); }
+  .frames { display: grid; gap: 24px; margin-top: 20px; margin-left: -16px; margin-right: -16px; }
+  @media (min-width: 768px) { .frames { grid-template-columns: 360px 360px; gap: 32px; margin-left: 0; margin-right: 0; } }
+  figure { margin: 0; }
+  .phone { width: 100%; max-width: 360px; background: var(--floor); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 16px; }
+  @media (min-width: 768px) { .phone { border: 1px solid var(--border); } }
+  figcaption { margin-top: 8px; padding: 0 16px; display: flex; gap: 8px; align-items: center; font: 600 0.875rem/1.25 var(--text); }
+  @media (min-width: 768px) { figcaption { padding: 0; } }
+  figcaption .muted { font-weight: 500; font-size: 0.8125rem; }
+  .dot { width: 10px; height: 10px; display: inline-block; }
+  .dot.before { border: 2px solid var(--ink-muted); }
+  .dot.after { background: var(--court); }
+
+  /* App pieces, mirroring the shipped components */
+  .ps { background: var(--card); border: 1px solid var(--border); }
+  .ps-top { display: flex; align-items: center; gap: 16px; padding: 16px; }
+  .ini { display: inline-grid; place-items: center; background: var(--court); color: var(--court-ink); font: 700 1.5rem/1 var(--display); flex-shrink: 0; }
+  .ps-name { font: 700 1.75rem/1.05 var(--display); }
+  .ps-row { border-top: 1px solid var(--border); padding: 16px; }
+  .dt { font-size: 0.875rem; font-weight: 500; color: var(--ink-muted); }
+  .lvl { font: 700 1.5rem/1 var(--display); }
+  .row-flex { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; font: 700 1.25rem/1 var(--display); text-decoration: none; border: 0; }
+  .btn-court { background: var(--court); color: var(--court-ink); }
+  .btn-primary { background: var(--shuttle); color: var(--shuttle-ink); }
+  .btn-outline-court { color: var(--court-ink); border: 2px solid var(--line); background: transparent; }
+  .btn svg.i { width: 20px; height: 20px; }
+  .mc { position: relative; background: var(--card); border: 1px solid var(--border); padding: 14px; }
+  .mc .t { font: 700 1.625rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .mc h4 { font: 600 0.9375rem/1.35 var(--text); margin-top: 8px; }
+  .mc .f { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.875rem; min-width: 0; }
+  .mc .f svg.i { width: 16px; height: 16px; color: var(--court); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding: 0; list-style: none; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--floor); color: var(--court); padding: 4px 8px; font-size: 0.875rem; font-weight: 500; }
+  .chip svg.i { width: 14px; height: 14px; stroke-width: 3; }
+  .mc .bot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.875rem; }
+  .slot { background: var(--shuttle); color: var(--shuttle-ink); padding: 2px 6px; font-weight: 600; white-space: nowrap; }
+  .seats { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
+  .seats i { width: 6px; height: 10px; display: block; background: var(--shuttle-ink); }
+  .seats i.open { background: transparent; border: 1px solid var(--shuttle-ink); }
+  .panel { background: var(--card); border: 1px solid var(--border); padding: 20px; }
+  .panel-ink { background: var(--card); border: 2px solid var(--ink); padding: 20px; }
+  .ttl { font: 700 1.5rem/1.15 var(--display); }
+  .status { display: flex; gap: 10px; align-items: flex-start; background: var(--card); border: 1px solid var(--court); padding: 16px; }
+  .status svg.i { color: var(--court); margin-top: 2px; }
+  .proband { position: relative; background: var(--court); color: var(--court-ink); padding: 20px 16px 18px; overflow: hidden; }
+  .proband .lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .proband > *:not(.lines) { position: relative; }
+  .sticker { border: 3px solid var(--line); background: var(--line); display: inline-block; }
+  .tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .note { margin-top: 24px; font-size: 0.8125rem; color: var(--ink-muted); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  footer { padding: 40px 0 64px; border-top: 2px solid var(--court); }
+</style>
+</head>
+<body>
+
+<!-- Icon sprite: lucide paths, 2px stroke, used aria-hidden beside words -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></symbol>
+    <symbol id="i-calcheck" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
+    <symbol id="i-calclock" viewBox="0 0 24 24"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></symbol>
+    <symbol id="i-dashed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-dasharray="3.4 3"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+
+    <!-- Mascot "Tách": cork head, court-green thread band, feather skirt. Drawn in ink with flat fills. -->
+    <g id="tach-body">
+      <path d="M46 66 L74 66 L98 138 L88.5 144 L79 138 L69.5 144 L60 138 L50.5 144 L41 138 L31.5 144 L22 138 Z" fill="var(--card)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M53 66 L41 138 M60 66 L60 138 M67 66 L79 138 M35 100 L85 100" fill="none" stroke="var(--ink)" stroke-width="2"/>
+      <circle cx="60" cy="38" r="22" fill="var(--shuttle)" stroke="var(--ink)" stroke-width="3"/>
+      <rect x="43" y="58" width="34" height="9" fill="var(--court)" stroke="var(--ink)" stroke-width="3"/>
+    </g>
+
+    <!-- Court-line insignia, true BWF proportions. Half court: x 10..54, y 6..54 (610 x 670). -->
+    <g id="lv-base">
+      <rect width="64" height="64" fill="var(--court)"/>
+      <path d="M10 54 V6 H54 V54" fill="none" stroke="var(--line)" stroke-width="1.75" stroke-linecap="square"/>
+      <path d="M5 54 H59" stroke="var(--line)" stroke-width="3.5"/>
+      <circle cx="5" cy="54" r="2.2" fill="var(--line)"/><circle cx="59" cy="54" r="2.2" fill="var(--line)"/>
+    </g>
+    <path id="lv-short" d="M10 40 H54" stroke="var(--line)" stroke-width="1.75"/>
+    <path id="lv-centre" d="M32 6 V40" stroke="var(--line)" stroke-width="1.75"/>
+    <path id="lv-long" d="M10 11.5 H54" stroke="var(--line)" stroke-width="1.75"/>
+    <path id="lv-singles" d="M13.3 6 V54 M50.7 6 V54" stroke="var(--line)" stroke-width="1.75"/>
+  </defs>
+</svg>
+
+<header class="band">
+  <svg class="lines" viewBox="0 0 1340 610" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <g stroke="var(--line)" stroke-width="3" fill="none" vector-effect="non-scaling-stroke" opacity="0.9">
+      <path d="M868 0 V610 M868 305 H1340 M1264 0 V610 M868 46 H1340 M868 564 H1340" vector-effect="non-scaling-stroke"/>
+    </g>
+    <path d="M1150 520 Q 1000 120 760 160" fill="none" stroke="var(--shuttle)" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+  </svg>
+  <div class="wrap">
+    <h1>Sân đang chơi</h1>
+    <p class="lead">Đề xuất thêm nhịp thể thao cho các trang sau đăng nhập: linh vật, hình đại diện vẽ tay, phù hiệu trình độ bằng đường kẻ sân. Vẫn là thế giới Mặt sân, chỉ thêm chi tiết.</p>
+    <p class="meta">Bản đề xuất, chưa áp dụng vào sản phẩm. Mọi tên, số liệu và kèo trong trang là Ví dụ minh họa.</p>
+    <div class="legend">
+      <span class="tag tag-a"><svg class="i"><use href="#i-check"/></svg>(A) Làm được trong PRD hiện tại</span>
+      <span class="tag tag-b"><svg class="i"><use href="#i-alert"/></svg>(B) Cần sửa PRD</span>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- 1. Mascot -->
+<section class="block" aria-labelledby="h-mascot">
+  <div class="wrap">
+    <div class="head"><h2 id="h-mascot">Linh vật: Tách</h2><span class="tag tag-a"><svg class="i"><use href="#i-check"/></svg>(A)</span></div>
+    <p class="intro">Tách là quả cầu lông: đầu bằng núi cầu vàng, đai chỉ màu sân, váy lông vũ. Tên lấy từ tiếng vợt chạm cầu. Tách chỉ xuất hiện ở ba khoảnh khắc: trang trống, sau khi thành công và lúc chờ. Không bao giờ chen vào danh sách, form hay số tiền.</p>
+    <div class="grid g3">
+      <figure class="pose">
+        <svg class="scene" viewBox="0 0 240 180" role="img" aria-label="Tách cầm vợt, vẫy tay chào">
+          <rect width="240" height="180" fill="var(--court)"/>
+          <path d="M0 168 H240 M196 0 V168 M226 0 V180" stroke="var(--line)" stroke-width="3" fill="none"/>
+          <g transform="translate(66 4)">
+            <defs><clipPath id="racket-a"><ellipse cx="11" cy="49" rx="9" ry="12" transform="rotate(-20 11 49)"/></clipPath></defs>
+            <path d="M50 142 L48 157 M70 142 L72 157 M41 157 H49 M71 157 H79" stroke="var(--ink)" stroke-width="3" stroke-linecap="square" fill="none"/>
+            <path d="M40 88 L22 78 L16 63" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="square"/>
+            <ellipse cx="11" cy="49" rx="9" ry="12" transform="rotate(-20 11 49)" fill="var(--card)"/>
+            <g clip-path="url(#racket-a)" stroke="var(--ink-muted)" stroke-width="1"><path d="M0 44 H24 M0 49 H24 M0 54 H24 M6 36 V62 M11 36 V62 M16 36 V62"/></g>
+            <ellipse cx="11" cy="49" rx="9" ry="12" transform="rotate(-20 11 49)" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+            <path d="M80 88 L98 74 L103 58" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="square"/>
+            <path d="M110 52 q4 6 0 12 M117 47 q6 10 0 21" stroke="var(--line)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <use href="#tach-body"/>
+            <circle cx="52" cy="37" r="2.8" fill="var(--ink)"/><circle cx="68" cy="37" r="2.8" fill="var(--ink)"/>
+            <path d="M52 46 Q60 53 68 46" stroke="var(--ink)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          </g>
+        </svg>
+        <figcaption class="cap" style="display:block">
+          <h3>Chào</h3>
+          <p class="small muted" style="margin-top:6px">Trang trống và lần đầu: Hoạt động chưa có kèo, Thông báo trống, hồ sơ vừa tạo. Đi kèm đúng một bước tiếp theo.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="pose">
+        <svg class="scene" viewBox="0 0 240 180" role="img" aria-label="Tách nhảy lên, hai tay giơ cao">
+          <rect width="240" height="180" fill="var(--court)"/>
+          <path d="M0 168 H240 M30 0 V168" stroke="var(--line)" stroke-width="3" fill="none"/>
+          <path class="flight" d="M14 150 Q 36 20 118 16" fill="none" stroke="var(--shuttle)" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round"/>
+          <g transform="translate(66 4)">
+            <g class="hop">
+              <path d="M50 142 L45 151 L50 156 M70 142 L75 151 L70 156" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="square"/>
+              <path d="M40 86 L26 64 L22 48 M80 86 L94 64 L98 48" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="square"/>
+              <use href="#tach-body"/>
+              <path d="M48 38 Q52 32 56 38 M64 38 Q68 32 72 38" stroke="var(--ink)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              <path d="M52 45 Q60 56 68 45 Z" fill="var(--ink)"/>
+              <path d="M30 24 L23 20 M33 13 L29 6 M90 24 L97 20 M87 13 L91 6" stroke="var(--line)" stroke-width="2.5" stroke-linecap="square"/>
+            </g>
+          </g>
+        </svg>
+        <figcaption class="cap" style="display:block">
+          <h3>Ăn điểm</h3>
+          <p class="small muted" style="margin-top:6px">Chỉ sau kết quả server đã xác nhận: vừa vào kèo, Host nhận bạn, Host xác nhận đã nhận tiền, kèo đăng xong. Nhảy một lần, 640ms; giảm chuyển động thì đứng yên.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="pose">
+        <svg class="scene" viewBox="0 0 240 180" role="img" aria-label="Tách ngồi trên lưới, cầm đồng hồ cát">
+          <rect width="240" height="180" fill="var(--court)"/>
+          <path d="M0 40 H240 M120 0 V40" stroke="var(--line)" stroke-width="3" fill="none"/>
+          <g transform="translate(0 150)">
+            <rect x="0" y="0" width="240" height="12" fill="var(--court-deep)"/>
+            <path d="M0 4 H240 M0 8 H240" stroke="var(--line)" stroke-opacity="0.32" stroke-width="1"/>
+            <path d="M0 0 H240" stroke="var(--line)" stroke-width="2.5"/>
+          </g>
+          <g transform="translate(66 6)">
+            <path d="M50 141 L50 160 M70 141 L70 160 M44 160 H50 M70 160 H76" stroke="var(--ink)" stroke-width="3" stroke-linecap="square" fill="none"/>
+            <path d="M40 92 L26 104 M80 92 L94 104" stroke="var(--ink)" stroke-width="3" stroke-linecap="square" fill="none"/>
+            <path d="M8 94 H28 M8 118 H28" stroke="var(--ink)" stroke-width="3" stroke-linecap="square"/>
+            <path d="M11 94 L25 94 L18 106 Z M18 106 L25 118 L11 118 Z" fill="var(--card)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M14.5 118 L18 112 L21.5 118 Z" fill="var(--ink-muted)"/>
+            <use href="#tach-body"/>
+            <circle cx="55" cy="34" r="2.8" fill="var(--ink)"/><circle cx="71" cy="34" r="2.8" fill="var(--ink)"/>
+            <path d="M55 47 H66" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+            <rect x="92" y="18" width="4" height="4" fill="var(--line)"/><rect x="100" y="11" width="5" height="5" fill="var(--line)"/><rect x="109" y="3" width="6" height="6" fill="var(--line)"/>
+          </g>
+        </svg>
+        <figcaption class="cap" style="display:block">
+          <h3>Chờ</h3>
+          <p class="small muted" style="margin-top:6px">Khi việc nằm ở người khác: "Đang chờ Host duyệt", "Đang giữ chỗ", báo chuyển khoản chờ Host xác nhận. Không có vòng lặp chuyển động; số phút còn lại vẫn là chữ.</p>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Avatars -->
+<section class="block" aria-labelledby="h-avatar">
+  <div class="wrap">
+    <div class="head"><h2 id="h-avatar">Hình đại diện vẽ sẵn</h2><span class="tag tag-a"><svg class="i"><use href="#i-check"/></svg>(A)</span></div>
+    <p class="intro">Tám hình đồ vật trên sân, không vẽ người, nên không phải chọn giới tính, màu da hay tuổi. Chữ cái đầu vẫn là mặc định. PRD đã có trường hình đại diện (tùy chọn); hình chọn sẵn lưu như một mã, không phải ảnh tải lên. Màu nền chỉ lấy từ sân, sàn, mực; vàng chỉ ở núi cầu.</p>
+    <div class="avatars">
+      <div class="av-card">
+        <svg class="av" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="var(--court)"/><text x="24" y="32" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="22" fill="var(--court-ink)">LK</text></svg>
+        <span class="av-name">Chữ cái (mặc định)</span>
+      </div>
+      <div class="av-card">
+        <svg class="av" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="av-r"><ellipse cx="20" cy="18" rx="9" ry="12" transform="rotate(-35 20 18)"/></clipPath></defs><rect width="48" height="48" fill="var(--court)"/><g clip-path="url(#av-r)" stroke="var(--court-muted)" stroke-width="1"><path d="M8 12 H32 M8 17 H32 M8 22 H32 M14 4 V32 M19 4 V32 M24 4 V32"/></g><ellipse cx="20" cy="18" rx="9" ry="12" transform="rotate(-35 20 18)" fill="none" stroke="var(--line)" stroke-width="2.5"/><path d="M27 27.8 L36 40" stroke="var(--line)" stroke-width="4" stroke-linecap="square"/></svg>
+        <span class="av-name">Vợt</span>
+      </div>
+      <div class="av-card">
+        <svg class="av" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="var(--floor)"/><g transform="translate(6 5) scale(1.5)"><path d="M9.2 16.6 5 3.6h14l-4.2 13" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.6 3.6 10.9 16M12 3.6V16M14.4 3.6 13.1 16M6.6 8.4h10.8" stroke="var(--ink)" stroke-width="1.1" fill="none"/><path d="M8.6 16.4h6.8a3.4 3.4 0 0 1-6.8 0Z" fill="var(--shuttle)" stroke="var(--ink)" stroke-width="1.2"/></g></svg>
+        <span class="av-name">Quả cầu</span>
+      </div>
+      <div class="av-card">
+        <svg class="av" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="var(--court-deep)"/><g stroke="var(--line)" stroke-opacity="0.45" stroke-width="1"><path d="M7 22 H41 M7 26 H41 M7 30 H41 M10 19 V33 M14 19 V33 M18 19 V33 M22 19 V33 M26 19 V33 M30 19 V33 M34 19 V33 M38 19 V33"/></g><path d="M5 19 H43" stroke="var(--line)" stroke-width="2.5"/><path d="M5 12 V36 M43 12 V36" stroke="var(--line)" stroke-width="2"/><circle cx="5" cy="12" r="2.5" fill="var(--line)"/><circle cx="43" cy="12" r="2.5" fill="var(--line)"/><path d="M0 42 H48" stroke="var(--line)" stroke-width="2"/></svg>
+        <span class="av-name">Lưới</span>
+      </div>
+      <div class="av-card">
+        <svg class="av" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="var(--court)"/><path d="M0 30 H48 M24 0 V30 M6 0 V48" stroke="var(--line)" stroke-width="3" stroke-linecap="square" fill="none"/></svg>
+        <span class="av-name">Ô giao cầu</span>
+      </div>
+      <div class="av-card">
+        <svg class="av" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="var(--ink)"/><path d="M6 42 Q 16 4 40 14" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/><circle cx="40" cy="14" r="4" fill="var(--shuttle)"/></svg>
+        <span class="av-name">Đường cầu</span>
+      </div>
+      <div class="av-card">
+        <svg class="av" viewBox="0 0 48 48" aria-hidden="true"><rect x="0.5" y="0.5" width="47" height="47" fill="var(--card)" stroke="var(--border)"/><path d="M5 9 L14 15 M4 18 L12 21 M13 4 L19 11" stroke="var(--court)" stroke-width="2.5" stroke-linecap="square"/><g transform="translate(27 26) rotate(-35) scale(1.35) translate(-12 -11)"><path d="M9.2 16.6 5 3.6h14l-4.2 13" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.6 3.6 10.9 16M12 3.6V16M14.4 3.6 13.1 16M6.6 8.4h10.8" stroke="var(--ink)" stroke-width="1.1" fill="none"/><path d="M8.6 16.4h6.8a3.4 3.4 0 0 1-6.8 0Z" fill="var(--shuttle)" stroke="var(--ink)" stroke-width="1.2"/></g></svg>
+        <span class="av-name">Cú đập</span>
+      </div>
+      <div class="av-card">
+        <svg class="av" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="var(--court-deep)"/><path d="M6 34 L6 27 L12 18 L20 16 L27 24 Q33 28 42 29 L42 34 Z" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-linejoin="round"/><path d="M5 38 H43" stroke="var(--line)" stroke-width="3" stroke-linecap="square"/><path d="M15 20 L19 23 M18 18 L22 21.5 M21 21 L25 24" stroke="var(--court-muted)" stroke-width="1.6" stroke-linecap="square"/></svg>
+        <span class="av-name">Giày</span>
+      </div>
+      <div class="av-card">
+        <svg class="av" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="var(--floor)"/><rect x="5" y="10" width="38" height="30" fill="var(--court-deep)"/><rect x="8" y="13" width="15" height="24" fill="var(--court)"/><rect x="25" y="13" width="15" height="24" fill="var(--court)"/><text x="15.5" y="32" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="20" fill="var(--court-ink)">2</text><text x="32.5" y="32" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="20" fill="var(--court-ink)">1</text><path d="M8 25 H40" stroke="var(--court-deep)" stroke-width="1"/><rect x="12" y="7" width="4" height="5" fill="var(--ink)"/><rect x="32" y="7" width="4" height="5" fill="var(--ink)"/></svg>
+        <span class="av-name">Bảng điểm</span>
+      </div>
+    </div>
+    <p class="note">Kích thước dùng thật: 36px trong danh sách, 56px trong thẻ người chơi, 80px ở đầu hồ sơ. Hình vẫn là trang trí (aria-hidden); tên luôn đứng cạnh.</p>
+  </div>
+</section>
+
+<!-- 3. Level insignia -->
+<section class="block" aria-labelledby="h-level">
+  <div class="wrap">
+    <div class="head"><h2 id="h-level">Phù hiệu trình độ: kẻ thêm một đường</h2><span class="tag tag-a"><svg class="i"><use href="#i-check"/></svg>(A)</span></div>
+    <p class="intro">Mỗi bậc kẻ thêm một đường của sân thật, đúng tỉ lệ BWF. "Mới chơi" đã là một sân trọn vẹn có lưới, sẵn sàng để chơi, không phải ô trống. Mọi bậc cùng một màu: hình và chữ phân biệt bậc, màu không xếp hạng ai. Luôn kèm chữ và "Tự đánh giá".</p>
+    <div class="levels">
+      <div class="lv">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lv-base"/></svg>
+        <span class="name">Mới chơi</span>
+        <span class="adds">Biên sân và lưới</span>
+        <p class="small muted">Đang tập cầm vợt, phát cầu và đánh qua lưới.</p>
+      </div>
+      <div class="lv">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lv-base"/><use href="#lv-short"/></svg>
+        <span class="name">Mới chơi+</span>
+        <span class="adds">+ Vạch giao cầu ngắn</span>
+        <p class="small muted">Đánh qua lại được vài quả, đang tập di chuyển trên sân.</p>
+      </div>
+      <div class="lv">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lv-base"/><use href="#lv-short"/><use href="#lv-centre"/></svg>
+        <span class="name">Trung bình</span>
+        <span class="adds">+ Vạch giữa</span>
+        <p class="small muted">Đánh qua lại ổn định, biết luật, chơi đôi được cả trận.</p>
+      </div>
+      <div class="lv">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lv-base"/><use href="#lv-short"/><use href="#lv-centre"/><use href="#lv-long"/></svg>
+        <span class="name">Trung bình+</span>
+        <span class="adds">+ Vạch giao cầu dài</span>
+        <p class="small muted">Có đập cầu, bỏ nhỏ, chủ động chọn cú đánh trong trận.</p>
+      </div>
+      <div class="lv">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lv-base"/><use href="#lv-short"/><use href="#lv-centre"/><use href="#lv-long"/><use href="#lv-singles"/></svg>
+        <span class="name">Khá</span>
+        <span class="adds">+ Biên đánh đơn: đủ nửa sân</span>
+        <p class="small muted">Kỹ thuật đều tay, di chuyển nhanh, thường thắng ở kèo phong trào.</p>
+      </div>
+      <div class="lv">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" fill="var(--court)"/>
+          <g stroke="var(--line)" stroke-width="1.3" fill="none" stroke-linecap="square">
+            <rect x="19.25" y="4" width="25.5" height="56"/>
+            <path d="M19.25 7.2 H44.75 M19.25 56.8 H44.75 M19.25 23.7 H44.75 M19.25 40.3 H44.75 M32 4 V23.7 M32 40.3 V60 M21.2 4 V60 M42.8 4 V60"/>
+          </g>
+          <path d="M15.5 32 H48.5" stroke="var(--line)" stroke-width="3"/>
+          <circle cx="15.5" cy="32" r="2" fill="var(--line)"/><circle cx="48.5" cy="32" r="2" fill="var(--line)"/>
+        </svg>
+        <span class="name">Thi đấu</span>
+        <span class="adds">Cả sân, hai bên lưới</span>
+        <p class="small muted">Tập luyện bài bản hoặc thường đánh giải phong trào.</p>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:24px">
+      <div class="tile">
+        <h3>Thước trình độ cho thẻ kèo</h3>
+        <p class="small muted">Dưới 40px phù hiệu quá dày nét, nên thẻ kèo dùng thước sáu ô: các ô trong khoảng trình độ của kèo được tô, ô ngoài khoảng chỉ viền. Chữ "Mới chơi+ – Khá" vẫn đứng cạnh.</p>
+        <p style="margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="ruler" aria-hidden="true"><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>
+          <span class="small">Mới chơi+ – Khá</span>
+        </p>
+        <p style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="ruler" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></span>
+          <span class="small">Mới chơi – Mới chơi+</span>
+        </p>
+      </div>
+      <div class="tile">
+        <h3>Đường liền, đường chấm</h3>
+        <p class="small muted">Tùy chọn: khi góp ý sau trận chưa đủ (xác nhận trình độ NEW), các đường thêm vẽ chấm; từ 3 kèo có góp ý thì liền nét. Hình nói đúng điều hồ sơ đã nói bằng chữ: "Tự đánh giá", đang được xác nhận.</p>
+        <p style="margin-top:14px;display:flex;gap:16px;align-items:center">
+          <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><use href="#lv-base"/><g stroke-dasharray="3 3"><use href="#lv-short"/><use href="#lv-centre"/></g></svg>
+          <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><use href="#lv-base"/><use href="#lv-short"/><use href="#lv-centre"/></svg>
+          <span class="small"><b>Trung bình</b><br><span class="muted">chấm: tự đánh giá · liền: đã có góp ý</span></span>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Reliability and played -->
+<section class="block" aria-labelledby="h-rel">
+  <div class="wrap">
+    <div class="head"><h2 id="h-rel">Độ tin cậy và Đã chơi</h2><span class="tag tag-a"><svg class="i"><use href="#i-check"/></svg>(A)</span></div>
+    <p class="intro">Bốn nhãn độ tin cậy khác nhau ở hình viền (đặc, viền đậm, viền mảnh, viền chấm) và biểu tượng, không chỉ ở màu. "Người mới" dùng viền chấm như một sân đang kẻ: chưa đủ dữ liệu, không phải điểm xấu. Số kèo đã chơi là bảng lật điểm của trọng tài.</p>
+    <div class="grid g4">
+      <div class="tile">
+        <span class="rel rel-reliable"><svg class="i"><use href="#i-calcheck"/></svg>Rất đúng hẹn</span>
+        <div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i></div>
+        <p class="small muted" style="margin-top:8px">Có mặt đúng hẹn 90% trong 20 kèo gần nhất.</p>
+      </div>
+      <div class="tile">
+        <span class="rel rel-good"><svg class="i"><use href="#i-calcheck"/></svg>Khá đúng hẹn</span>
+        <div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i></div>
+        <p class="small muted" style="margin-top:8px">Có mặt đúng hẹn 80% trong 10 kèo gần nhất.</p>
+      </div>
+      <div class="tile">
+        <span class="rel rel-needs"><svg class="i"><use href="#i-calclock"/></svg>Cần cải thiện</span>
+        <div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i><i class="off"></i></div>
+        <p class="small muted" style="margin-top:8px">Có mặt đúng hẹn 63% trong 8 kèo gần nhất.</p>
+      </div>
+      <div class="tile">
+        <span class="rel rel-new"><svg class="i"><use href="#i-dashed"/></svg>Người mới</span>
+        <div class="strip" aria-hidden="true"><i class="dash"></i><i class="dash"></i><i class="dash"></i></div>
+        <p class="small muted" style="margin-top:8px">Chưa đủ 3 kèo để tính độ tin cậy.</p>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="tile">
+        <p class="dt">Đã chơi</p>
+        <p style="margin-top:8px;display:flex;align-items:center;gap:10px"><span class="board" aria-hidden="true"><b>2</b><b>4</b></span><span><span class="sr">24 </span>kèo</span></p>
+        <p class="small muted" style="margin-top:10px">Mỗi chữ số một tấm lật, vạch giữa như bảng điểm cạnh lưới. Chỉ số đếm, không mốc, không "lên cấp".</p>
+      </div>
+      <div class="tile">
+        <p class="dt">Đã chơi (hồ sơ của bạn, chưa có kèo)</p>
+        <p style="margin-top:8px;display:flex;align-items:center;gap:10px"><span class="board" aria-hidden="true"><b>0</b></span><span><span class="sr">0 </span>kèo</span></p>
+        <p class="small muted" style="margin-top:10px">Trên hồ sơ của chính mình, số 0 thêm một dòng mời: "Kèo đầu tiên của bạn sẽ được đếm ở đây." Hồ sơ công khai chỉ ghi "0 kèo".</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Medals (B) -->
+<section class="block" aria-labelledby="h-medal">
+  <div class="wrap">
+    <div class="head"><h2 id="h-medal">Huy hiệu sân</h2><span class="tag tag-b"><svg class="i"><use href="#i-alert"/></svg>(B) Cần sửa PRD</span></div>
+    <p class="intro">PRD mục 10 loại gamification khỏi MVP, AGENTS.md cũng vậy. Phần này chỉ để chủ sản phẩm cân nhắc. Nếu sửa PRD, đề xuất giữ ba luật: không bảng xếp hạng, không so sánh giữa người chơi, chỉ thưởng điều có lợi cho kèo (có mặt đúng hẹn, chơi với người mới, Host giữ kèo). Huy hiệu là tấm biển vuông viền vạch sân, không phải huy chương tròn.</p>
+    <div class="grid g4" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))">
+      <div class="medal">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="var(--court)"/><rect x="9" y="9" width="102" height="102" fill="none" stroke="var(--line)" stroke-width="2"/><g transform="translate(26 24) scale(2.8)"><path d="M9.2 16.6 5 3.6h14l-4.2 13" fill="none" stroke="var(--line)" stroke-width="1.1" stroke-linejoin="round"/><path d="M9.6 3.6 10.9 16M12 3.6V16M14.4 3.6 13.1 16M6.6 8.4h10.8" stroke="var(--line)" stroke-width="1" fill="none"/><path d="M8.6 16.4h6.8a3.4 3.4 0 0 1-6.8 0Z" fill="var(--shuttle)" stroke="var(--line)" stroke-width="1"/></g></svg>
+        <h3>Kèo đầu tiên</h3>
+        <p class="small muted">Chơi xong kèo đầu tiên (Host điểm danh).</p>
+        <span class="tag tag-b"><svg class="i"><use href="#i-alert"/></svg>Cần sửa PRD</span>
+      </div>
+      <div class="medal">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="var(--court)"/><rect x="9" y="9" width="102" height="102" fill="none" stroke="var(--line)" stroke-width="2"/><g transform="translate(30 26) scale(2.5)" fill="none" stroke="var(--line)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></g><text x="60" y="76" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="24" fill="var(--court-ink)">10</text></svg>
+        <h3>10 kèo đúng hẹn</h3>
+        <p class="small muted">Có mặt đúng giờ 10 kèo liên tiếp. Hủy sớm không làm mất chuỗi.</p>
+        <span class="tag tag-b"><svg class="i"><use href="#i-alert"/></svg>Cần sửa PRD</span>
+      </div>
+      <div class="medal">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="var(--court)"/><rect x="9" y="9" width="102" height="102" fill="none" stroke="var(--line)" stroke-width="2"/><g transform="translate(60 60) rotate(-45)" stroke="var(--line)" stroke-width="3" fill="none"><ellipse cx="0" cy="-22" rx="11" ry="15"/><path d="M0 -7 V30" stroke-linecap="square"/></g><g transform="translate(60 60) rotate(45)" stroke="var(--line)" stroke-width="3" fill="none"><ellipse cx="0" cy="-22" rx="11" ry="15"/><path d="M0 -7 V30" stroke-linecap="square"/></g></svg>
+        <h3>Bạn chơi mới</h3>
+        <p class="small muted">Chơi cùng 10 người chưa từng chung kèo. Đúng giả thuyết pilot: chơi ngoài nhóm quen.</p>
+        <span class="tag tag-b"><svg class="i"><use href="#i-alert"/></svg>Cần sửa PRD</span>
+      </div>
+      <div class="medal locked">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="1" y="1" width="118" height="118" fill="var(--card)" stroke="var(--input)" stroke-width="2" stroke-dasharray="6 5"/><g fill="var(--card)" stroke="var(--ink-muted)" stroke-width="2.5"><rect x="26" y="30" width="30" height="24"/><rect x="64" y="30" width="30" height="24"/><rect x="26" y="62" width="30" height="24"/><rect x="64" y="62" width="30" height="24" stroke-dasharray="4 4"/></g></svg>
+        <h3>Host giữ kèo</h3>
+        <p class="small muted">Tổ chức 5 kèo đủ người, không hủy. <span style="color:var(--ink)">Chưa có: còn 2 kèo.</span></p>
+        <span class="tag tag-b"><svg class="i"><use href="#i-alert"/></svg>Cần sửa PRD</span>
+      </div>
+    </div>
+    <p class="note">Huy hiệu chưa đạt dùng viền chấm và chữ "Chưa có", không làm xám hay khóa: giống một sân đang kẻ. Hiển thị trên hồ sơ của chính mình; hồ sơ công khai chỉ hiện nếu người chơi bật.</p>
+  </div>
+</section>
+
+<!-- 6. Before / after -->
+<section class="block" aria-labelledby="h-ba">
+  <div class="wrap">
+    <div class="head"><h2 id="h-ba">Trước và sau, ở 360px</h2><span class="tag tag-a"><svg class="i"><use href="#i-check"/></svg>(A)</span></div>
+    <p class="intro">Năm mảnh của trang đã có. Nội dung, thứ tự và chữ giữ nguyên; chỉ thêm chi tiết ở chỗ mắt đã nhìn. Dữ liệu là Ví dụ minh họa.</p>
+    <div class="pairs">
+
+      <!-- Pair 1: player summary -->
+      <div class="pair">
+        <h3>Thẻ Host trên trang kèo</h3>
+        <p class="why">Hiện tại ba ô chữ giống hệt nhau, "0 kèo" và "Người mới" đọc như thiếu sót. Sau: hình đại diện, phù hiệu, nhãn viền chấm và bảng lật điểm, cùng chữ như cũ.</p>
+        <div class="frames">
+          <figure>
+            <div class="phone">
+              <div class="ps">
+                <div class="ps-top"><span class="ini" style="width:56px;height:56px">LK</span><span class="ps-name">Lê Minh Khang</span></div>
+                <div class="ps-row"><p class="dt">Trình độ</p><p class="lvl" style="margin-top:4px">Trung bình</p><p class="small muted" style="margin-top:4px">Tự đánh giá</p></div>
+                <div class="ps-row"><p class="dt">Độ tin cậy</p><p style="margin-top:4px;display:flex;gap:8px;align-items:center;font-weight:600"><svg class="i" style="width:20px;height:20px;color:var(--ink-muted)"><use href="#i-dashed"/></svg>Người mới</p><p class="small muted" style="margin-top:4px">Chưa đủ 3 kèo để tính độ tin cậy.</p></div>
+                <div class="ps-row"><p class="dt">Đã chơi</p><p style="margin-top:4px"><span class="num" style="font-size:1.5rem">0</span> kèo</p></div>
+              </div>
+            </div>
+            <figcaption><span class="dot before"></span>Hiện tại</figcaption>
+          </figure>
+          <figure>
+            <div class="phone">
+              <div class="ps">
+                <div class="ps-top">
+                  <svg class="av-md" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="av-r2"><ellipse cx="20" cy="18" rx="9" ry="12" transform="rotate(-35 20 18)"/></clipPath></defs><rect width="48" height="48" fill="var(--court)"/><g clip-path="url(#av-r2)" stroke="var(--court-muted)" stroke-width="1"><path d="M8 12 H32 M8 17 H32 M8 22 H32 M14 4 V32 M19 4 V32 M24 4 V32"/></g><ellipse cx="20" cy="18" rx="9" ry="12" transform="rotate(-35 20 18)" fill="none" stroke="var(--line)" stroke-width="2.5"/><path d="M27 27.8 L36 40" stroke="var(--line)" stroke-width="4" stroke-linecap="square"/></svg>
+                  <span class="ps-name">Lê Minh Khang</span>
+                </div>
+                <div class="ps-row"><p class="dt">Trình độ</p>
+                  <div class="row-flex"><svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><use href="#lv-base"/><use href="#lv-short"/><use href="#lv-centre"/></svg><div><p class="lvl">Trung bình</p><p class="small muted" style="margin-top:4px">Tự đánh giá</p></div></div>
+                </div>
+                <div class="ps-row"><p class="dt">Độ tin cậy</p>
+                  <p style="margin-top:8px"><span class="rel rel-new"><svg class="i"><use href="#i-dashed"/></svg>Người mới</span></p>
+                  <p class="small muted" style="margin-top:6px">Chưa đủ 3 kèo để tính độ tin cậy.</p>
+                </div>
+                <div class="ps-row"><p class="dt">Đã chơi</p><p style="margin-top:6px;display:flex;align-items:center;gap:8px"><span class="board sm" aria-hidden="true"><b>0</b></span><span><span class="sr">0 </span>kèo</span></p></div>
+              </div>
+            </div>
+            <figcaption><span class="dot after"></span>Đề xuất</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <!-- Pair 2: match tile -->
+      <div class="pair">
+        <h3>Thẻ kèo trong danh sách</h3>
+        <p class="why">Trình độ hiện là một dòng chữ dài dễ trôi. Sau: thước sáu ô cạnh chữ, và số chỗ trong huy hiệu vàng có các ô ghế (đã có người, còn trống) để đếm bằng mắt.</p>
+        <div class="frames">
+          <figure>
+            <div class="phone">
+              <article class="mc">
+                <p class="t">19:00–21:00</p>
+                <h4>Kèo giao lưu tối thứ Bảy</h4>
+                <p class="f"><svg class="i"><use href="#i-pin"/></svg><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>Quận 10</b> <span class="muted">· Sân cầu lông Phú Thọ</span></span></p>
+                <p class="f"><svg class="i"><use href="#i-users"/></svg>Đánh đôi · Mới chơi+ – Khá</p>
+                <ul class="chips"><li class="chip"><svg class="i"><use href="#i-check"/></svg>Cùng trình độ</li><li class="chip"><svg class="i"><use href="#i-check"/></svg>Cùng khu vực</li></ul>
+                <p class="bot"><span class="slot">Còn 4/8 chỗ</span><b>80.000 ₫/người</b></p>
+              </article>
+            </div>
+            <figcaption><span class="dot before"></span>Hiện tại</figcaption>
+          </figure>
+          <figure>
+            <div class="phone">
+              <article class="mc">
+                <p class="t">19:00–21:00</p>
+                <h4>Kèo giao lưu tối thứ Bảy</h4>
+                <p class="f"><svg class="i"><use href="#i-pin"/></svg><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>Quận 10</b> <span class="muted">· Sân cầu lông Phú Thọ</span></span></p>
+                <p class="f"><svg class="i"><use href="#i-users"/></svg>Đánh đôi · <span class="ruler" aria-hidden="true"><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span> Mới chơi+ – Khá</p>
+                <ul class="chips"><li class="chip"><svg class="i"><use href="#i-check"/></svg>Cùng trình độ</li><li class="chip"><svg class="i"><use href="#i-check"/></svg>Cùng khu vực</li></ul>
+                <p class="bot"><span class="slot">Còn 4/8 chỗ<span class="seats" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="open"></i><i class="open"></i><i class="open"></i><i class="open"></i></span></span><b>80.000 ₫/người</b></p>
+              </article>
+            </div>
+            <figcaption><span class="dot after"></span>Đề xuất</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <!-- Pair 3: profile header -->
+      <div class="pair">
+        <h3>Đầu trang Hồ sơ</h3>
+        <p class="why">Hồ sơ của mình hiện là cùng thẻ trắng như khi xem người khác. Sau: một dải sân làm khung đầu trang (đường kẻ là cấu trúc, không phải nền sau form), hình đại diện như miếng dán, phù hiệu trình độ trên sân.</p>
+        <div class="frames">
+          <figure>
+            <div class="phone">
+              <div class="ps">
+                <div class="ps-top"><span class="ini" style="width:56px;height:56px">TA</span><span class="ps-name" style="font-size:1.875rem">Trần Thu An</span></div>
+                <div class="ps-row"><p class="dt">Trình độ</p><p class="lvl" style="margin-top:4px">Mới chơi+</p><p class="small muted" style="margin-top:4px">Tự đánh giá</p></div>
+                <div class="ps-row"><p class="dt">Độ tin cậy</p><p style="margin-top:4px;display:flex;gap:8px;align-items:center;font-weight:600"><svg class="i" style="width:20px;height:20px;color:var(--court)"><use href="#i-calcheck"/></svg>Khá đúng hẹn</p><p class="small muted" style="margin-top:4px">Có mặt đúng hẹn từ 75% đến dưới 90% số kèo gần đây.</p></div>
+                <div class="ps-row"><p class="dt">Đã chơi</p><p style="margin-top:4px"><span class="num" style="font-size:1.5rem">7</span> kèo</p></div>
+              </div>
+              <p style="margin-top:16px"><a class="btn btn-court" href="#" onclick="return false"><svg class="i"><use href="#i-pencil"/></svg>Sửa hồ sơ</a></p>
+            </div>
+            <figcaption><span class="dot before"></span>Hiện tại</figcaption>
+          </figure>
+          <figure>
+            <div class="phone">
+              <div class="proband">
+                <svg class="lines" viewBox="0 0 328 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14 H328 M312 0 V200 M296 0 V200" stroke="var(--line)" stroke-width="2" fill="none"/></svg>
+                <div style="display:flex;gap:14px;align-items:center">
+                  <span class="sticker"><svg class="av-lg" style="width:72px;height:72px" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="var(--court-deep)"/><path d="M6 34 L6 27 L12 18 L20 16 L27 24 Q33 28 42 29 L42 34 Z" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-linejoin="round"/><path d="M5 38 H43" stroke="var(--line)" stroke-width="3" stroke-linecap="square"/><path d="M15 20 L19 23 M18 18 L22 21.5 M21 21 L25 24" stroke="var(--court-muted)" stroke-width="1.6" stroke-linecap="square"/></svg></span>
+                  <h4 style="font-size:1.875rem;line-height:1.05;color:var(--court-ink);background:var(--court)">Trần Thu An</h4>
+                </div>
+                <div style="display:flex;gap:12px;align-items:center;margin-top:16px">
+                  <svg width="52" height="52" viewBox="0 0 64 64" aria-hidden="true" style="outline:2px solid var(--line);outline-offset:-1px"><use href="#lv-base"/><use href="#lv-short"/></svg>
+                  <div style="background:var(--court)"><p class="lvl" style="color:var(--court-ink)">Mới chơi+</p><p class="small" style="color:var(--court-muted);margin-top:4px">Tự đánh giá · đang xác nhận qua góp ý sau trận</p></div>
+                </div>
+              </div>
+              <div class="tiles2">
+                <div class="panel" style="padding:14px"><p class="dt">Độ tin cậy</p><p style="margin-top:8px"><span class="rel rel-good" style="font-size:0.8125rem;padding:3px 8px 3px 6px"><svg class="i" style="width:16px;height:16px"><use href="#i-calcheck"/></svg>Khá đúng hẹn</span></p><div class="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i class="off"></i></div><p class="small muted" style="margin-top:6px;font-size:0.8125rem">Đúng hẹn 6/7 kèo gần nhất.</p></div>
+                <div class="panel" style="padding:14px"><p class="dt">Đã chơi</p><p style="margin-top:8px;display:flex;align-items:center;gap:8px"><span class="board sm" aria-hidden="true"><b>7</b></span><span><span class="sr">7 </span>kèo</span></p></div>
+              </div>
+              <p style="margin-top:16px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center"><a class="btn btn-court" href="#" onclick="return false"><svg class="i"><use href="#i-pencil"/></svg>Sửa hồ sơ</a><a href="#" onclick="return false">Đổi hình đại diện</a></p>
+            </div>
+            <figcaption><span class="dot after"></span>Đề xuất</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <!-- Pair 4: empty state -->
+      <div class="pair">
+        <h3>Hoạt động trống</h3>
+        <p class="why">Trang trống là lúc người mới hay gặp nhất, và hiện chỉ có chữ. Sau: Tách chào ở góc thẻ, chữ và nút giữ nguyên.</p>
+        <div class="frames">
+          <figure>
+            <div class="phone">
+              <div class="panel">
+                <p class="ttl">Bạn chưa có kèo nào sắp tới</p>
+                <p class="muted" style="margin-top:8px;line-height:1.6">Kèo bạn tham gia, hoặc đang chờ Host duyệt, sẽ hiện ở đây theo giờ bắt đầu. Tìm một kèo hợp trình độ và giờ chơi của bạn để bắt đầu.</p>
+                <p style="margin-top:16px"><a class="btn btn-court" href="#" onclick="return false">Tìm kèo<svg class="i"><use href="#i-arrow"/></svg></a></p>
+              </div>
+            </div>
+            <figcaption><span class="dot before"></span>Hiện tại</figcaption>
+          </figure>
+          <figure>
+            <div class="phone">
+              <div class="panel" style="padding:16px 16px 20px 20px">
+                <div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between">
+                  <p class="ttl" style="padding-top:8px">Bạn chưa có kèo nào sắp tới</p>
+                  <svg viewBox="-14 0 136 165" width="74" height="90" aria-hidden="true" style="flex:none">
+                    <defs><clipPath id="racket-e"><ellipse cx="11" cy="49" rx="9" ry="12" transform="rotate(-20 11 49)"/></clipPath></defs>
+                    <path d="M50 142 L48 157 M70 142 L72 157 M41 157 H49 M71 157 H79" stroke="var(--ink)" stroke-width="3" stroke-linecap="square" fill="none"/>
+                    <path d="M40 88 L22 78 L16 63" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="square"/>
+                    <ellipse cx="11" cy="49" rx="9" ry="12" transform="rotate(-20 11 49)" fill="var(--card)"/>
+                    <g clip-path="url(#racket-e)" stroke="var(--ink-muted)" stroke-width="1"><path d="M0 44 H24 M0 49 H24 M0 54 H24 M6 36 V62 M11 36 V62 M16 36 V62"/></g>
+                    <ellipse cx="11" cy="49" rx="9" ry="12" transform="rotate(-20 11 49)" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+                    <path d="M80 88 L98 74 L103 58" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="square"/>
+                    <use href="#tach-body"/>
+                    <circle cx="52" cy="37" r="2.8" fill="var(--ink)"/><circle cx="68" cy="37" r="2.8" fill="var(--ink)"/>
+                    <path d="M52 46 Q60 53 68 46" stroke="var(--ink)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <p class="muted" style="margin-top:4px;line-height:1.6">Kèo bạn tham gia, hoặc đang chờ Host duyệt, sẽ hiện ở đây theo giờ bắt đầu. Tìm một kèo hợp trình độ và giờ chơi của bạn để bắt đầu.</p>
+                <p style="margin-top:16px"><a class="btn btn-court" href="#" onclick="return false">Tìm kèo<svg class="i"><use href="#i-arrow"/></svg></a></p>
+              </div>
+            </div>
+            <figcaption><span class="dot after"></span>Đề xuất</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <!-- Pair 5: success -->
+      <div class="pair">
+        <h3>Vừa vào kèo</h3>
+        <p class="why">Vào được kèo là đích của cả hành trình, nhưng hiện trông như mọi thông báo khác. Sau: đường bay chấm vàng (chữ ký của landing) đáp xuống dấu check, Tách ăn mừng một lần. Chỉ khi server đã xác nhận.</p>
+        <div class="frames">
+          <figure>
+            <div class="phone">
+              <div class="panel-ink">
+                <p class="ttl">Tham gia kèo</p>
+                <p style="margin-top:14px;display:flex;gap:8px;align-items:center"><svg class="i" style="width:22px;height:22px;color:var(--court)"><use href="#i-check"/></svg><span class="ttl" style="font-size:1.375rem">Bạn đã tham gia</span></p>
+                <p style="margin-top:8px;line-height:1.55"><b>19:00–21:00, Thứ Bảy, 12/12 · Sân cầu lông Phú Thọ</b><br><span class="muted">Bạn sẽ có thông báo nhắc trước giờ chơi. Kèo đã nằm trong <a href="#" onclick="return false">Hoạt động</a> của bạn.</span></p>
+              </div>
+            </div>
+            <figcaption><span class="dot before"></span>Hiện tại</figcaption>
+          </figure>
+          <figure>
+            <div class="phone">
+              <div class="panel-ink">
+                <p class="ttl">Tham gia kèo</p>
+                <div style="position:relative;height:112px;margin-top:8px">
+                  <svg viewBox="0 0 220 112" width="100%" height="112" preserveAspectRatio="xMinYMid meet" aria-hidden="true" style="position:absolute;inset:0">
+                    <path class="flight" d="M4 104 Q 40 0 112 70" fill="none" stroke="var(--shuttle)" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round"/>
+                    <rect x="104" y="70" width="32" height="32" fill="var(--court)"/>
+                    <path d="M111 86 l6 6 l12 -12" fill="none" stroke="var(--court-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <g transform="translate(150 0) scale(0.68)">
+                      <g class="hop">
+                        <path d="M50 142 L45 151 L50 156 M70 142 L75 151 L70 156" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="square"/>
+                        <path d="M40 86 L26 64 L22 48 M80 86 L94 64 L98 48" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="square"/>
+                        <use href="#tach-body"/>
+                        <path d="M48 38 Q52 32 56 38 M64 38 Q68 32 72 38" stroke="var(--ink)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                        <path d="M52 45 Q60 56 68 45 Z" fill="var(--ink)"/>
+                      </g>
+                    </g>
+                  </svg>
+                </div>
+                <p class="ttl" style="margin-top:8px">Bạn đã tham gia</p>
+                <p style="margin-top:8px;line-height:1.55"><b>19:00–21:00, Thứ Bảy, 12/12 · Sân cầu lông Phú Thọ</b><br><span class="muted">Bạn sẽ có thông báo nhắc trước giờ chơi. Kèo đã nằm trong <a href="#" onclick="return false">Hoạt động</a> của bạn.</span></p>
+              </div>
+            </div>
+            <figcaption><span class="dot after"></span>Đề xuất</figcaption>
+          </figure>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="small muted" style="max-width:70ch">Chỉ dùng bảng màu trong DESIGN.md, không thêm màu bậc. Đo tương phản: vạch trắng trên sân 8,1:1; xanh sân trên nền trắng 8,1:1; viền ô trống (input) trên trắng 3,9:1; vàng cầu trên sân 4,9:1 (đồ họa). Không bóng, không chuyển màu, không emoji. Linh vật, hình đại diện và phù hiệu là bản vẽ gốc cho đề xuất này.</p>
+  </div>
+</footer>
+</body>
+</html>

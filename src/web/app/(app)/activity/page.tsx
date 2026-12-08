@@ -7,6 +7,7 @@ import { PageTitle } from "@/components/app/page-title";
 import { TextLink } from "@/components/form/text-link";
 import { OnboardingPrompt } from "@/components/players/onboarding-prompt";
 import { buttonVariants } from "@/components/ui/button";
+import { MascotPanel } from "@/components/app/mascot-panel";
 import { formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import { mayPublish } from "@/lib/matches/hosting";
 import { ACTIVITY_VIEWS, getActivity, type ActivityItem, type ActivityView } from "@/lib/participations/data";
@@ -146,7 +147,7 @@ const EMPTY: Record<ActivityView, { title: string; body: string }> = {
 /** Nothing in this tab: say what will appear here, and the next step that fills it. */
 function EmptyActivity({ view, publish }: { view: ActivityView; publish: boolean }) {
   return (
-    <div data-testid="activity-empty" className="border border-border bg-card p-5 sm:p-6">
+    <MascotPanel pose="wave" data-testid="activity-empty">
       <p className="font-display text-[1.5rem] leading-tight font-bold text-ink">{EMPTY[view].title}</p>
       <p className="mt-2 max-w-[36rem] text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">
         {view === "hosted" && publish
@@ -170,6 +171,6 @@ function EmptyActivity({ view, publish }: { view: ActivityView; publish: boolean
           <TextLink href="/profile/organizer">Gửi đơn tổ chức kèo</TextLink>
         )}
       </div>
-    </div>
+    </MascotPanel>
   );
 }

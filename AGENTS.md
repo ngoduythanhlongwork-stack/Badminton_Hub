@@ -5,7 +5,7 @@
 - The MVP's core value is badminton match discovery and matchmaking, not a generic court-booking app.
 - Optimize the primary journey: discover -> evaluate -> join -> play -> rate -> receive better recommendations.
 - Player and Host are capabilities of the same user account, not separate account types.
-- Do not add Club, Coach Marketplace, Tournament, social feed, livestream, video analysis, advanced wallet, subscription, gamification, or complex league ranking to the MVP unless the PRD is deliberately revised.
+- Do not add Club, Coach Marketplace, Tournament, social feed, livestream, video analysis, advanced wallet, subscription, gamification, or complex league ranking to the MVP unless the PRD is deliberately revised. The one revision so far (D-26, 2026-12-08) allows four play badges and nothing more: no points, leaderboards, streaks or comparisons between players.
 - AI may parse natural-language search into a validated DTO. It must not query the database directly.
 - Recommendation V1 is deterministic and explainable: hard constraints first, weighted scoring second.
 

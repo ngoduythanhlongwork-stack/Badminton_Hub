@@ -77,7 +77,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
               return (
                 <li key={accountId} className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 last:border-b-0">
                   <div className="flex min-w-0 items-center gap-3">
-                    <PlayerAvatar name={player?.displayName} size="sm" />
+                    <PlayerAvatar name={player?.displayName} avatar={player?.avatar} size="sm" />
                     <div className="min-w-0">
                       {player ? (
                         <Link href={`/players/${accountId}`} className="font-semibold [overflow-wrap:anywhere] text-ink underline-offset-4 hover:underline">

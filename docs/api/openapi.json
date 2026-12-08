@@ -491,6 +491,38 @@
         }
       }
     },
+    "/api/v1/me/badges": {
+      "get": {
+        "operationId": "myBadges",
+        "summary": "My play badges",
+        "description": "All four badges in a fixed order (FIRST_MATCH, PRESENT_10, NEW_PARTNERS, STEADY_HOST), earned or not, with progress.",
+        "tags": [
+          "players"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadgeList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/players/{playerID}": {
       "get": {
         "operationId": "publicPlayer",
@@ -511,6 +543,44 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublicPlayer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/players/{playerID}/badges": {
+      "get": {
+        "operationId": "publicPlayerBadges",
+        "summary": "Public play badges",
+        "description": "Only earned badges, and an empty list unless the player turned badgesPublic on. Unknown or unfinished players are 404, like GET /players/{playerID}.",
+        "tags": [
+          "players"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/playerID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadgeList"
                 }
               }
             }
@@ -3800,7 +3870,19 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "enum": [
+              "preset:racket",
+              "preset:shuttle",
+              "preset:net",
+              "preset:service-box",
+              "preset:flight",
+              "preset:smash",
+              "preset:shoe",
+              "preset:scoreboard",
+              null
+            ],
+            "description": "A preset code or null. A stored value that is not a preset reads as null."
           },
           "dateOfBirth": {
             "type": [
@@ -3919,6 +4001,10 @@
           "matchCount": {
             "type": "integer"
           },
+          "badgesPublic": {
+            "type": "boolean",
+            "description": "Whether other people see the player's earned badges. Default false."
+          },
           "completedAt": {
             "type": [
               "string",
@@ -3947,6 +4033,7 @@
           "skillConfidence",
           "reliability",
           "matchCount",
+          "badgesPublic",
           "completedAt",
           "updatedAt"
         ]
@@ -3960,6 +4047,24 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "preset:racket",
+              "preset:shuttle",
+              "preset:net",
+              "preset:service-box",
+              "preset:flight",
+              "preset:smash",
+              "preset:shoe",
+              "preset:scoreboard",
+              null
+            ],
+            "description": "The player's preset avatar code, or null to show initials. A stored value that is not a preset reads as null."
           },
           "skillLevel": {
             "type": "string",
@@ -3997,11 +4102,68 @@
         "required": [
           "accountId",
           "displayName",
+          "avatar",
           "skillLevel",
           "reliability",
           "reliabilityScore",
           "reliabilitySampleSize",
           "matchCount"
+        ]
+      },
+      "Badge": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "FIRST_MATCH",
+              "PRESENT_10",
+              "NEW_PARTNERS",
+              "STEADY_HOST"
+            ]
+          },
+          "earned": {
+            "type": "boolean"
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Capped at target."
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "earnedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the match that met the condition ended; null until earned."
+          }
+        },
+        "required": [
+          "code",
+          "earned",
+          "progress",
+          "target",
+          "earnedAt"
+        ],
+        "description": "A play badge (D-26), computed on read from attendance and match state. FIRST_MATCH: present (CHECKED_IN or COMPLETED) at 1 ended match. PRESENT_10: present at 10 distinct ended matches. NEW_PARTNERS: 10 distinct other people present at the same matches. STEADY_HOST: hosted 5 matches that reached COMPLETED. Targets are 1, 10, 10 and 5."
+      },
+      "BadgeList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Badge"
+            }
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "VenueStatus": {
@@ -6180,7 +6342,19 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "enum": [
+              "preset:racket",
+              "preset:shuttle",
+              "preset:net",
+              "preset:service-box",
+              "preset:flight",
+              "preset:smash",
+              "preset:shoe",
+              "preset:scoreboard",
+              null
+            ],
+            "description": "D-27: one of the eight drawn presets, or null. Any other value fails with validation_failed and error.details.field = \"avatarUrl\". An empty string is treated as null."
           },
           "dateOfBirth": {
             "type": [
@@ -6278,9 +6452,16 @@
               "string",
               "null"
             ]
+          },
+          "badgesPublic": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Show earned badges on the public profile (D-26). Unlike the other fields, omitted or null keeps the current value."
           }
         },
-        "description": "A full draft snapshot: a field that is omitted or null is cleared."
+        "description": "A full draft snapshot: a field that is omitted or null is cleared, except badgesPublic, which omitted or null leaves unchanged."
       },
       "OrganizerApplicationRequest": {
         "type": "object",

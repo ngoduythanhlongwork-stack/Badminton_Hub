@@ -41,7 +41,7 @@ Instead of hunting for a game in Facebook/Zalo groups: matches are filtered by s
 - Joining, paying and cancelling are never shown as done before the server confirms; a reported transfer is not a confirmed receipt; offline mode must never fake a join or payment.
 - Cancellation policy (D-15): Player cancels ≥ 6 hours before start → full refund of acknowledged receipts; later → no refund unless an Admin case decides; Host cancellation or removal → full refund.
 - Communication is match-scoped only; no general messenger. Notifications: in-app and email; push is deferred.
-- Out of scope for the MVP: in-app court booking, payment gateway, wallet, social feed, clubs, coaches, tournaments, gamification (badges, leaderboards), complex rankings, QR check-in, waitlist, AI search.
+- Out of scope for the MVP: in-app court booking, payment gateway, wallet, social feed, clubs, coaches, tournaments, gamification beyond the four play badges of D-26 (no points, leaderboards, streaks or comparisons), complex rankings, QR check-in, waitlist, AI search.
 - Terminology: "kèo" (a match), "Host" (match owner), "trình độ" (level bands Beginner → Competitive), "độ tin cậy" (reliability).
 
 ## Brand Commitments

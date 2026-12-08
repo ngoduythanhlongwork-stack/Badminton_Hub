@@ -39,6 +39,7 @@ export default async function ReviewMatchPage({ params, searchParams }: { params
     playerId: target.playerId,
     name: players[index]?.displayName ?? "Người chơi",
     level: labelOf(SKILL_LEVELS, players[index]?.skillLevel),
+    avatar: players[index]?.avatar,
     reviewed: target.reviewed,
   }));
   const sent = Number(query.count);

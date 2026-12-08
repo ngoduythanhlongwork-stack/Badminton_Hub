@@ -11,6 +11,7 @@ import { TransferConfirmation } from "@/components/payments/transfer-confirmatio
 import { ReasonToggle } from "@/components/host/reason-panel";
 import { MatchFacts } from "@/components/matches/match-facts";
 import { MatchStatusBadge } from "@/components/matches/match-status";
+import { LevelRuler, levelIndex } from "@/components/players/level-insignia";
 import { PlayerAvatar } from "@/components/players/player-summary";
 import { AttendanceButtons } from "@/components/trust/attendance";
 import { buttonVariants } from "@/components/ui/button";
@@ -52,6 +53,12 @@ const DONE: Record<string, (name: string) => string> = {
   received: (name) => `Đã ghi nhận tiền của ${name}. Người chơi sẽ có thông báo.`,
   notfound: (name) => `Đã báo ${name} là bạn chưa thấy tiền. Người chơi sẽ đọc lý do bạn ghi và có thể báo lại.`,
 };
+
+/**
+ * The results Tách cheers for: something the Host made happen for the match. Never a refusal or a
+ * removal, and never money (DESIGN.md, Illustration: Tách).
+ */
+const CHEER = new Set(["publish", "approve"]);
 
 /** Where a paid player's money stands, for the Host: one line, and the reports waiting on an answer. */
 type Money = { line: string | null; waiting: PayeeTransferReport[] };
@@ -95,7 +102,11 @@ export default async function ManageMatchPage({ params, searchParams }: { params
         {draft || cancelled ? "Kèo bạn tổ chức" : "Trang kèo"}
       </Link>
 
-      {done && <DoneNotice key={`${query.done}-${query.at ?? ""}`}>{done}</DoneNotice>}
+      {done && (
+        <DoneNotice key={`${query.done}-${query.at ?? ""}`} cheer={CHEER.has(query.done ?? "")}>
+          {done}
+        </DoneNotice>
+      )}
 
       <header className="max-w-[48rem] space-y-3">
         <h1 className="font-display text-[2.25rem] leading-[1.05] font-bold text-balance [overflow-wrap:anywhere] text-ink sm:text-[2.75rem]">
@@ -440,12 +451,13 @@ function Row({
   return (
     <li className="flex flex-col gap-3 border border-border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <PlayerAvatar name={player?.displayName} size="sm" />
+        <PlayerAvatar name={player?.displayName} avatar={player?.avatar} size="sm" />
         <div className="min-w-0">
           <p className="font-semibold [overflow-wrap:anywhere] text-ink">
             {player ? <TextLink href={`/players/${participant.playerId}`}>{name}</TextLink> : name}
           </p>
           <p className="text-sm leading-snug text-ink-muted">
+            {player && <LevelRuler min={levelIndex(player.skillLevel)} max={levelIndex(player.skillLevel)} className="mr-2 -mt-0.5" />}
             {[level, player && RELIABILITY[player.reliability].label, status && PARTICIPATION_STATUS[participant.status], ...extra]
               .filter(Boolean)
               .join(" · ")}

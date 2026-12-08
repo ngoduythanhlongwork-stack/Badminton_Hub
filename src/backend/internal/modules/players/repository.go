@@ -24,7 +24,7 @@ func (r *PostgresRepository) Get(ctx context.Context, accountID string) (OwnerPr
 date_of_birth::text, gender, experience, skill_level, preferred_formats, play_styles,
 usual_periods, regular_area, skill_confidence, reliability_label, match_count,
 completed_at, updated_at, version, reliability_score::float8, reliability_sample_size,
-skill_feedback_count, level_review_suggested FROM players.profiles WHERE account_id = $1`
+skill_feedback_count, level_review_suggested, badges_public FROM players.profiles WHERE account_id = $1`
 	var p OwnerProfile
 	var dob *string
 	var gender, experience, skill *string
@@ -32,7 +32,7 @@ skill_feedback_count, level_review_suggested FROM players.profiles WHERE account
 	err := r.db.QueryRow(ctx, query, accountID).Scan(&p.AccountID, &p.Status, &p.DisplayName, &p.AvatarURL,
 		&dob, &gender, &experience, &skill, &formats, &styles, &periods, &p.RegularArea,
 		&p.SkillConfidence, &p.Reliability, &p.MatchCount, &p.CompletedAt, &p.UpdatedAt, &p.Version,
-		&p.ReliabilityScore, &p.ReliabilitySampleSize, &p.SkillFeedbackCount, &p.LevelReviewSuggested)
+		&p.ReliabilityScore, &p.ReliabilitySampleSize, &p.SkillFeedbackCount, &p.LevelReviewSuggested, &p.BadgesPublic)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return OwnerProfile{}, ErrNotFound
 	}
@@ -68,21 +68,21 @@ func (r *PostgresRepository) Save(ctx context.Context, p OwnerProfile) (OwnerPro
 	const insert = `INSERT INTO players.profiles
 (account_id, onboarding_status, display_name, avatar_url, date_of_birth, gender, experience, skill_level,
  preferred_formats, play_styles, usual_periods, regular_area, skill_confidence, reliability_label,
- match_count, completed_at, updated_at, version)
-VALUES ($1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1)
+ match_count, completed_at, updated_at, badges_public, version)
+VALUES ($1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,1)
 ON CONFLICT (account_id) DO NOTHING RETURNING version`
 	const update = `UPDATE players.profiles SET onboarding_status=$2, display_name=$3, avatar_url=$4,
 date_of_birth=$5::date, gender=$6, experience=$7, skill_level=$8, preferred_formats=$9,
 play_styles=$10, usual_periods=$11, regular_area=$12, skill_confidence=$13,
-reliability_label=$14, match_count=$15, completed_at=$16, updated_at=$17, version=version+1
-WHERE account_id=$1 AND version=$18 RETURNING version`
+reliability_label=$14, match_count=$15, completed_at=$16, updated_at=$17, badges_public=$18, version=version+1
+WHERE account_id=$1 AND version=$19 RETURNING version`
 	args := profileArgs(p)
 	var version int64
 	var err error
 	if p.Version == 0 {
-		err = r.db.QueryRow(ctx, insert, args[:17]...).Scan(&version)
+		err = r.db.QueryRow(ctx, insert, args...).Scan(&version)
 	} else {
-		err = r.db.QueryRow(ctx, update, append(args[:17], p.Version)...).Scan(&version)
+		err = r.db.QueryRow(ctx, update, append(args, p.Version)...).Scan(&version)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return OwnerProfile{}, ErrConflict
@@ -122,7 +122,7 @@ func profileArgs(p OwnerProfile) []any {
 	}
 	return []any{p.AccountID, p.Status, p.DisplayName, p.AvatarURL, dob, p.Gender, p.Experience,
 		p.SkillLevel, toStrings(p.PreferredFormats), toStrings(p.PlayStyles), toStrings(p.UsualPeriods),
-		p.RegularArea, p.SkillConfidence, p.Reliability, p.MatchCount, p.CompletedAt, p.UpdatedAt}
+		p.RegularArea, p.SkillConfidence, p.Reliability, p.MatchCount, p.CompletedAt, p.UpdatedAt, p.BadgesPublic}
 }
 
 func toStrings[T ~string](values []T) []string {

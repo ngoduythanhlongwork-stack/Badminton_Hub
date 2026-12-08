@@ -1,0 +1,31 @@
+/*
+ * Tách's one moment on an Operate screen (DESIGN.md, Court and net): after a result the server has
+ * confirmed, the dotted flight is drawn in, then Tách hops once on the same curve. Still under reduced motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .flight {
+    animation: paint-across 700ms var(--ease-out-expo) both;
+  }
+  .hop {
+    animation: hop 640ms var(--ease-out-expo) 400ms 1 both;
+  }
+}
+
+@keyframes paint-across {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-10px);
+  }
+}
