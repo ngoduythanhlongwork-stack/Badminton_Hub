@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ReportPanel } from "./TrustPages";
 
 /** Page Objects for onboarding, profile, public player page and settings (F4). Tests use semantic actions only. */
 
@@ -69,7 +70,11 @@ export class ProfilePage {
 
   /** The private details list: "Khu vực" → its value, and so on. */
   detail(term: string): Locator {
-    return this.page.getByRole("main").getByRole("term").filter({ hasText: new RegExp(`^${term}$`) }).locator("xpath=following-sibling::dd[1]");
+    return this.page
+      .getByRole("main")
+      .getByRole("term")
+      .filter({ hasText: new RegExp(`^${term}$`) })
+      .locator("xpath=following-sibling::dd[1]");
   }
 
   async edit(): Promise<void> {
@@ -115,11 +120,40 @@ export class PlayerPage {
 
   /** The value shown under one of the summary's labels (Trình độ, Độ tin cậy, Đã chơi). */
   fact(term: string): Locator {
-    return this.page.getByRole("main").getByRole("term").filter({ hasText: new RegExp(`^${term}$`) }).locator("xpath=following-sibling::dd[1]");
+    return this.page
+      .getByRole("main")
+      .getByRole("term")
+      .filter({ hasText: new RegExp(`^${term}$`) })
+      .locator("xpath=following-sibling::dd[1]");
   }
 
   notFound(): Locator {
     return this.page.getByRole("heading", { level: 1, name: "Không tìm thấy người chơi" });
+  }
+
+  /** "Chặn" opens a panel saying what a block does; the block happens on its confirmation (F9). */
+  async block(): Promise<void> {
+    await this.page.getByRole("main").getByRole("button", { name: /^Chặn/ }).click();
+    await this.page.getByRole("button", { name: "Xác nhận chặn" }).click();
+  }
+
+  async unblock(): Promise<void> {
+    await this.page
+      .getByRole("main")
+      .getByRole("button", { name: /^Bỏ chặn/ })
+      .click();
+  }
+
+  async openReport(): Promise<ReportPanel> {
+    await this.page
+      .getByRole("main")
+      .getByRole("button", { name: /^Báo cáo/ })
+      .click();
+    return new ReportPanel(this.page.getByRole("main"));
+  }
+
+  status(): Locator {
+    return this.page.getByRole("main").getByRole("status").filter({ hasText: /\S/ }).first();
   }
 }
 

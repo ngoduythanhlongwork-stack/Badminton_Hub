@@ -31,9 +31,10 @@ export function NotificationBell({ className }: { className?: string }) {
     placeholderData: keepPreviousData,
   });
   const badge = unread > 9 ? "9+" : String(unread);
-  const label = unread > 0 ? `Thông báo, ${unread > 9 ? "hơn 9" : unread} chưa đọc` : "Thông báo";
+  // The name comes from the text, not an aria-label, so it always contains the visible word (WCAG 2.5.3).
+  const unreadText = unread > 0 ? `, ${unread > 9 ? "hơn 9" : unread} chưa đọc` : "";
   return (
-    <NavLink href="/notifications" aria-label={label} className={className}>
+    <NavLink href="/notifications" className={className}>
       <span className="relative inline-flex lg:mr-1.5">
         <Bell className="size-5" aria-hidden="true" />
         {unread > 0 && (
@@ -45,6 +46,8 @@ export function NotificationBell({ className }: { className?: string }) {
           </span>
         )}
       </span>
+      {/* One text for the name (no stray space before the comma); the visible word is the same "Thông báo". */}
+      <span className="sr-only">Thông báo{unreadText}</span>
       <span aria-hidden="true" className="max-lg:hidden">
         Thông báo
       </span>

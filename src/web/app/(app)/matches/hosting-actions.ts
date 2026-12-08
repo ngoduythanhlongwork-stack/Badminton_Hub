@@ -188,3 +188,37 @@ export async function cancelHostedMatch(_previous: FormState, formData: FormData
   refresh(matchId);
   redirect(doneUrl(matchId, match.status === "DRAFT" ? "drop" : "cancel"));
 }
+
+const ATTENDANCE = { present: "CHECKED_IN", absent: "NO_SHOW" } as const;
+
+/**
+ * Marks a player present or absent (plan F9). The API keeps the window (30 minutes before the start
+ * to 24 hours after the end) and lets the Host change an answer inside it; each change is its own
+ * intent with its own key. Presence counts towards the player's reliability and "Đã chơi".
+ */
+export async function recordAttendance(_previous: FormState, formData: FormData): Promise<FormState> {
+  const matchId = field(formData, "matchId");
+  const participationId = field(formData, "participationId");
+  const key = field(formData, "key");
+  const answer = field(formData, "attendance");
+  if (!isUuid(matchId) || !isUuid(participationId) || !usableKey(key) || !Object.hasOwn(ATTENDANCE, answer)) {
+    return { ok: false, code: "validation_failed", message: RELOAD };
+  }
+  try {
+    unwrap(
+      await (
+        await api()
+      ).POST("/api/v1/matches/{matchID}/participants/{participationID}/attendance", {
+        params: { path: { matchID: matchId, participationID: participationId }, header: { "Idempotency-Key": key } },
+        body: { status: ATTENDANCE[answer as keyof typeof ATTENDANCE] },
+      }),
+    );
+  } catch (error) {
+    refresh(matchId);
+    return toActionError(error);
+  }
+  // No redirect: the Host works down the list at the court, and a jump to a notice at the top would
+  // lose their place (critique F3). The row re-renders with the API's answer and says it in place.
+  refresh(matchId);
+  return { ok: true, data: null };
+}

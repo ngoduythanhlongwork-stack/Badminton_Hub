@@ -469,9 +469,54 @@ Helper Admin: `e2e/support/admin.ts` → `createAdmin(): Promise<Session>` đăn
 - Báo cáo chỉ gửi các field: loại đối tượng, id, người bị báo cáo, lý do, mô tả, mã bằng chứng.
 - Sau khi chặn, kèo của người bị chặn biến mất khỏi gợi ý.
 
-- [ ] **Step 1: Viết `e2e/trust.spec.ts` (fail)** — hai người trong kèo nhắn qua lại và thấy tin của nhau trong 10 giây; người ngoài kèo không vào được phòng; tin 2001 ký tự bị chặn ở client với thông báo; phòng có 60 tin mở ra thấy tin mới nhất và cuộn lên tải tin cũ; Host điểm danh → người chơi đánh giá → hồ sơ Host cập nhật; báo cáo một tin nhắn thành công; chặn Host rồi kèo của Host không còn trong gợi ý.
-- [ ] **Step 2–3: Design Loop** (luồng: "phòng chat của kèo", "điểm danh và đánh giá sau trận", "báo cáo và chặn").
-- [ ] **Step 4: Commit** — `git commit -am "feat(web): add match room, attendance, reviews, reporting and blocking"`
+- [x] **Step 1: Viết `e2e/trust.spec.ts` (fail)** — hai người trong kèo nhắn qua lại và thấy tin của nhau trong 10 giây; người ngoài kèo không vào được phòng; tin 2001 ký tự bị chặn ở client với thông báo; phòng có 60 tin mở ra thấy tin mới nhất và cuộn lên tải tin cũ; Host điểm danh → người chơi đánh giá → hồ sơ Host cập nhật; báo cáo một tin nhắn thành công; chặn Host rồi kèo của Host không còn trong gợi ý.
+- [x] **Step 2–3: Design Loop** (luồng: "phòng chat của kèo", "điểm danh và đánh giá sau trận", "báo cáo và chặn").
+- [x] **Step 4: Commit** — `git commit -am "feat(web): add match room, attendance, reviews, reporting and blocking"`
+
+**Lệch so với kế hoạch (2026-12-08):**
+- Backend thêm hai thứ nhỏ (người dùng chọn):
+  - `GET /matches/{id}/reviews/mine` trả `ReviewEligibility`: có đánh giá được không, lý do `NOT_ATTENDED` / `NOT_COMPLETED` / `WINDOW_CLOSED`, hạn chót, và từng người chơi cùng kèo kèm cờ "đã đánh giá".
+  - Công cụ `cmd/e2e-fixture complete-match`: chỉ chạy khi có `E2E_FIXTURES=1`. Nó dời kèo về 25 giờ trước rồi gọi đúng lượt hoàn tất của API, và thử lại khi một lượt khác đang khóa kèo (`SKIP LOCKED`). CI build công cụ này một lần (`E2E_FIXTURE_BIN`).
+  - OpenAPI, `schema.d.ts` và README cập nhật theo.
+- Điểm danh mở theo cửa sổ của API, từ 30 phút trước giờ bắt đầu đến 24 giờ sau giờ kết thúc, không phải "sau giờ bắt đầu" như kế hoạch. Host không điểm danh chính mình: hàng của Host không có trong danh sách.
+- "Hồ sơ Host cập nhật" của kế hoạch không đúng với backend:
+  - điểm Host và chất lượng kèo được lưu nhưng không hiện ở đâu;
+  - nhận xét trình độ chỉ đổi độ tin cậy trình độ, một chỉ số ẩn.
+  - Thứ thật sự đổi: người được ghi có mặt có thêm 1 ở mục "Đã chơi" và độ tin cậy tăng; người vắng thì độ tin cậy giảm. TC6 kiểm tra đúng điều đó.
+  - Trang đánh giá nói hai câu về kèo "không hiện công khai".
+- Kháng nghị (`POST /moderation/cases/{id}/appeal`) để sang F10: chưa có API liệt kê case của tôi, cũng chưa có thông báo quyết định (người dùng chọn).
+- Chặn chỉ làm hai việc: hai người không tham gia được kèo của nhau, và kèo của người bị chặn rời khỏi "Gợi ý cho bạn". Danh sách `/matches` và phòng chat vẫn như cũ, và không ai nhận thông báo. Panel chặn nói đúng những điều này.
+- Báo cáo: backend không thông báo cho ai, kể cả người bị báo cáo và người báo cáo. Màn hình nói vậy, không hứa giữ ẩn danh.
+- Critique A (27/40, 4 lỗi P1), đã sửa:
+  - F1: ô soạn tin không còn dính khi panel báo cáo đang mở (WCAG 2.4.11).
+  - F2: ghi chú "chỉ đọc" nói theo trạng thái của người xem.
+  - F3: điểm danh ghi tại chỗ, không chuyển trang, focus ở nguyên nút; "Mời ra" ẩn khi đang điểm danh (F12).
+  - F4: trang đánh giá hiện mức người chơi tự ghi trên hồ sơ.
+  - Các lỗi P2/P3 đã sửa:
+    - người chơi lên trước, "Về kèo" xuống sau (F5);
+    - câu hướng dẫn khi chỉ có một người (F6);
+    - dải "Đánh giá kèo" theo eligibility, có hạn chót (F8, F9);
+    - tên người gửi dẫn tới hồ sơ (F11);
+    - câu chữ ở panel chặn, panel báo cáo và ghi chú điểm danh (F13, F14, F20);
+    - phím tắt chỉ hiện với chuột hoặc bàn phím (F16);
+    - lề tin nhắn của mình ở mọi bề rộng (F18);
+    - "Vắng" khi được chọn tô màu ink (F21);
+    - quy tắc đặt trên nút gửi (F22);
+    - biểu tượng lỗi (F23);
+    - "Điều bạn thấy" (F24);
+    - viết hoa ngày (F25);
+    - không dùng biểu tượng ngôi sao (F26);
+    - `PageTitle` (F27).
+  - Để lại:
+    - F7: thang 5 mức vẫn là ô xếp dọc;
+    - F10: nút "Báo cáo" vẫn nằm dưới từng tin;
+    - F15: lý do báo cáo vẫn dùng chung cho mọi đối tượng;
+    - F17: chưa có nút "Có n tin mới";
+    - F19: dòng "Điểm danh mở lúc" vẫn lặp ở từng hàng, vì TC7 đọc nó;
+    - câu hỏi "điểm danh nhanh cho cả kèo".
+- Critique B (detector 0, axe 0), đã sửa: ô soạn tin che panel báo cáo (trùng F1) và lỗi thiếu biểu tượng. Chưa sửa: nút `sm` cao 40px, giữ theo hệ nút hiện có như F8.
+- Ngoài phạm vi F9 nhưng chặn TC13: chuông thông báo có `aria-label` không chứa chữ đang hiện (WCAG 2.5.3). Giờ tên lấy từ chữ: "Thông báo, 1 chưa đọc".
+- TDD: spec viết trước, lần chạy đầu sau khi dựng màn hình, như F7 và F8. Lần đầu 12/13 qua; TC13 vướng chuông thông báo. Kết quả cuối: trust.spec 13/13 (chạy lặp 3 lần), toàn bộ E2E 119/119, vitest lib/trust 17/17.
 
 ---
 

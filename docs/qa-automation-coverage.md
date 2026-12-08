@@ -90,9 +90,24 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Authoring | `e2e/paid.spec.ts` | TC12 | Negative | A deposit above the fee and a fee without payment details are refused; nothing is saved | 1280 |
 | F8 routes | `e2e/paid.spec.ts` | TC13 | Boundary | No horizontal scroll: the payment page, `/refunds`, `/payments` with the "Đã nhận tiền" panel open | 360 |
 | F8 routes | `e2e/paid.spec.ts` | TC14 | Positive | No serious or critical axe violations: the payment page, `/refunds`, `/payments` with "Không thấy tiền" open | 360 |
+| Room | `e2e/trust.spec.ts` | TC1 | Positive | Two players in a match write to each other and each sees the other's message within 10 seconds without reloading (5-second poll); own messages read "Bạn" | 1280 |
+| Room | `e2e/trust.spec.ts` | TC2 | Negative | A player outside the match opens the room: "Phòng chat chỉ dành cho Host và người đã tham gia kèo.", no composer | 1280 |
+| Room | `e2e/trust.spec.ts` | TC3 | Boundary | A 2001-character message is refused in the browser (aria-invalid, "Tin nhắn dài tối đa 2.000 ký tự.") and nothing joins the list | 1280 |
+| Room | `e2e/trust.spec.ts` | TC4 | Boundary | A room with 60 messages opens on the newest 50; "Xem tin cũ hơn" brings back "Tin số 1" (cursor page) | 1280 |
+| Room | `e2e/trust.spec.ts` | TC5 | Positive | Reporting a message ("Spam hoặc quảng cáo" + description): the panel gives way to "Đã gửi báo cáo" | 1280 |
+| Attendance | `e2e/trust.spec.ts` | TC6 | Positive | The Host marks a player "Có mặt" in "Quản lý kèo": the row reads "Có mặt", the participation is CHECKED_IN, and the player's public profile counts 1 under "Đã chơi" (outbox) | 1280 |
+| Attendance | `e2e/trust.spec.ts` | TC7 | Negative | Two days before the match the row reads "Điểm danh mở lúc …" and there is no "Có mặt" button | 1280 |
+| Reviews | `e2e/trust.spec.ts` | TC8 | Positive | Both players present, match completed (`cmd/e2e-fixture complete-match`): a player answers both questions, judges the other's level, tags "Thân thiện", sends; that player's block reads "Đã đánh giá" | 1280 |
+| Reviews | `e2e/trust.spec.ts` | TC9 | Negative | A player marked absent opens the review page: "Chỉ người có mặt ở kèo mới đánh giá được.", no "Gửi đánh giá" | 1280 |
+| Trust | `e2e/trust.spec.ts` | TC10 | Positive | Blocking a Host from their profile (panel, "Xác nhận chặn"): "Đã chặn …", the Host's match leaves "Gợi ý cho bạn"; self-heals with "Bỏ chặn" | 1280 |
+| Trust | `e2e/trust.spec.ts` | TC11 | Positive | Reporting a player from their profile ("Khai sai trình độ" + description): "Đã gửi báo cáo" | 1280 |
+| F9 routes | `e2e/trust.spec.ts` | TC12 | Boundary | No horizontal scroll: the room, the review page, a profile with the report panel open | 360 |
+| F9 routes | `e2e/trust.spec.ts` | TC13 | Positive | No serious or critical axe violations: the room, a profile, "Quản lý kèo" with attendance, the review page | 360 |
 
 Shared helpers: `e2e/support/layout.ts` (`VIEWPORTS`, `expectNoHorizontalOverflow`), `e2e/support/a11y.ts` (`blockingA11yViolations`). Every later slice reuses them. `e2e/support/test.ts` (per-test `X-Forwarded-For`, changed from per-worker in F4; import `test` from here), `e2e/support/mailpit.ts` (`latestLink`) and `e2e/support/accounts.ts` (`createVerifiedAccount`, `uniqueEmail`) come from F3; F4 adds `createPlayer` (verified account with a finished profile) and `apiBlock`; specs that need the API are run in CI against a real API (see `src/web/README.md`).
 
 F5 adds `e2e/support/global-setup.ts` (one admin per run, made with `cmd/bootstrap-admin`; workers log in as it from `seed.ts` and again every 10 minutes, since access tokens last 15) and `e2e/support/seed.ts` (`createHost`, `createVenue`, `createMatch`, `cancelMatch`, `createPlayerIn`, `uniqueArea`, `vietnamTime`). Discovery specs seed through the API and give each test an area of its own, so leftover data never changes what a test sees.
 
 F6 adds `joinMode` and `depositMinor` to `createMatch` and `occupiedPlaces` to `seed.ts`, and `e2e/pages/ActivityPages.ts` (`ActivityPage`, `NotificationsPage`, `AppHeader`). Assertions right after a join or cancel wait up to 15 seconds: locally, ten workers hashing passwords at once kept the Next server busy long enough to pass the default 5.
+
+F9 adds `sendMessageAs`, `recordAttendanceAs` and `completeMatch` to `seed.ts`, and `e2e/pages/TrustPages.ts` (`RoomPage`, `ReviewPage`, `ReportPanel`). `completeMatch` runs `go run ./cmd/e2e-fixture complete-match <id>` with `E2E_FIXTURES=1` and the API's `DATABASE_URL`: it moves the match 25 hours past its end and runs the API's own completion pass (retrying while another pass holds the row). Record attendance before calling it, since moving the match closes the attendance window.

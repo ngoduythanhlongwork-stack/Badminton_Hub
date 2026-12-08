@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, CircleX, FilePen, ShieldAlert } from "lucide-react";
+import { ArrowDown, ArrowLeft, CircleX, FilePen, MessagesSquare, ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,6 +12,7 @@ import { ReasonToggle } from "@/components/host/reason-panel";
 import { MatchFacts } from "@/components/matches/match-facts";
 import { MatchStatusBadge } from "@/components/matches/match-status";
 import { PlayerAvatar } from "@/components/players/player-summary";
+import { AttendanceButtons } from "@/components/trust/attendance";
 import { buttonVariants } from "@/components/ui/button";
 import { formatClock, formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import { formatMoney } from "@/lib/format/money";
@@ -30,6 +31,7 @@ import { RELIABILITY, SKILL_LEVELS, labelOf } from "@/lib/players/labels";
 import { PARTICIPATION_STATUS } from "@/lib/participations/join-state";
 import { getLedger, getPendingReports, type PayeeTransferReport } from "@/lib/payments/data";
 import { atTime, lateWarning, payeeLine, PURPOSE_LABEL, totals } from "@/lib/payments/payments";
+import { attendancePhase, attendanceWindow } from "@/lib/trust/review";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Quản lý kèo · Badminton Hub" };
@@ -126,6 +128,12 @@ export default async function ManageMatchPage({ params, searchParams }: { params
             )}
           </p>
         </div>
+        {!draft && (
+          <Link href={`/matches/${match.id}/room`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-sm:w-full")}>
+            <MessagesSquare aria-hidden="true" />
+            Phòng chat
+          </Link>
+        )}
       </header>
 
       {draft ? (
@@ -226,6 +234,8 @@ function Published({
   const full = match.status === "FULL";
   const cancelled = match.status === "CANCELLED";
   const edit = `/matches/${match.id}/edit`;
+  const now = new Date();
+  const attending = attendancePhase(match.startAt, match.endAt, now) === "open";
   return (
     <div className="space-y-8">
       {cancelled ? (
@@ -270,7 +280,7 @@ function Published({
 
       {/* A cancelled match nobody had joined (a dropped draft, too) has no people to list. */}
       {!(cancelled && participants.length === 0) && (
-        <Group title="Đã tham gia" count={groups.joined.length}>
+        <Group title="Đã tham gia" count={groups.joined.length} note={attendanceNote(match, groups.joined, now)}>
           {groups.joined.length === 0 && (
             <p className="text-[0.9375rem] text-ink-muted">
               {match.hostPlays ? "Chưa có ai ngoài bạn." : "Chưa có ai."}
@@ -293,8 +303,10 @@ function Published({
                   />
                 )
               }
+              attendance={<Attendance match={match} participant={participant} name={nameOf(players.get(participant.playerId))} now={now} />}
             >
-              {open && (participant.status === "JOINED" || participant.status === "AWAITING_PAYMENT") && (
+              {/* Hidden once attendance opens (30 minutes before the start): one slip beside "Có mặt" / "Vắng" must not open the removal (critique F12). */}
+              {open && !attending && (participant.status === "JOINED" || participant.status === "AWAITING_PAYMENT") && (
                 <ReasonToggle
                   label="Mời ra"
                   who={nameOf(players.get(participant.playerId))}
@@ -389,13 +401,14 @@ function Published({
   );
 }
 
-function Group({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+function Group({ title, count, note, children }: { title: string; count: number; note?: string | null; children: ReactNode }) {
   const id = `group-${title.replace(/\s+/g, "-")}`;
   return (
     <section aria-labelledby={id} className="max-w-[56rem] space-y-3">
       <h2 id={id} className="font-display text-[1.5rem] leading-none font-bold text-ink">
         {title} <span className="tabular-nums">({count})</span>
       </h2>
+      {note && <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">{note}</p>}
       {count > 0 ? <ul className="space-y-2">{children}</ul> : children}
     </section>
   );
@@ -407,11 +420,14 @@ function Row({
   status,
   extra = [],
   money,
+  attendance,
   children,
 }: {
   participant: Participant;
   player?: PublicPlayer;
   status?: boolean;
+  /** Whether the player came (F9): the Host's answer, or when the Host can give it. */
+  attendance?: ReactNode;
   /** A paid player's money: where it stands and the transfers waiting on the Host (F8). */
   money?: ReactNode;
   /** More facts for the second line (a request's fit and when it came). */
@@ -437,6 +453,7 @@ function Row({
           {status && reason && <p className="mt-0.5 text-sm leading-snug [overflow-wrap:anywhere] text-ink-muted">Lý do: {reason}</p>}
         </div>
       </div>
+      {attendance}
       {money}
       {children && (
         // An open reason panel takes the row's full width, under the player it is about (critique F1).
@@ -539,5 +556,44 @@ async function moneyFor(match: Match, participants: Participant[]): Promise<Map<
         { line: ledger ? payeeLine(totals(ledger), match.currency) : null, waiting: waitingFor(participant) },
       ] as const;
     }),
+  );
+}
+
+/** Statuses the Host can still answer for; the API takes a changed answer until the window closes. */
+const ANSWERABLE = new Set<Participant["status"]>(["JOINED", "CHECKED_IN", "NO_SHOW"]);
+
+/** What the Host reads above the people once the match is close: when attendance opens or closes, and what it does. */
+function attendanceNote(match: Match, joined: Participant[], now: Date): string | null {
+  if (match.status === "CANCELLED" || !joined.some((participant) => ANSWERABLE.has(participant.status))) return null;
+  const phase = attendancePhase(match.startAt, match.endAt, now);
+  if (phase !== "open") return null;
+  const { closesAt } = attendanceWindow(match.startAt, match.endAt);
+  return `Điểm danh từng người, đổi được đến ${atTime(closesAt, match.venue.timeZone, now)}. Có mặt: thêm 1 trận đã chơi trên hồ sơ và tăng độ tin cậy. Vắng: giảm độ tin cậy.`;
+}
+
+/**
+ * The attendance line of a player in the match (F9): before the window, when it opens; inside it, the
+ * Host's answer and the two buttons; after it, what was recorded. Nothing for someone still paying.
+ */
+function Attendance({ match, participant, name, now }: { match: Match; participant: Participant; name: string; now: Date }) {
+  if (match.status === "CANCELLED" || participant.status === "AWAITING_PAYMENT") return null;
+  const zone = match.venue.timeZone;
+  const phase = attendancePhase(match.startAt, match.endAt, now);
+  const answerable = phase === "open" && ANSWERABLE.has(participant.status);
+  const current = participant.status === "CHECKED_IN" ? "present" : participant.status === "NO_SHOW" ? "absent" : null;
+  let line: string;
+  if (phase === "before") line = `Điểm danh mở lúc ${atTime(attendanceWindow(match.startAt, match.endAt).opensAt, zone, now)}`;
+  else if (participant.status === "CHECKED_IN" || participant.status === "COMPLETED") line = "Có mặt";
+  else if (participant.status === "NO_SHOW") line = "Vắng";
+  else if (answerable) line = "Chưa điểm danh";
+  else line = "Host không ghi điểm danh";
+  return (
+    <div className="flex flex-col gap-2 border-t border-border pt-3 sm:order-last sm:basis-full sm:flex-row sm:items-center sm:justify-between">
+      {/* Polite: the answer is recorded without leaving the row, so the change is announced here. */}
+      <p data-testid="attendance-state" aria-live="polite" className="text-[0.9375rem] leading-snug font-semibold text-ink tabular-nums">
+        {line}
+      </p>
+      {answerable && <AttendanceButtons matchId={match.id} participationId={participant.id} name={name} current={current} />}
+    </div>
   );
 }
