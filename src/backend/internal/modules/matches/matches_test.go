@@ -114,3 +114,42 @@ func TestPublishRechecksDraftTimeAndVenue(t *testing.T) {
 		t.Fatal("past draft was published")
 	}
 }
+
+// The review form must only be offered while SubmitReview would accept it, and
+// a non-attendee must learn nothing beyond "you did not attend" (no roster leak).
+func TestDecideReviewEligibilityPrecedence(t *testing.T) {
+	completedAt := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	closesAt := completedAt.Add(7 * 24 * time.Hour)
+	cases := []struct {
+		name        string
+		status      Status
+		completedAt *time.Time
+		attended    bool
+		now         time.Time
+		reviewable  bool
+		reason      string
+		closesAt    *time.Time
+	}{
+		{"non-attendee of an open match", StatusOpen, nil, false, completedAt, false, ReviewReasonNotAttended, nil},
+		{"non-attendee of a completed match keeps the window hidden behind NOT_ATTENDED", StatusCompleted, &completedAt, false, completedAt, false, ReviewReasonNotAttended, &closesAt},
+		{"attendee before completion", StatusInProgress, nil, true, completedAt, false, ReviewReasonNotCompleted, nil},
+		{"attendee right after completion", StatusCompleted, &completedAt, true, completedAt.Add(time.Minute), true, "", &closesAt},
+		{"attendee at the exact deadline", StatusCompleted, &completedAt, true, closesAt, true, "", &closesAt},
+		{"attendee after the deadline", StatusCompleted, &completedAt, true, closesAt.Add(time.Second), false, ReviewReasonWindowClosed, &closesAt},
+	}
+	for _, c := range cases {
+		got := decideReviewEligibility("m", c.status, c.completedAt, c.attended, c.now)
+		if got.MatchID != "m" || got.Reviewable != c.reviewable {
+			t.Fatalf("%s: got %+v", c.name, got)
+		}
+		if (c.reason == "") != (got.Reason == nil) || (got.Reason != nil && *got.Reason != c.reason) {
+			t.Fatalf("%s: reason=%v want %q", c.name, got.Reason, c.reason)
+		}
+		if (c.closesAt == nil) != (got.ClosesAt == nil) || (got.ClosesAt != nil && !got.ClosesAt.Equal(*c.closesAt)) {
+			t.Fatalf("%s: closesAt=%v want %v", c.name, got.ClosesAt, c.closesAt)
+		}
+		if got.Targets == nil || len(got.Targets) != 0 {
+			t.Fatalf("%s: targets must start as an empty, non-nil list: %#v", c.name, got.Targets)
+		}
+	}
+}

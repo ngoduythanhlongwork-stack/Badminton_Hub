@@ -137,6 +137,21 @@ $env:ADMIN_BOOTSTRAP_RATIONALE="Initial pilot operator"
 go run ./cmd/bootstrap-admin
 ```
 
+End-to-end tests cannot wait a day for a match to complete. `cmd/e2e-fixture` is test support only:
+it refuses to run unless `E2E_FIXTURES=1`, and must only point at a disposable database.
+
+```powershell
+$env:E2E_FIXTURES="1"
+go run ./cmd/e2e-fixture complete-match <match-id>
+```
+
+`complete-match` shifts the match (and its participations' copied schedule) so that it ended 25 hours
+ago, keeping its duration, then runs the real `CompleteDueMatches` pass: checked-in players become
+`COMPLETED`, joined ones `UNKNOWN`, and `matches.completed` is enqueued. It prints
+`{"matchId":"…","status":"COMPLETED"}` on stdout, refuses `DRAFT` and `CANCELLED` matches, and is a
+no-op on a match that is already completed. Record attendance first: the Host attendance window
+(`end+24h`) is closed once the match has been moved.
+
 ## Layout and next step
 
 - cmd/api: lifecycle and dependency composition.

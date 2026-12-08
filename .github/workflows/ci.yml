@@ -121,6 +121,9 @@ jobs:
         run: |
           go run ./cmd/migrate
           go build -o "$RUNNER_TEMP/api" ./cmd/api
+          # trust.spec completes matches with this tool (see src/web/README.md); built once, not per worker.
+          go build -o "$RUNNER_TEMP/e2e-fixture" ./cmd/e2e-fixture
+          echo "E2E_FIXTURE_BIN=$RUNNER_TEMP/e2e-fixture" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:5080/ready && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/api.log"; exit 1

@@ -385,3 +385,102 @@ func TestApproveAfterStartIsRejected(t *testing.T) {
 		t.Fatalf("stored=%+v error=%v", stored, e)
 	}
 }
+
+// GET /reviews/mine drives whether the web offers the review form, so it must
+// agree with SubmitReview at every stage and never show the roster to someone
+// who did not attend.
+func TestReviewEligibilityFollowsAttendanceCompletionAndWindow(t *testing.T) {
+	ctx := context.Background()
+	r := integrationRepo(t)
+	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Microsecond)
+	matchID := "b1000000-0000-4000-8000-000000000001"
+	hostID := "b2000000-0000-4000-8000-000000000001"
+	reviewer := "b3000000-0000-4000-8000-000000000001"
+	teammate := "b3000000-0000-4000-8000-000000000002"
+	absentee := "b3000000-0000-4000-8000-000000000003"
+	seededOpen(t, r, matchID, hostID, start, start.Add(2*time.Hour), 4)
+	parts := map[string]Participation{}
+	for _, player := range []string{reviewer, teammate, absentee} {
+		p, err := r.Join(ctx, player, matchID, "join-"+player, time.Now().UTC())
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts[player] = p
+	}
+	for _, player := range []string{reviewer, teammate} {
+		if _, err := r.RecordAttendance(ctx, hostID, parts[player].ID, "attend-"+player, ParticipationCheckedIn, "", start); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reason := func(t *testing.T, got ReviewEligibility) string {
+		t.Helper()
+		if got.Reason == nil {
+			return ""
+		}
+		return *got.Reason
+	}
+
+	before, err := r.ReviewEligibility(ctx, absentee, matchID, start.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.Reviewable || reason(t, before) != ReviewReasonNotAttended || len(before.Targets) != 0 {
+		t.Fatalf("non-attendee before completion=%+v", before)
+	}
+	before, err = r.ReviewEligibility(ctx, reviewer, matchID, start.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.Reviewable || reason(t, before) != ReviewReasonNotCompleted || before.ClosesAt != nil || len(before.Targets) != 1 || before.Targets[0].PlayerID != teammate || before.Targets[0].Reviewed {
+		t.Fatalf("attendee before completion=%+v", before)
+	}
+
+	completedAt := start.Add(26 * time.Hour)
+	if n, completeErr := r.CompleteDueMatches(ctx, completedAt, 10); completeErr != nil || n != 1 {
+		t.Fatalf("complete n=%d err=%v", n, completeErr)
+	}
+	open, err := r.ReviewEligibility(ctx, reviewer, matchID, completedAt.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !open.Reviewable || open.Reason != nil || open.ClosesAt == nil || !open.ClosesAt.Equal(completedAt.Add(7*24*time.Hour)) || len(open.Targets) != 1 || open.Targets[0].PlayerID != teammate || open.Targets[0].Reviewed {
+		t.Fatalf("attendee after completion=%+v", open)
+	}
+	absent, err := r.ReviewEligibility(ctx, absentee, matchID, completedAt.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if absent.Reviewable || reason(t, absent) != ReviewReasonNotAttended || len(absent.Targets) != 0 {
+		t.Fatalf("UNKNOWN attendee after completion=%+v", absent)
+	}
+
+	review := Review{MatchID: matchID, ReviewerID: reviewer, TargetPlayerID: teammate, MatchQuality: 5, HostRating: 5, Tags: []string{"FRIENDLY"}, SkillFeedback: "AS_EXPECTED"}
+	if _, err = r.SubmitReview(ctx, review, "review-teammate", completedAt.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	reviewed, err := r.ReviewEligibility(ctx, reviewer, matchID, completedAt.Add(3*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reviewed.Reviewable || len(reviewed.Targets) != 1 || !reviewed.Targets[0].Reviewed {
+		t.Fatalf("after review=%+v", reviewed)
+	}
+	teammateView, err := r.ReviewEligibility(ctx, teammate, matchID, completedAt.Add(3*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(teammateView.Targets) != 1 || teammateView.Targets[0].PlayerID != reviewer || teammateView.Targets[0].Reviewed {
+		t.Fatalf("a review by someone else must not mark the teammate's own target reviewed: %+v", teammateView)
+	}
+
+	closed, err := r.ReviewEligibility(ctx, reviewer, matchID, completedAt.Add(7*24*time.Hour+time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if closed.Reviewable || reason(t, closed) != ReviewReasonWindowClosed || len(closed.Targets) != 1 {
+		t.Fatalf("after window=%+v", closed)
+	}
+	if _, err = r.ReviewEligibility(ctx, reviewer, "b1000000-0000-4000-8000-0000000000ff", completedAt); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown match err=%v", err)
+	}
+}

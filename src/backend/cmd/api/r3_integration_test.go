@@ -123,8 +123,21 @@ func TestR3ClosedLoopJourneyOverHTTP(t *testing.T) {
 	if items, ok := history["items"].([]any); !ok || len(items) != 1 {
 		t.Fatalf("history=%v", history)
 	}
+	eligibility := requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches/"+matchID+"/reviews/mine", player.AccessToken, "", nil, http.StatusOK)
+	if targets, ok := eligibility["targets"].([]any); eligibility["reviewable"] != true || eligibility["reason"] != nil || eligibility["closesAt"] == nil || !ok || len(targets) != 1 || targets[0].(map[string]any)["playerId"] != host.AccountID || targets[0].(map[string]any)["reviewed"] != false {
+		t.Fatalf("player eligibility=%v", eligibility)
+	}
+	absentEligibility := requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches/"+matchID+"/reviews/mine", unknown.AccessToken, "", nil, http.StatusOK)
+	if targets, ok := absentEligibility["targets"].([]any); absentEligibility["reviewable"] != false || absentEligibility["reason"] != "NOT_ATTENDED" || !ok || len(targets) != 0 {
+		t.Fatalf("absent eligibility=%v", absentEligibility)
+	}
+	requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches/not-a-uuid/reviews/mine", player.AccessToken, "", nil, http.StatusBadRequest)
 	review := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/reviews", player.AccessToken, "r3-review", map[string]any{"targetPlayerId": host.AccountID, "matchQuality": 5, "hostRating": 5, "tags": []string{"FRIENDLY", "ON_TIME"}, "skillFeedback": "AS_EXPECTED"}, http.StatusCreated)
 	reviewID := stringField(t, review, "id")
+	eligibility = requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches/"+matchID+"/reviews/mine", player.AccessToken, "", nil, http.StatusOK)
+	if targets, ok := eligibility["targets"].([]any); !ok || len(targets) != 1 || targets[0].(map[string]any)["reviewed"] != true {
+		t.Fatalf("player eligibility after review=%v", eligibility)
+	}
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/reviews", unknown.AccessToken, "r3-review-denied", map[string]any{"targetPlayerId": host.AccountID, "matchQuality": 5, "hostRating": 5, "tags": []string{"FRIENDLY"}, "skillFeedback": "AS_EXPECTED"}, http.StatusForbidden)
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/room/messages", unknown.AccessToken, "r3-stale-message", map[string]any{"body": "stale"}, http.StatusForbidden)
 

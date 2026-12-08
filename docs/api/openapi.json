@@ -2485,6 +2485,43 @@
         }
       }
     },
+    "/api/v1/matches/{matchID}/reviews/mine": {
+      "get": {
+        "operationId": "myReviewEligibility",
+        "summary": "Whether the caller can review this match, and whom",
+        "description": "Reviewable only when the match is COMPLETED, the seven-day window is open and the caller's latest participation is CHECKED_IN or COMPLETED. targets lists the other attended players and stays empty for a caller who did not attend.",
+        "tags": [
+          "reviews"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/matchID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewEligibility"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/attendance/{participationID}/corrections": {
       "post": {
         "operationId": "correctAttendance",
@@ -4451,6 +4488,68 @@
           "tags",
           "skillFeedback",
           "submittedAt"
+        ]
+      },
+      "ReviewEligibility": {
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewable": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "NOT_ATTENDED",
+              "NOT_COMPLETED",
+              "WINDOW_CLOSED",
+              null
+            ],
+            "description": "Why the match is not reviewable, in this precedence; null when reviewable."
+          },
+          "closesAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "completedAt plus seven days; null until the match is completed."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewTarget"
+            }
+          }
+        },
+        "required": [
+          "matchId",
+          "reviewable",
+          "reason",
+          "closesAt",
+          "targets"
+        ]
+      },
+      "ReviewTarget": {
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "playerId",
+          "reviewed"
         ]
       },
       "PaymentInstruction": {
