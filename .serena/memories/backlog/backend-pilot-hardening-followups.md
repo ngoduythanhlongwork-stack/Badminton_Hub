@@ -12,6 +12,8 @@ None blocks the merge. Delete an item when done; delete this file when empty.
 - Admin: `POST /admin/accounts/{id}/state` can move UNVERIFIED to ACTIVE with `email_verified_at` NULL, and can suspend the only other admin.
 - 429 responses carry no `Retry-After`; limit errors are inconsistent (`invalid_filter` English vs `validation_failed` Vietnamese; some lists clamp silently, others reject).
 - Recommendation area match (found in the F4 critique, 2026-12-04): `recommendations.go` (~159) compares the player's free-text `regularArea` to the venue area with `strings.EqualFold`, worth 25 points. "Q10", "Q.10" or "quan 10" never match "Quận 10". The web keeps free text + venue-area suggestions (user decision) and asks for the full district name; normalise on the backend (strip diacritics, expand "Q."/"Q" → "Quận", trim) or move to a district code.
+- Payments (found in F8, 2026-12-08): `POST /transfer-reports/{id}/acknowledge` does not check whether the obligation is CANCELLED (match cancelled or participant gone). The web warns the Host in that case (`lateWarning` in `src/web/lib/payments/payments.ts`), but the API should decide: refuse, or turn the receipt into a refund explicitly. There is also no endpoint to correct or undo a receipt, so a mistyped amount is permanent.
+- Payments: a refund DISPUTED by the player has no next step (no notification, no Admin flow). The web says Badminton Hub only records it. Product decision needed before the pilot.
 - Product confirmation still pending for limits in ADR-019: register 10/h per source, forgot-password 5/24h per email + 60 s gap + 30/h per source.
 
 ## Lower priority
