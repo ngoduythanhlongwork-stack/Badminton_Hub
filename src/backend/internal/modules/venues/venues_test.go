@@ -8,8 +8,9 @@ import (
 )
 
 type fakeRepo struct {
-	updated   Venue
-	updateErr error
+	updated     Venue
+	updateErr   error
+	detailActor Actor
 }
 type fakeAuthorization struct{ scope ManagementScope }
 
@@ -28,6 +29,37 @@ func (f *fakeRepo) SetStatus(context.Context, string, Status, Actor, time.Time) 
 func (f *fakeRepo) AssignManager(context.Context, string, string, Actor, time.Time) error { return nil }
 func (f *fakeRepo) PublicList(context.Context, Filters) (Page, error)                     { return Page{}, nil }
 func (f *fakeRepo) PublicDetail(context.Context, string) (Venue, error)                   { return Venue{}, nil }
+func (f *fakeRepo) ManagedList(context.Context, Actor, Status, int, string) (Page, error) {
+	return Page{}, nil
+}
+func (f *fakeRepo) ManagedDetail(_ context.Context, id string, a Actor) (Venue, []Manager, error) {
+	f.detailActor = a
+	return Venue{ID: id, Status: StatusHidden}, []Manager{}, nil
+}
+
+var _ Repository = (*fakeRepo)(nil)
+
+// The admin venue detail shows drafts and hidden venues, so it must go through
+// the same management scope as edits: no scope means no access, and the
+// repository receives the caller's scope to enforce assignments.
+func TestManagedDetailUsesTheManagementScope(t *testing.T) {
+	repo := &fakeRepo{}
+	denied, err := NewService(repo, fakeAuthorization{scope: ""}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = denied.ManagedDetail(context.Background(), "u1", "v1"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("err=%v, want ErrForbidden", err)
+	}
+	assigned, err := NewService(repo, fakeAuthorization{scope: ScopeAssignedVenues}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	venue, _, err := assigned.ManagedDetail(context.Background(), "u1", "v1")
+	if err != nil || venue.ID != "v1" || repo.detailActor != (Actor{UserID: "u1", Scope: ScopeAssignedVenues}) {
+		t.Fatalf("venue=%+v actor=%+v err=%v", venue, repo.detailActor, err)
+	}
+}
 func TestValidatePublishRequiresReferenceData(t *testing.T) {
 	v := Venue{Name: "Sân A", Address: "A", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh", OpeningHours: []string{"08:00-22:00"}}
 	if !errors.Is(validatePublish(v), ErrInvalid) {

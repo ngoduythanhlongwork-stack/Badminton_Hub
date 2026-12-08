@@ -83,7 +83,7 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 		return r1Composition{}, err
 	}
 	return r1Composition{
-		routes: httpapi.R1Routes{Identity: identityService, Players: playerService, Venues: venueService, Matches: matchService, Payments: paymentService, Notifications: notificationService, Communication: communicationService, Moderation: moderationService, Recommendations: recommendationService, Measurement: measurement, Logger: logger, ClientIP: httpapi.NewClientIPResolver(cfg.TrustedProxies)},
+		routes: httpapi.R1Routes{Identity: identityService, Players: playerService, Venues: venueService, Matches: matchService, Payments: paymentService, Notifications: notificationService, Communication: communicationService, Moderation: moderationService, Recommendations: recommendationService, Measurement: measurement, Logger: logger, ClientIP: httpapi.NewClientIPResolver(cfg.TrustedProxies), CaseSubjects: caseSubjects{messages: communicationService, matches: matchService, users: playerService, payments: paymentService}},
 		handlers: map[string]outbox.Handler{
 			"identity.email":              emailHandler,
 			"matches.payment-required":    paymentService.PaymentRequiredHandler(),
@@ -95,6 +95,7 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			"matches.cancelled":           combineHandlers(paymentService.CancellationHandler(), notificationService.CancellationHandler(), measurement.OutcomeHandler("ParticipationCancelled")),
 			"matches.trust-signal":        combineHandlers(trustProcessor.Handler(), measurement.TrustSignalHandler()),
 			"matches.completed":           measurement.OutcomeHandler("MatchCompleted"),
+			moderation.TopicCaseDecided:   notificationService.ModerationDecidedHandler(),
 		},
 		email:             capturedIdentity,
 		notificationEmail: capturedNotifications,

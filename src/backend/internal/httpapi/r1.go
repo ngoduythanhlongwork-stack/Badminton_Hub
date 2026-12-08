@@ -36,6 +36,9 @@ type R1Routes struct {
 	Measurement     *recommendations.Measurement
 	Logger          *slog.Logger
 	ClientIP        ClientIPResolver
+	// CaseSubjects previews what a moderation case points at; nil leaves the
+	// admin case detail's subject null.
+	CaseSubjects CaseSubjectResolver
 }
 
 func (routes R1Routes) Register(mux *http.ServeMux) {
@@ -59,8 +62,10 @@ func (routes R1Routes) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/organizer-applications", routes.auth(http.HandlerFunc(routes.applyOrganizer)))
 	mux.Handle("POST /api/v1/admin/organizer-applications/{applicationID}/review", routes.auth(http.HandlerFunc(routes.reviewOrganizer)))
 	mux.Handle("GET /api/v1/admin/organizer-applications", routes.auth(http.HandlerFunc(routes.listOrganizerApplications)))
+	mux.Handle("GET /api/v1/admin/accounts/{accountID}", routes.auth(http.HandlerFunc(routes.adminAccount)))
 	mux.Handle("POST /api/v1/admin/accounts/{accountID}/state", routes.auth(http.HandlerFunc(routes.setAccountState)))
 	mux.Handle("GET /api/v1/admin/venues", routes.auth(http.HandlerFunc(routes.listManagedVenues)))
+	mux.Handle("GET /api/v1/admin/venues/{venueID}", routes.auth(http.HandlerFunc(routes.managedVenueDetail)))
 	mux.Handle("POST /api/v1/admin/organizers/{accountID}/revoke", routes.auth(http.HandlerFunc(routes.revokeOrganizer)))
 
 	mux.HandleFunc("GET /api/v1/venues", routes.listVenues)
@@ -465,6 +470,48 @@ func (routes R1Routes) listManagedVenues(w http.ResponseWriter, r *http.Request)
 		items = append(items, venueResponse(venue))
 	}
 	writeJSON(w, map[string]any{"items": items, "nextCursor": page.NextCursor})
+}
+
+func (routes R1Routes) adminAccount(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	overview, err := routes.Identity.AdminAccount(r.Context(), principal.AccountID, r.PathValue("accountID"))
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	writeJSON(w, adminAccountResponse(overview))
+}
+
+func adminAccountResponse(overview identity.AccountOverview) map[string]any {
+	body := accountResponse(overview.Account)
+	body["createdAt"] = overview.CreatedAt
+	permissions := make([]map[string]any, 0, len(overview.Permissions))
+	for _, grant := range overview.Permissions {
+		permissions = append(permissions, map[string]any{"permission": grant.Permission, "scopeType": grant.ScopeType, "scopeId": grant.ScopeID})
+	}
+	body["permissions"] = permissions
+	var application any
+	if overview.OrganizerApplication != nil {
+		application = organizerResponse(*overview.OrganizerApplication)
+	}
+	body["organizerApplication"] = application
+	return body
+}
+
+func (routes R1Routes) managedVenueDetail(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	venue, managers, err := routes.Venues.ManagedDetail(r.Context(), principal.AccountID, r.PathValue("venueID"))
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	body := venueResponse(venue)
+	items := make([]map[string]any, 0, len(managers))
+	for _, manager := range managers {
+		items = append(items, map[string]any{"accountId": manager.AccountID, "assignedAt": manager.AssignedAt})
+	}
+	body["managers"] = items
+	writeJSON(w, body)
 }
 
 func (routes R1Routes) revokeOrganizer(w http.ResponseWriter, r *http.Request) {

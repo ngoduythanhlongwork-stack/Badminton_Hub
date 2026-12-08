@@ -16,4 +16,13 @@ Delete an item when done; delete this file when empty.
 - `getVenueAreas` (`lib/players/current.ts`) makes up to 10 API calls per render of /matches, /venues and onboarding. Fine for the pilot; replace it with a distinct-areas endpoint or a cache when venues grow.
 - Local dev databases fill up with E2E residue: "Khu E2E …" areas and "Kèo số NN" matches. It shows in the area select and the unfiltered list. A dev reset needs `docker compose down -v`, which requires the user's authorisation.
 - F4 critique, deferred: `/profile/edit` is one long page with Save only at the bottom and "Hủy" discards edits without asking (add per-section anchors from /profile or a sticky save bar on mobile, confirm on Hủy when dirty); at 1280 the profile/player/settings column leaves ~40% empty floor (try the 6fr/5fr floor grid on /profile from `lg`); "Người mới" (reliability) next to "Mới chơi" (level) may read as a skill judgement — watch in the pilot.
+- F10 critique, deferred (see the F10 deviations in the frontend plan):
+  - F6: no "Quay lại báo cáo" from an account opened from a case, and no related-cases list on an account.
+  - F10: there is no "Bạn đang xử lý (n)" on /admin and no "next case" after a decision.
+  - F11: no lookup of an account by email or name, and no venue name/area filter.
+  - F12: the account page has no player summary (level, reliability, matches).
+  - F24: a player case's preview shows only the name.
+  - F27: the venue price field has no "= 120.000 ₫" echo.
+  - F34: no preset reasons for decisions or rejections.
+  - B8: the venue form focuses the first invalid field only, with no count.
 - Joining/creating a match while the profile is incomplete must send the player to `/onboarding?next=…` (plan F4 rule; the buttons arrive in F5/F6). `onboardingUrl(step, next)` in `lib/players/profile.ts` builds it.

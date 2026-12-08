@@ -19,6 +19,7 @@ import (
 type (
 	Service                  = application.Service
 	Account                  = application.Account
+	AccountOverview          = application.AccountOverview
 	AccountState             = application.AccountState
 	Tokens                   = application.Tokens
 	EmailMessage             = application.EmailMessage

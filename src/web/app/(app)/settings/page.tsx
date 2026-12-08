@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect, unstable_rethrow } from "next/navigation";
 import type { ReactNode } from "react";
 import { FormStatus } from "@/components/form/form-message";
+import { TextLink } from "@/components/form/text-link";
 import { PlayerAvatar } from "@/components/players/player-summary";
 import { EmailRemindersForm, UnblockForm } from "@/components/settings/settings-forms";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
 
       <Section id="notifications-heading" title="Thông báo">
         <EmailRemindersForm enabled={preferences.emailReminders} />
+      </Section>
+
+      <Section id="reports-heading" title="Báo cáo của tôi">
+        <p className="text-[0.9375rem] leading-relaxed text-ink-muted">
+          Báo cáo bạn đã gửi, kết quả Admin xử lý và kháng nghị trong 7 ngày. <TextLink href="/reports">Xem báo cáo của tôi</TextLink>
+        </p>
       </Section>
 
       <Section id="blocked-heading" title="Người bạn đã chặn">

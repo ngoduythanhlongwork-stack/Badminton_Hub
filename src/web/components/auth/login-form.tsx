@@ -14,6 +14,8 @@ const NOTICES = {
   verified: "Email đã được xác minh. Đăng nhập để bắt đầu tìm kèo.",
   reset: "Đã đổi mật khẩu. Đăng nhập bằng mật khẩu mới.",
   "logged-out": "Bạn đã đăng xuất.",
+  // The API ended the session (plan F10): the account was locked or its sessions were revoked.
+  ended: "Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại.",
 } as const;
 
 export type LoginNotice = keyof typeof NOTICES;

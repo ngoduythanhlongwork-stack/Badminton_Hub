@@ -252,6 +252,9 @@ func (s *Service) Decide(ctx context.Context, caseID, admin, decision string, re
 	if e = audit(ctx, tx, c, admin, "DECIDE", before, c.Status, decision); e != nil {
 		return Case{}, e
 	}
+	if e = enqueueCaseDecided(ctx, tx, c); e != nil {
+		return Case{}, e
+	}
 	e = tx.Commit(ctx)
 	return c, e
 }
@@ -284,7 +287,7 @@ func (s *Service) Appeal(ctx context.Context, caseID, actor, reason string) (Cas
 	if c.Status != "DECIDED" && c.Status != "RESOLVED" {
 		return Case{}, ErrForbidden
 	}
-	if now.After(c.UpdatedAt.Add(7 * 24 * time.Hour)) {
+	if now.After(c.UpdatedAt.Add(AppealWindow)) {
 		return Case{}, ErrConflict
 	}
 	appealID, _ := id.New()

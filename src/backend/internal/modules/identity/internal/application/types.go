@@ -105,6 +105,15 @@ type OrganizerApplication struct {
 	ReviewRationale string
 }
 
+// AccountOverview is what an account manager sees about one account.
+// OrganizerApplication is the latest application, or nil when there is none.
+type AccountOverview struct {
+	Account              Account
+	CreatedAt            time.Time
+	Permissions          []PermissionGrant
+	OrganizerApplication *OrganizerApplication
+}
+
 // OrganizerApplicationPage is one keyset page ordered by submitted_at, id.
 type OrganizerApplicationPage struct {
 	Items      []OrganizerApplication
@@ -122,6 +131,8 @@ type Store interface {
 	CreateAccount(context.Context, Account, string, TokenRecord, EmailObligation) error
 	AccountByCanonicalEmail(context.Context, string) (Account, string, error)
 	AccountByID(context.Context, string) (Account, error)
+	// AccountCreatedAt returns the account and when it was created, or ErrNotFound.
+	AccountCreatedAt(context.Context, string) (Account, time.Time, error)
 	ReplaceActionToken(context.Context, TokenRecord, EmailObligation) error
 	ConsumeVerification(context.Context, []byte, time.Time) (Account, bool, error)
 	ConsumeReset(context.Context, []byte, string, time.Time) (string, error)

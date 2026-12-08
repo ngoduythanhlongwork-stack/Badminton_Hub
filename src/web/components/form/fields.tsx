@@ -26,7 +26,7 @@ export function TextField({ label, hint, error, ...input }: FieldProps) {
       <Input
         id={id}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(hint && `${id}-hint`, error && `${id}-error`)}
+        aria-describedby={describedBy(hint && !error && `${id}-hint`, error && `${id}-error`)}
         {...input}
       />
       {hint && !error && (
@@ -62,7 +62,7 @@ export function TextAreaField({
         id={id}
         rows={rows}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(hint && `${id}-hint`, error && `${id}-error`)}
+        aria-describedby={describedBy(hint && !error && `${id}-hint`, error && `${id}-error`)}
         className={`${CONTROL} block py-3 leading-relaxed`}
         {...textarea}
       />
@@ -100,7 +100,7 @@ export function SelectField({
       <select
         id={id}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(hint && `${id}-hint`, error && `${id}-error`)}
+        aria-describedby={describedBy(hint && !error && `${id}-hint`, error && `${id}-error`)}
         className={`${CONTROL} h-12 accent-court`}
         {...select}
       >
@@ -139,7 +139,7 @@ export function PasswordField({ label, hint, error, ...input }: FieldProps) {
           spellCheck={false}
           autoCapitalize="none"
           aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(hint && `${id}-hint`, error && `${id}-error`)}
+          aria-describedby={describedBy(hint && !error && `${id}-hint`, error && `${id}-error`)}
           {...input}
         />
         <button

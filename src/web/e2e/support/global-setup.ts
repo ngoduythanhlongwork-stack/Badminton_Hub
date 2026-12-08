@@ -19,7 +19,7 @@ const API_URL = process.env.E2E_API_URL ?? "http://localhost:5080";
 const EMAIL = process.env.E2E_ADMIN_EMAIL ?? "e2e-admin@example.com";
 // Test-only credentials for a throwaway database; never a real account.
 const PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? "e2e-admin-local-password";
-const NEEDED = ["venues.manage.global", "identity.organizer.review"];
+const NEEDED = ["venues.manage.global", "identity.organizer.review", "identity.account.manage"];
 
 type Permission = { permission: string };
 

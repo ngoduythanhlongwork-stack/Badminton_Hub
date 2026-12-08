@@ -533,9 +533,75 @@ Helper Admin: `e2e/support/admin.ts` → `createAdmin(): Promise<Session>` đăn
 - Chi tiết case hiển thị dòng thời gian audit.
 - Số liệu hiển thị dạng bảng và số; chưa cần biểu đồ.
 
-- [ ] **Step 1: Viết `e2e/admin.spec.ts` (fail)** — tài khoản thường vào `/admin/organizers` nhận 404; Admin duyệt một đơn → người nộp tạo được kèo; khóa một tài khoản → tài khoản đó bị đăng xuất ở request kế tiếp; nhận xử lý rồi quyết định một case → audit có hai dòng; tạo sân nháp → đăng → sân xuất hiện ở `/venues`; trang số liệu tải được.
-- [ ] **Step 2–3: Design Loop** (luồng: "duyệt người tổ chức", "xử lý báo cáo vi phạm", "quản lý sân").
-- [ ] **Step 4: Commit** — `git commit -am "feat(web): add admin console"`
+- [x] **Step 1: Viết `e2e/admin.spec.ts` (fail)** — tài khoản thường vào `/admin/organizers` nhận 404; Admin duyệt một đơn → người nộp tạo được kèo; khóa một tài khoản → tài khoản đó bị đăng xuất ở request kế tiếp; nhận xử lý rồi quyết định một case → audit có hai dòng; tạo sân nháp → đăng → sân xuất hiện ở `/venues`; trang số liệu tải được.
+- [x] **Step 2–3: Design Loop** (luồng: "duyệt người tổ chức", "xử lý báo cáo vi phạm", "quản lý sân").
+- [x] **Step 4: Commit** — `git commit -am "feat(web): add admin console"`
+
+**Lệch so với kế hoạch (2026-12-08):**
+- Backend thêm những thứ sau (người dùng chọn):
+  - `GET /admin/accounts/{id}` (`AdminAccount`: email, trạng thái, quyền, đơn tổ chức) và `GET /admin/venues/{id}` (`AdminVenue`: sân kèm người quản lý).
+  - Xem trước nội dung bị báo cáo: `ModerationCaseDetail.subject` (tin nhắn, kèo, người chơi, đánh giá, điểm danh, thanh toán), mỗi module tự đọc dữ liệu của mình.
+  - Kháng nghị chuyển từ F9 sang đây. `GET /me/moderation/cases` liệt kê báo cáo của tôi. Người bị báo cáo chỉ thấy case sau khi Admin quyết định, và không thấy người báo cáo hay nội dung họ viết. Phản hồi của `POST …/appeal` giờ là `MyModerationCase` vì bản đầy đủ làm lộ người báo cáo. Thông báo `MODERATION_DECIDED` gửi cho cả hai bên và mở `/reports`.
+  - OpenAPI, `schema.d.ts` và integration test cập nhật theo.
+- Thêm `/admin` (tổng quan) và `/reports` ("Báo cáo của tôi", có link từ Cài đặt), ngoài danh sách route của kế hoạch.
+- Khóa tài khoản: request kế tiếp của phiên đó nhận 401. Layout đưa người dùng qua `/api/session/ended`; route này hỏi lại `/me` và chỉ hủy phiên khi API từ chối, rồi về `/login?ended=1` ("Phiên đăng nhập đã kết thúc").
+- Quyền vào từng mục theo quyền GLOBAL mà API kiểm tra:
+  - duyệt đơn: `identity.organizer.review`;
+  - báo cáo vi phạm, số liệu và trang tài khoản: `identity.account.manage`;
+  - sân: `venues.manage.global`.
+  - Vì vậy Admin chỉ có quyền duyệt đơn thì không mở được trang tài khoản.
+  - Người quản lý sân được giao riêng chưa có màn hình.
+- Chưa có màn hình giao người quản lý sân (`PUT /venues/{id}/managers/{managerID}`): API không ghi lý do, còn console đòi lý do cho mọi thay đổi quyền. Trang sân nói rõ việc này vẫn làm qua API.
+- "Hạn chế" (RESTRICTED) chỉ chặn gửi đơn tổ chức kèo. Duyệt đơn và đổi trạng thái không gửi thông báo cho ai. Các panel nói đúng như vậy.
+- Case không có dữ liệu cần sửa (tin nhắn, kèo, người chơi, thanh toán) đóng ngay khi ghi quyết định. Nếu để mở, nó sẽ kẹt mãi ở "Đã quyết định". Case điểm danh/đánh giá có thể để mở, và lần sửa dữ liệu sẽ đóng nó.
+- "Đăng sân" chỉ hiện khi sân đủ địa chỉ, khu vực, tọa độ và giờ mở cửa; khi thiếu, trang nêu tên các mục còn thiếu. TC14 kiểm tra điều đó thay cho lỗi 400 trần của API.
+- Critique A (28/40, 2 lỗi P1), đã sửa:
+  - F1: case kẹt ở "Đã quyết định" (xem trên).
+  - F2: cột trạng thái bị khuất ở 768px. Liên hệ chuyển xuống dưới tên, cột trạng thái đứng trước lý do.
+  - Các lỗi P2/P3 đã sửa:
+    - dòng "Về: <người bị báo cáo>" ở hàng đợi báo cáo (F3);
+    - cảnh báo khi chọn "Khóa" (F4);
+    - gợi ý lý do không còn hứa điều console chưa có (F5);
+    - trạng thái thanh toán bằng chữ (F7);
+    - câu chữ sau quyết định (F8);
+    - ẩn "Đăng sân" khi thiếu thông tin (F9);
+    - "Tất cả" luôn đứng cuối (F16);
+    - một tên "Đơn tổ chức kèo" (F17);
+    - link tổng quan có gạch chân (F18);
+    - căn giữa số đếm, tiêu đề cột ẩn có tên (F19);
+    - tỉ lệ điểm danh (F20);
+    - "Phiên bản cách tính" (F21);
+    - tiêu đề bảng số liệu không xuống dòng (F22);
+    - "Ghi quyết định" màu court (F23);
+    - khoảng cách legend và gợi ý tọa độ cho máy tính (F25, F26);
+    - phím Esc đóng panel (F28);
+    - tiêu đề panel là h3 (F29);
+    - vùng cuộn của bảng nhận focus (F30);
+    - bỏ eyebrow trên thẻ báo cáo, in hạn kháng nghị trên thẻ (F31, F14);
+    - tiêu đề "Hiển thị với người chơi" (F32);
+    - ghi chú về người quản lý sân (F35);
+    - email xuống dòng sau "@" (F33).
+  - Để lại, kèm backlog:
+    - F6: chưa có đường quay về case từ trang tài khoản;
+    - F10: chưa có "Bạn đang xử lý" và "báo cáo tiếp theo";
+    - F11: chưa tìm được tài khoản hay sân theo tên;
+    - F12: trang tài khoản chưa có tóm tắt người chơi;
+    - F13: thẻ báo cáo chưa nói báo cáo về ai, vì API chưa trả;
+    - F15: người bị khóa chưa được báo lý do;
+    - F24: xem trước case người chơi chỉ có tên;
+    - F27: ô giá chưa nhắc lại số tiền;
+    - F34: chưa có lý do soạn sẵn.
+- Critique B (detector 0), đã sửa:
+  - B2: panel đổi trạng thái còn mở sau khi đổi. Giờ có `key` theo trạng thái; TC5 kiểm tra điều đó.
+  - B1: bỏ `aria-expanded`/`aria-controls` sai.
+  - B3: tiêu đề panel là h3.
+  - B4/B5: liên hệ và "Về: …" gắn vào link bằng `aria-describedby`.
+  - B6: tiêu đề cột ẩn có tên.
+  - B7: `aria-describedby` không còn trỏ tới gợi ý đã ẩn khi có lỗi (sửa ở `components/form/fields.tsx`, áp dụng cho mọi form).
+  - B9: `AppealPanel` thành Server Component.
+  - B10: bỏ `aria-label` trên `dl`.
+  - Để lại B8: form sân chỉ focus vào ô sai đầu tiên.
+- TDD: spec viết trước, lần chạy đầu sau khi dựng màn hình, như F7–F9. Kết quả cuối: admin.spec 17/17, vitest 232/232, Go unit và integration qua hết.
 
 ---
 

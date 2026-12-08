@@ -71,6 +71,12 @@ type Page struct {
 	NextCursor string
 }
 
+// Manager is one active venue manager assignment.
+type Manager struct {
+	AccountID  string
+	AssignedAt time.Time
+}
+
 var (
 	ErrForbidden    = errors.New("venue management forbidden")
 	ErrNotFound     = errors.New("venue not found")
@@ -85,6 +91,9 @@ type Repository interface {
 	AssignManager(context.Context, string, string, Actor, time.Time) error
 	PublicList(context.Context, Filters) (Page, error)
 	ManagedList(context.Context, Actor, Status, int, string) (Page, error)
+	// ManagedDetail returns a venue in any status with its active managers,
+	// applying the same assignment check as the other managed operations.
+	ManagedDetail(context.Context, string, Actor) (Venue, []Manager, error)
 	PublicDetail(context.Context, string) (Venue, error)
 }
 type Service struct {
@@ -191,6 +200,17 @@ func (s Service) ListManaged(ctx context.Context, userID string, status Status, 
 		limit = 100
 	}
 	return s.repo.ManagedList(ctx, actor, status, limit, pageCursor)
+}
+
+// ManagedDetail returns one venue in any status with its active managers for a
+// caller who may manage it: any venue under ALL_VENUES scope, otherwise only an
+// assigned one (ErrForbidden, even when the venue does not exist).
+func (s Service) ManagedDetail(ctx context.Context, userID, venueID string) (Venue, []Manager, error) {
+	actor, e := s.actor(ctx, userID)
+	if e != nil {
+		return Venue{}, nil, e
+	}
+	return s.repo.ManagedDetail(ctx, venueID, actor)
 }
 func (s Service) Detail(ctx context.Context, id string) (Venue, error) {
 	return s.repo.PublicDetail(ctx, id)
@@ -447,6 +467,33 @@ func (r *PostgresRepository) ManagedList(ctx context.Context, a Actor, status St
 		out.Venues = out.Venues[:limit]
 	}
 	return out, nil
+}
+
+func (r *PostgresRepository) ManagedDetail(ctx context.Context, venueID string, a Actor) (Venue, []Manager, error) {
+	if err := r.allowed(ctx, r.pool, venueID, a); err != nil {
+		return Venue{}, nil, err
+	}
+	v, err := r.get(ctx, r.pool, venueID, false)
+	if err != nil {
+		return Venue{}, nil, err
+	}
+	rows, err := r.pool.Query(ctx, `SELECT manager_id::text,assigned_at FROM venues.manager_assignments WHERE venue_id=$1 AND revoked_at IS NULL ORDER BY assigned_at,manager_id`, venueID)
+	if err != nil {
+		return Venue{}, nil, fmt.Errorf("listing venue managers: %w", err)
+	}
+	defer rows.Close()
+	managers := []Manager{}
+	for rows.Next() {
+		var m Manager
+		if err = rows.Scan(&m.AccountID, &m.AssignedAt); err != nil {
+			return Venue{}, nil, fmt.Errorf("scanning venue manager: %w", err)
+		}
+		managers = append(managers, m)
+	}
+	if err = rows.Err(); err != nil {
+		return Venue{}, nil, fmt.Errorf("listing venue managers: %w", err)
+	}
+	return v, managers, nil
 }
 
 type rowQuerier interface {

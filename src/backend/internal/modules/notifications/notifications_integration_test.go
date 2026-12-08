@@ -277,3 +277,42 @@ func TestLateCancellationHandlerHidesRemindersDueAfterCancelling(t *testing.T) {
 		}
 	}
 }
+
+// Both parties of a decided case learn that it changed, once each even when the
+// event is redelivered, and neither notification carries the decision text.
+func TestModerationDecidedNotifiesReporterAndTargetOnce(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	service := notificationIntegrationService(t, now, &CaptureEmailSender{})
+	reporter, target := "40000000-0000-4000-8000-000000000001", "40000000-0000-4000-8000-000000000002"
+	payload, _ := json.Marshal(map[string]any{"eventId": "case-decided:e1", "caseId": "40000000-0000-4000-8000-0000000000c1", "reporterId": reporter, "targetActorId": target, "status": "DECIDED", "occurredAt": now})
+	handler := service.ModerationDecidedHandler()
+	for range 2 {
+		if err := handler(context.Background(), outbox.Message{Payload: payload}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, recipient := range []string{reporter, target} {
+		page, err := service.List(context.Background(), recipient, 20, "")
+		if err != nil || len(page.Items) != 1 {
+			t.Fatalf("%s items=%+v err=%v", recipient, page.Items, err)
+		}
+		item := page.Items[0]
+		if item.Purpose != "MODERATION_DECIDED" || item.ActionPath != "/reports" || item.Title != moderationDecidedTitle || item.Body != moderationDecidedBody {
+			t.Fatalf("%s notification=%+v", recipient, item)
+		}
+	}
+	var emails int
+	if err := service.pool.QueryRow(context.Background(), `SELECT count(*) FROM notifications.notifications WHERE source_event_id='case-decided:e1' AND channel='EMAIL'`).Scan(&emails); err != nil || emails != 2 {
+		t.Fatalf("emails=%d err=%v", emails, err)
+	}
+
+	// A case without a target notifies only the reporter.
+	alone, _ := json.Marshal(map[string]any{"eventId": "case-decided:e2", "reporterId": reporter, "status": "RESOLVED", "occurredAt": now})
+	if err := handler(context.Background(), outbox.Message{Payload: alone}); err != nil {
+		t.Fatal(err)
+	}
+	var recipients int
+	if err := service.pool.QueryRow(context.Background(), `SELECT count(DISTINCT recipient_id) FROM notifications.notifications WHERE source_event_id='case-decided:e2'`).Scan(&recipients); err != nil || recipients != 1 {
+		t.Fatalf("recipients=%d err=%v", recipients, err)
+	}
+}

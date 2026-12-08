@@ -158,6 +158,15 @@ func TestR3ClosedLoopJourneyOverHTTP(t *testing.T) {
 	if correctedReview["revision"] != float64(2) || correctedReview["skillFeedback"] != "LOWER_THAN_PROFILE" {
 		t.Fatalf("corrected review=%v", correctedReview)
 	}
+	// The admin case detail previews the subject as currently stored.
+	reviewDetail := requestJSON(t, http.MethodGet, server.URL+"/api/v1/admin/moderation/cases/"+reviewCaseID, admin.AccessToken, "", nil, http.StatusOK)
+	if subject, _ := reviewDetail["subject"].(map[string]any); subject["kind"] != "REVIEW" || subject["matchId"] != matchID || subject["reviewerId"] != player.AccountID || subject["targetPlayerId"] != host.AccountID || subject["skillFeedback"] != "LOWER_THAN_PROFILE" || subject["matchQuality"] != float64(4) {
+		t.Fatalf("review subject=%v", reviewDetail["subject"])
+	}
+	attendanceDetail := requestJSON(t, http.MethodGet, server.URL+"/api/v1/admin/moderation/cases/"+caseID, admin.AccessToken, "", nil, http.StatusOK)
+	if subject, _ := attendanceDetail["subject"].(map[string]any); subject["kind"] != "ATTENDANCE" || subject["matchId"] != matchID || subject["playerId"] != unknown.AccountID || subject["status"] != "CHECKED_IN" {
+		t.Fatalf("attendance subject=%v", attendanceDetail["subject"])
+	}
 
 	// A review and a correction that omit "tags" must succeed and store an empty list, not NULL.
 	hostReview := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/reviews", host.AccessToken, "r3-review-no-tags", map[string]any{"targetPlayerId": player.AccountID, "matchQuality": 4, "hostRating": 4, "skillFeedback": "AS_EXPECTED"}, http.StatusCreated)

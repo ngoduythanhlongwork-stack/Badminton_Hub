@@ -661,6 +661,43 @@
         }
       }
     },
+    "/api/v1/admin/accounts/{accountID}": {
+      "get": {
+        "operationId": "adminAccount",
+        "summary": "One account for account managers",
+        "description": "Requires identity.account.manage at GLOBAL scope (403 forbidden otherwise). 404 not_found for an unknown account. The display name is not included: read it from GET /players/{playerID}.",
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/accountID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccount"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/accounts/{accountID}/state": {
       "post": {
         "operationId": "setAccountState",
@@ -730,6 +767,43 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VenuePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/venues/{venueID}": {
+      "get": {
+        "operationId": "managedVenueDetail",
+        "summary": "One venue in any status, with its managers",
+        "description": "Same scope rules as the other venue management routes: venues.manage.global (ALL_VENUES) sees any venue and gets 404 not_found for an unknown one; any other caller sees only venues assigned to them and gets 403 forbidden otherwise, including for an unknown venue. Unlike GET /venues/{venueID}, DRAFT and HIDDEN venues are returned.",
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/venueID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminVenue"
                 }
               }
             }
@@ -2845,6 +2919,46 @@
         }
       }
     },
+    "/api/v1/me/moderation/cases": {
+      "get": {
+        "operationId": "listMyModerationCases",
+        "summary": "Moderation cases the caller reported or is the target of",
+        "description": "Newest first (createdAt, id). A case is listed for its reporter, and for its targetActorId only once an admin has decided it (there is a DECIDE entry in its audit); a person named only as subjectId (USER report without targetActorId) does not see it. A TARGET never receives the reporter, the description or the evidence reference. Appeal with POST /moderation/cases/{caseID}/appeal.",
+        "tags": [
+          "moderation"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyModerationCasePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/moderation/cases": {
       "get": {
         "operationId": "listCases",
@@ -3041,11 +3155,11 @@
         },
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "The appellant's own view of the reopened case (the same projection as GET /me/moderation/cases): a target never receives the reporter, the description or the evidence reference.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModerationCase"
+                  "$ref": "#/components/schemas/MyModerationCase"
                 }
               }
             }
@@ -3530,6 +3644,60 @@
           "permissions"
         ]
       },
+      "AdminAccount": {
+        "type": "object",
+        "description": "An account as an account manager sees it.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AccountState"
+          },
+          "emailVerifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "permissions": {
+            "type": "array",
+            "description": "Unrevoked grants.",
+            "items": {
+              "$ref": "#/components/schemas/PermissionGrant"
+            }
+          },
+          "organizerApplication": {
+            "description": "The latest organizer application, or null when the account never applied.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OrganizerApplication"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "state",
+          "emailVerifiedAt",
+          "createdAt",
+          "permissions",
+          "organizerApplication"
+        ]
+      },
       "OrganizerApplication": {
         "type": "object",
         "properties": {
@@ -3983,6 +4151,46 @@
         "required": [
           "items",
           "nextCursor"
+        ]
+      },
+      "VenueManager": {
+        "type": "object",
+        "description": "An active venue manager assignment.",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "accountId",
+          "assignedAt"
+        ]
+      },
+      "AdminVenue": {
+        "description": "A venue in any status with its active managers (oldest assignment first).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Venue"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "managers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/VenueManager"
+                }
+              }
+            },
+            "required": [
+              "managers"
+            ]
+          }
         ]
       },
       "MatchStatus": {
@@ -5020,7 +5228,8 @@
             "format": "uuid"
           },
           "purpose": {
-            "type": "string"
+            "type": "string",
+            "description": "What produced the notification. MODERATION_DECIDED (actionPath /reports) is sent to the reporter and the target when an admin decides a case; it never contains the decision."
           },
           "title": {
             "type": "string"
@@ -5289,11 +5498,403 @@
             "items": {
               "$ref": "#/components/schemas/CaseAuditEntry"
             }
+          },
+          "subject": {
+            "description": "Read-only preview of what was reported, resolved through the module that owns it. null when the record no longer exists, a USER has no completed profile, or the preview cannot be read; never an error.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CaseSubject"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "case",
-          "audit"
+          "audit",
+          "subject"
+        ]
+      },
+      "CaseSubject": {
+        "description": "Tagged union on kind, which always equals the case's subjectType.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MessageSubject"
+          },
+          {
+            "$ref": "#/components/schemas/MatchSubject"
+          },
+          {
+            "$ref": "#/components/schemas/UserSubject"
+          },
+          {
+            "$ref": "#/components/schemas/ReviewSubject"
+          },
+          {
+            "$ref": "#/components/schemas/AttendanceSubject"
+          },
+          {
+            "$ref": "#/components/schemas/PaymentSubject"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "MESSAGE": "#/components/schemas/MessageSubject",
+            "MATCH": "#/components/schemas/MatchSubject",
+            "USER": "#/components/schemas/UserSubject",
+            "REVIEW": "#/components/schemas/ReviewSubject",
+            "ATTENDANCE": "#/components/schemas/AttendanceSubject",
+            "PAYMENT": "#/components/schemas/PaymentSubject"
+          }
+        }
+      },
+      "MessageSubject": {
+        "type": "object",
+        "description": "A room message, hidden or visible.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "MESSAGE"
+          },
+          "body": {
+            "type": "string"
+          },
+          "senderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "moderationState": {
+            "type": "string",
+            "enum": [
+              "VISIBLE",
+              "HIDDEN"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "body",
+          "senderId",
+          "matchId",
+          "createdAt",
+          "moderationState"
+        ]
+      },
+      "MatchSubject": {
+        "type": "object",
+        "description": "A match in any status, drafts included.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "MATCH"
+          },
+          "title": {
+            "type": "string"
+          },
+          "hostId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatchStatus"
+          },
+          "venueName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "hostId",
+          "startAt",
+          "status",
+          "venueName"
+        ]
+      },
+      "UserSubject": {
+        "type": "object",
+        "description": "The reported player's public display name.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "USER"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "displayName"
+        ]
+      },
+      "ReviewSubject": {
+        "type": "object",
+        "description": "The review as currently stored (after any correction).",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "REVIEW"
+          },
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetPlayerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "matchQuality": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "hostRating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "skillFeedback": {
+            "type": "string",
+            "enum": [
+              "AS_EXPECTED",
+              "STRONGER_THAN_PROFILE",
+              "LOWER_THAN_PROFILE"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "FRIENDLY",
+                "FAIR",
+                "COMPETITIVE",
+                "ON_TIME",
+                "GOOD_SKILL_MATCH"
+              ]
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "matchId",
+          "reviewerId",
+          "targetPlayerId",
+          "matchQuality",
+          "hostRating",
+          "skillFeedback",
+          "tags"
+        ]
+      },
+      "AttendanceSubject": {
+        "type": "object",
+        "description": "The participation an ATTENDANCE case points at (subjectId is a participation id).",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "ATTENDANCE"
+          },
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ParticipationStatus"
+          }
+        },
+        "required": [
+          "kind",
+          "matchId",
+          "playerId",
+          "status"
+        ]
+      },
+      "PaymentSubject": {
+        "type": "object",
+        "description": "A payment record.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "PAYMENT"
+          },
+          "record": {
+            "type": "string",
+            "enum": [
+              "OBLIGATION",
+              "TRANSFER_REPORT",
+              "REFUND"
+            ],
+            "description": "Which payment record subjectId identified. The id is looked up as an obligation, a transfer report and a refund; ids are UUIDs, so at most one matches."
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Obligation amount, reported transfer amount, or refund amount."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "The record's own status (obligation, transfer report or refund lifecycle)."
+          },
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "kind",
+          "record",
+          "amountMinor",
+          "currency",
+          "status",
+          "matchId"
+        ]
+      },
+      "MyModerationCase": {
+        "type": "object",
+        "description": "A case as its reporter or its target sees it. A TARGET never receives the reporter, the description or the evidence reference.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "REPORTER",
+              "TARGET"
+            ],
+            "description": "REPORTER when the caller filed the case (also when they named themselves as target), otherwise TARGET."
+          },
+          "subjectType": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "MATCH",
+              "MESSAGE",
+              "PAYMENT",
+              "ATTENDANCE",
+              "REVIEW"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "SPAM",
+              "FRAUD",
+              "HARASSMENT",
+              "FAKE_SKILL",
+              "NO_SHOW",
+              "OTHER"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBMITTED",
+              "IN_REVIEW",
+              "DECIDED",
+              "RESOLVED",
+              "REOPENED"
+            ]
+          },
+          "decision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The admin's latest decision text while the case is DECIDED, RESOLVED or REOPENED; null before a decision and while a reopened case is back IN_REVIEW."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The reporter's own description; always null for a TARGET."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "appealed": {
+            "type": "boolean",
+            "description": "True once anyone, reporter or target, has appealed. A case accepts one appeal in total: after the other party appeals, the caller cannot appeal (409 conflict), even after the case is decided again."
+          },
+          "appealableUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "updatedAt + 7 days while the case is DECIDED or RESOLVED and appealed is false, otherwise null. An appeal is accepted while now <= appealableUntil; the value can already be in the past. A correction that resolves a DECIDED case moves updatedAt and so restarts the window."
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "subjectType",
+          "subjectId",
+          "reason",
+          "status",
+          "decision",
+          "description",
+          "createdAt",
+          "updatedAt",
+          "appealed",
+          "appealableUntil"
+        ]
+      },
+      "MyModerationCasePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyModerationCase"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Empty on the last page."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
         ]
       },
       "Block": {

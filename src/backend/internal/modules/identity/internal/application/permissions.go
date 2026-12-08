@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -29,6 +30,39 @@ func (s *Service) Permissions(ctx context.Context, accountID string) ([]Permissi
 		return nil, ErrInvalidInput
 	}
 	return s.store.ActivePermissions(ctx, accountID)
+}
+
+// AdminAccount returns one account with its unrevoked permissions and latest
+// organizer application, for a caller holding PermissionAccountManage at GLOBAL
+// scope. An unknown account is ErrNotFound.
+func (s *Service) AdminAccount(ctx context.Context, adminID, accountID string) (AccountOverview, error) {
+	if strings.TrimSpace(adminID) == "" || strings.TrimSpace(accountID) == "" {
+		return AccountOverview{}, ErrInvalidInput
+	}
+	allowed, err := s.HasPermission(ctx, PermissionQuery{AccountID: adminID, Permission: PermissionAccountManage, ScopeType: "GLOBAL"})
+	if err != nil {
+		return AccountOverview{}, err
+	}
+	if !allowed {
+		return AccountOverview{}, ErrForbidden
+	}
+	account, createdAt, err := s.store.AccountCreatedAt(ctx, accountID)
+	if err != nil {
+		return AccountOverview{}, err
+	}
+	grants, err := s.store.ActivePermissions(ctx, accountID)
+	if err != nil {
+		return AccountOverview{}, err
+	}
+	overview := AccountOverview{Account: account, CreatedAt: createdAt, Permissions: grants}
+	latest, err := s.store.LatestOrganizerApplication(ctx, accountID)
+	switch {
+	case err == nil:
+		overview.OrganizerApplication = &latest
+	case !errors.Is(err, ErrNotFound):
+		return AccountOverview{}, err
+	}
+	return overview, nil
 }
 
 // MyOrganizerApplication returns the account's most recent application, or ErrNotFound.
