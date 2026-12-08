@@ -66,11 +66,11 @@ export async function createHost(page: Page, displayName = "Lê Minh Khang"): Pr
 }
 
 /** A player's organizer application as they would send it from /profile/organizer, without the screens. */
-export async function applyToOrganize(page: Page, player: Host): Promise<void> {
+export async function applyToOrganize(page: Page, player: Host, contact = "Zalo 0900 000 000"): Promise<void> {
   await ok(
     await page.request.post(`${API_URL}/api/v1/organizer-applications`, {
       headers: { authorization: `Bearer ${player.accessToken}` },
-      data: { reason: "Tổ chức kèo giao lưu cuối tuần", contact: "Zalo 0900 000 000" },
+      data: { reason: "Tổ chức kèo giao lưu cuối tuần", contact },
     }),
     "organizer application",
   );
@@ -358,4 +358,75 @@ export function completeMatch(matchId: string): void {
     encoding: "utf8",
   });
   if (run.status !== 0) throw new Error(`e2e-fixture complete-match failed: ${run.stderr.trim()}`);
+}
+
+/* Admin (plan F10): reports, and the admin's own moves when a test only needs their result. */
+
+export type AbuseReport = {
+  subjectType: "USER" | "MATCH" | "MESSAGE";
+  subjectId: string;
+  targetActorId?: string;
+  reason: "SPAM" | "FRAUD" | "HARASSMENT" | "FAKE_SKILL" | "NO_SHOW" | "OTHER";
+  description: string;
+};
+
+/** A report as `reporter` sends it from a report panel; the API opens a moderation case for it. */
+export async function reportAs(page: Page, reporter: Account, report: AbuseReport): Promise<{ id: string }> {
+  return ok(
+    await page.request.post(`${API_URL}/api/v1/moderation/reports`, {
+      headers: { authorization: `Bearer ${reporter.accessToken}` },
+      data: report,
+    }),
+    "abuse report",
+  );
+}
+
+/** The E2E admin takes the case (assignment is always to oneself). */
+export async function assignCaseAsAdmin(page: Page, caseId: string): Promise<void> {
+  await ok(
+    await page.request.post(`${API_URL}/api/v1/admin/moderation/cases/${caseId}/assign`, { headers: await adminHeaders(page) }),
+    "assign case",
+  );
+}
+
+/** The E2E admin records a decision; `resolved` closes the case, otherwise it stays DECIDED (open to a correction). */
+export async function decideCaseAsAdmin(page: Page, caseId: string, decision: string, resolved: boolean): Promise<void> {
+  await ok(
+    await page.request.post(`${API_URL}/api/v1/admin/moderation/cases/${caseId}/decide`, {
+      headers: await adminHeaders(page),
+      data: { decision, resolved },
+    }),
+    "decide case",
+  );
+}
+
+/** The case's status as the admin reads it. */
+export async function caseStatus(page: Page, caseId: string): Promise<string> {
+  const response = await page.request.get(`${API_URL}/api/v1/admin/moderation/cases/${caseId}`, { headers: await adminHeaders(page) });
+  if (!response.ok()) throw new Error(`case detail returned ${response.status()}: ${await response.text()}`);
+  return ((await response.json()) as { case: { status: string } }).case.status;
+}
+
+/** Sets an account's state as the E2E admin; tests use it to put an account back the way they found it. */
+export async function setAccountStateAsAdmin(page: Page, accountId: string, state: "ACTIVE" | "RESTRICTED" | "SUSPENDED"): Promise<void> {
+  await ok(
+    await page.request.post(`${API_URL}/api/v1/admin/accounts/${accountId}/state`, {
+      headers: await adminHeaders(page),
+      data: { state, rationale: "E2E dọn trạng thái" },
+    }),
+    "set account state",
+  );
+}
+
+/** The E2E admin's own account id. */
+export async function adminAccountId(page: Page): Promise<string> {
+  const response = await page.request.get(`${API_URL}/api/v1/me`, { headers: await adminHeaders(page) });
+  if (!response.ok()) throw new Error(`admin /me returned ${response.status()}: ${await response.text()}`);
+  return ((await response.json()) as { account: { id: string } }).account.id;
+}
+
+/** The E2E admin's credentials, for specs that sign in as the admin on screen. */
+export function adminCredentials(): { email: string; password: string } {
+  if (process.env.E2E_ADMIN_READY !== "1") throw new Error("No E2E admin: see e2e/support/global-setup.ts.");
+  return { email: process.env.E2E_ADMIN_EMAIL ?? "", password: process.env.E2E_ADMIN_PASSWORD ?? "" };
 }

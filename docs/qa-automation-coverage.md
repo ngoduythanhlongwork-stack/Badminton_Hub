@@ -103,6 +103,23 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Trust | `e2e/trust.spec.ts` | TC11 | Positive | Reporting a player from their profile ("Khai sai trình độ" + description): "Đã gửi báo cáo" | 1280 |
 | F9 routes | `e2e/trust.spec.ts` | TC12 | Boundary | No horizontal scroll: the room, the review page, a profile with the report panel open | 360 |
 | F9 routes | `e2e/trust.spec.ts` | TC13 | Positive | No serious or critical axe violations: the room, a profile, "Quản lý kèo" with attendance, the review page | 360 |
+| Admin access | `e2e/admin.spec.ts` | TC1 | Negative | A regular player opening `/admin/organizers` gets status 404 and "Không tìm thấy trang"; their header has no "Quản trị" link | 1280 |
+| Admin access | `e2e/admin.spec.ts` | TC2 | Positive | The admin's header links "Quản trị"; the admin menu lists Đơn Host, Báo cáo vi phạm, Sân and Số liệu | 1280 |
+| Organizers | `e2e/admin.spec.ts` | TC3 | Positive | The admin pages through "Chờ duyệt" to an application only this test made, approves it with a reason after "Xác nhận"; the applicant can then open "Tạo kèo" | 1280 |
+| Organizers | `e2e/admin.spec.ts` | TC4 | Negative | Rejecting with no reason marks the reason invalid; the application stays pending | 1280 |
+| Accounts | `e2e/admin.spec.ts` | TC5 | Positive | Suspending a player (reason + confirmation): the player's open session lands on `/login` with "Phiên đăng nhập đã kết thúc" at the next page; self-heals to ACTIVE | 1280 |
+| Accounts | `e2e/admin.spec.ts` | TC6 | Negative | The admin's own account page offers no state change | 1280 |
+| Moderation | `e2e/admin.spec.ts` | TC7 | Positive | Take a case, decide it with "Đóng báo cáo": status "Đã đóng", audit timeline "Lịch sử xử lý" has two lines, oldest first | 1280 |
+| Moderation | `e2e/admin.spec.ts` | TC8 | Positive | A reported room message shows its text under "Nội dung bị báo cáo" | 1280 |
+| Moderation | `e2e/admin.spec.ts` | TC9 | Negative | A decision with no text is refused; the case stays assigned | 1280 |
+| My reports | `e2e/admin.spec.ts` | TC10 | Positive | The reporter reads the decision on `/reports` and appeals once with a reason: focused status "Đã gửi kháng nghị", the item reads "Đã có kháng nghị", the case is REOPENED | 1280 |
+| My reports | `e2e/admin.spec.ts` | TC11 | Positive | The reported player sees the decided case without the reporter or the description | 1280 |
+| My reports | `e2e/admin.spec.ts` | TC12 | Positive | The decision notification (outbox) opens `/reports` | 1280 |
+| Venues | `e2e/admin.spec.ts` | TC13 | Positive | Save a draft, publish ("Đăng sân"): it shows on `/venues?area=`; self-heals by hiding it ("Xác nhận ẩn sân") | 1280 |
+| Venues | `e2e/admin.spec.ts` | TC14 | Negative | Publishing a draft without coordinates is refused with an alert naming "tọa độ"; it stays a draft | 1280 |
+| Metrics | `e2e/admin.spec.ts` | TC15 | Positive | Attendance and the discovery funnel render as numbers in tables | 1280 |
+| F10 routes | `e2e/admin.spec.ts` | TC16 | Boundary | No horizontal scroll at 768px: the queues, an account, a case, the venue form, the metrics; at 360px: `/reports` | 768, 360 |
+| F10 routes | `e2e/admin.spec.ts` | TC17 | Positive | No serious or critical axe violations on those pages | 768, 360 |
 
 Shared helpers: `e2e/support/layout.ts` (`VIEWPORTS`, `expectNoHorizontalOverflow`), `e2e/support/a11y.ts` (`blockingA11yViolations`). Every later slice reuses them. `e2e/support/test.ts` (per-test `X-Forwarded-For`, changed from per-worker in F4; import `test` from here), `e2e/support/mailpit.ts` (`latestLink`) and `e2e/support/accounts.ts` (`createVerifiedAccount`, `uniqueEmail`) come from F3; F4 adds `createPlayer` (verified account with a finished profile) and `apiBlock`; specs that need the API are run in CI against a real API (see `src/web/README.md`).
 
@@ -111,3 +128,5 @@ F5 adds `e2e/support/global-setup.ts` (one admin per run, made with `cmd/bootstr
 F6 adds `joinMode` and `depositMinor` to `createMatch` and `occupiedPlaces` to `seed.ts`, and `e2e/pages/ActivityPages.ts` (`ActivityPage`, `NotificationsPage`, `AppHeader`). Assertions right after a join or cancel wait up to 15 seconds: locally, ten workers hashing passwords at once kept the Next server busy long enough to pass the default 5.
 
 F9 adds `sendMessageAs`, `recordAttendanceAs` and `completeMatch` to `seed.ts`, and `e2e/pages/TrustPages.ts` (`RoomPage`, `ReviewPage`, `ReportPanel`). `completeMatch` runs `go run ./cmd/e2e-fixture complete-match <id>` with `E2E_FIXTURES=1` and the API's `DATABASE_URL`: it moves the match 25 hours past its end and runs the API's own completion pass (retrying while another pass holds the row). Record attendance before calling it, since moving the match closes the attendance window.
+
+F10 adds `reportAs`, `assignCaseAsAdmin`, `decideCaseAsAdmin`, `caseStatus`, `setAccountStateAsAdmin`, `adminAccountId` and `adminCredentials` to `seed.ts`, a `contact` argument to `applyToOrganize`, and `e2e/pages/AdminPages.ts` (`AdminFrame`, the queue pages with status filter and "Xem tiếp" paging, `AdminAccountPage`, `AdminCasePage`, `AdminVenueFormPage`, `AdminMetricsPage`, `MyReportsPage`). The global setup now also grants the E2E admin `identity.account.manage`. Admin queues are shared by every run and list oldest first, so tests open what they made by id or page to a row only they could have made.

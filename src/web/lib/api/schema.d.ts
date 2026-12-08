@@ -277,6 +277,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/accounts/{accountID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One account for account managers
+         * @description Requires identity.account.manage at GLOBAL scope (403 forbidden otherwise). 404 not_found for an unknown account. The display name is not included: read it from GET /players/{playerID}.
+         */
+        get: operations["adminAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/accounts/{accountID}/state": {
         parameters: {
             query?: never;
@@ -303,6 +323,26 @@ export interface paths {
         };
         /** List venues the caller manages */
         get: operations["listManagedVenues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/venues/{venueID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One venue in any status, with its managers
+         * @description Same scope rules as the other venue management routes: venues.manage.global (ALL_VENUES) sees any venue and gets 404 not_found for an unknown one; any other caller sees only venues assigned to them and gets 403 forbidden otherwise, including for an unknown venue. Unlike GET /venues/{venueID}, DRAFT and HIDDEN venues are returned.
+         */
+        get: operations["managedVenueDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1008,6 +1048,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/moderation/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Moderation cases the caller reported or is the target of
+         * @description Newest first (createdAt, id). A case is listed for its reporter, and for its targetActorId only once an admin has decided it (there is a DECIDE entry in its audit); a person named only as subjectId (USER report without targetActorId) does not see it. A TARGET never receives the reporter, the description or the evidence reference. Appeal with POST /moderation/cases/{caseID}/appeal.
+         */
+        get: operations["listMyModerationCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/moderation/cases": {
         parameters: {
             query?: never;
@@ -1208,6 +1268,21 @@ export interface components {
             account: components["schemas"]["Account"];
             permissions: components["schemas"]["PermissionGrant"][];
         };
+        /** @description An account as an account manager sees it. */
+        AdminAccount: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            state: components["schemas"]["AccountState"];
+            /** Format: date-time */
+            emailVerifiedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Unrevoked grants. */
+            permissions: components["schemas"]["PermissionGrant"][];
+            /** @description The latest organizer application, or null when the account never applied. */
+            organizerApplication: components["schemas"]["OrganizerApplication"] | null;
+        };
         OrganizerApplication: {
             /** Format: uuid */
             id: string;
@@ -1303,6 +1378,17 @@ export interface components {
         VenuePage: {
             items: components["schemas"]["Venue"][];
             nextCursor: string;
+        };
+        /** @description An active venue manager assignment. */
+        VenueManager: {
+            /** Format: uuid */
+            accountId: string;
+            /** Format: date-time */
+            assignedAt: string;
+        };
+        /** @description A venue in any status with its active managers (oldest assignment first). */
+        AdminVenue: components["schemas"]["Venue"] & {
+            managers: components["schemas"]["VenueManager"][];
         };
         /** @enum {string} */
         MatchStatus: "DRAFT" | "OPEN" | "FULL" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
@@ -1624,6 +1710,7 @@ export interface components {
         Notification: {
             /** Format: uuid */
             id: string;
+            /** @description What produced the notification. MODERATION_DECIDED (actionPath /reports) is sent to the reporter and the target when an admin decides a case; it never contains the decision. */
             purpose: string;
             title: string;
             body: string;
@@ -1703,6 +1790,144 @@ export interface components {
         ModerationCaseDetail: {
             case: components["schemas"]["ModerationCase"];
             audit: components["schemas"]["CaseAuditEntry"][];
+            /** @description Read-only preview of what was reported, resolved through the module that owns it. null when the record no longer exists, a USER has no completed profile, or the preview cannot be read; never an error. */
+            subject: components["schemas"]["CaseSubject"] | null;
+        };
+        /** @description Tagged union on kind, which always equals the case's subjectType. */
+        CaseSubject: components["schemas"]["MessageSubject"] | components["schemas"]["MatchSubject"] | components["schemas"]["UserSubject"] | components["schemas"]["ReviewSubject"] | components["schemas"]["AttendanceSubject"] | components["schemas"]["PaymentSubject"];
+        /** @description A room message, hidden or visible. */
+        MessageSubject: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "MESSAGE";
+            body: string;
+            /** Format: uuid */
+            senderId: string;
+            /** Format: uuid */
+            matchId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            moderationState: "VISIBLE" | "HIDDEN";
+        };
+        /** @description A match in any status, drafts included. */
+        MatchSubject: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "MATCH";
+            title: string;
+            /** Format: uuid */
+            hostId: string;
+            /** Format: date-time */
+            startAt: string;
+            status: components["schemas"]["MatchStatus"];
+            venueName: string;
+        };
+        /** @description The reported player's public display name. */
+        UserSubject: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "USER";
+            displayName: string;
+        };
+        /** @description The review as currently stored (after any correction). */
+        ReviewSubject: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "REVIEW";
+            /** Format: uuid */
+            matchId: string;
+            /** Format: uuid */
+            reviewerId: string;
+            /** Format: uuid */
+            targetPlayerId: string;
+            matchQuality: number;
+            hostRating: number;
+            /** @enum {string} */
+            skillFeedback: "AS_EXPECTED" | "STRONGER_THAN_PROFILE" | "LOWER_THAN_PROFILE";
+            tags: ("FRIENDLY" | "FAIR" | "COMPETITIVE" | "ON_TIME" | "GOOD_SKILL_MATCH")[];
+        };
+        /** @description The participation an ATTENDANCE case points at (subjectId is a participation id). */
+        AttendanceSubject: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "ATTENDANCE";
+            /** Format: uuid */
+            matchId: string;
+            /** Format: uuid */
+            playerId: string;
+            status: components["schemas"]["ParticipationStatus"];
+        };
+        /** @description A payment record. */
+        PaymentSubject: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "PAYMENT";
+            /**
+             * @description Which payment record subjectId identified. The id is looked up as an obligation, a transfer report and a refund; ids are UUIDs, so at most one matches.
+             * @enum {string}
+             */
+            record: "OBLIGATION" | "TRANSFER_REPORT" | "REFUND";
+            /**
+             * Format: int64
+             * @description Obligation amount, reported transfer amount, or refund amount.
+             */
+            amountMinor: number;
+            currency: string;
+            /** @description The record's own status (obligation, transfer report or refund lifecycle). */
+            status: string;
+            /** Format: uuid */
+            matchId: string;
+        };
+        /** @description A case as its reporter or its target sees it. A TARGET never receives the reporter, the description or the evidence reference. */
+        MyModerationCase: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description REPORTER when the caller filed the case (also when they named themselves as target), otherwise TARGET.
+             * @enum {string}
+             */
+            role: "REPORTER" | "TARGET";
+            /** @enum {string} */
+            subjectType: "USER" | "MATCH" | "MESSAGE" | "PAYMENT" | "ATTENDANCE" | "REVIEW";
+            /** Format: uuid */
+            subjectId: string;
+            /** @enum {string} */
+            reason: "SPAM" | "FRAUD" | "HARASSMENT" | "FAKE_SKILL" | "NO_SHOW" | "OTHER";
+            /** @enum {string} */
+            status: "SUBMITTED" | "IN_REVIEW" | "DECIDED" | "RESOLVED" | "REOPENED";
+            /** @description The admin's latest decision text while the case is DECIDED, RESOLVED or REOPENED; null before a decision and while a reopened case is back IN_REVIEW. */
+            decision: string | null;
+            /** @description The reporter's own description; always null for a TARGET. */
+            description: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description True once anyone, reporter or target, has appealed. A case accepts one appeal in total: after the other party appeals, the caller cannot appeal (409 conflict), even after the case is decided again. */
+            appealed: boolean;
+            /**
+             * Format: date-time
+             * @description updatedAt + 7 days while the case is DECIDED or RESOLVED and appealed is false, otherwise null. An appeal is accepted while now <= appealableUntil; the value can already be in the past. A correction that resolves a DECIDED case moves updatedAt and so restarts the window.
+             */
+            appealableUntil: string | null;
+        };
+        MyModerationCasePage: {
+            items: components["schemas"]["MyModerationCase"][];
+            /** @description Empty on the last page. */
+            nextCursor: string;
         };
         Block: {
             /** Format: uuid */
@@ -2520,6 +2745,37 @@ export interface operations {
             };
         };
     };
+    adminAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountID: components["parameters"]["accountID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     setAccountState: {
         parameters: {
             query?: never;
@@ -2574,6 +2830,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VenuePage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    managedVenueDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueID: components["parameters"]["venueID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVenue"];
                 };
             };
             /** @description Error */
@@ -4224,6 +4511,39 @@ export interface operations {
             };
         };
     };
+    listMyModerationCases: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from nextCursor of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyModerationCasePage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     listCases: {
         parameters: {
             query?: {
@@ -4370,13 +4690,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description The appellant's own view of the reopened case (the same projection as GET /me/moderation/cases): a target never receives the reporter, the description or the evidence reference. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModerationCase"];
+                    "application/json": components["schemas"]["MyModerationCase"];
                 };
             };
             /** @description Error */

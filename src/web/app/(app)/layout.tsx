@@ -1,25 +1,33 @@
-import { CalendarDays, Search, Settings } from "lucide-react";
+import { CalendarDays, Search, Settings, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import type { ReactNode } from "react";
 import { NavLink } from "@/components/app/nav-link";
 import { NotificationBell } from "@/components/app/notification-bell";
 import { QueryProvider } from "@/components/app/query-provider";
 import { ShuttleMark, Wordmark } from "@/components/landing/shuttle-mark";
 import { PlayerAvatar } from "@/components/players/player-summary";
+import { adminAccess } from "@/lib/admin/access";
 import { getMe, getOwnProfile } from "@/lib/players/current";
+import { isRevokedSession, SESSION_ENDED_PATH } from "@/lib/session/revoked";
+import { getSession } from "@/lib/session/session";
 
-type Account = { name: string; avatarName: string | null };
+type Account = { name: string; avatarName: string | null; admin: boolean };
 
-/** Who is signed in: the display name once the profile has one, else the email. A failing API shows the guest frame, not an error page. */
+/**
+ * Who is signed in: the display name once the profile has one, else the email, and whether the Admin
+ * console is theirs (F10). A failing API shows the guest frame, not an error page; a session the API has
+ * ended (a suspended account) is signed out here, on the next page the player opens.
+ */
 async function currentAccount(): Promise<Account | null> {
   try {
     const [me, profile] = await Promise.all([getMe(), getOwnProfile()]);
     if (!me) return null;
-    return { name: profile?.displayName ?? me.account.email, avatarName: profile?.displayName ?? null };
+    return { name: profile?.displayName ?? me.account.email, avatarName: profile?.displayName ?? null, admin: adminAccess(me) !== null };
   } catch (error) {
     // Next signals dynamic rendering by throwing; that must reach Next, not this fallback.
     unstable_rethrow(error);
+    if (isRevokedSession(error, await getSession())) redirect(SESSION_ENDED_PATH);
     console.warn("Could not load the signed-in account for the app frame", error);
     return null;
   }
@@ -30,7 +38,7 @@ const HEADER_LINK =
 
 /*
  * The app frame: the court band with the wordmark, "Tìm kèo", "Hoạt động", the notification bell
- * (F6), who is signed in (to their profile) and settings, where logout lives. Signed in, the
+ * (F6), who is signed in (to their profile), "Quản trị" for admins (F10) and settings, where logout lives. Signed in, the
  * wordmark leads back into the app, not to the marketing page. Below 1024px the links keep their
  * icons and say their names to screen readers only, and below 640px the wordmark is the shuttle
  * alone, so five 44px targets fit the band at 360px.
@@ -69,6 +77,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                   </span>
                   <span className="sr-only">{`${account.name}, hồ sơ của bạn`}</span>
                 </NavLink>
+                {account.admin && (
+                  <NavLink href="/admin" className={`${HEADER_LINK} min-w-11 shrink-0 justify-center`}>
+                    <ShieldCheck className="size-5" aria-hidden="true" />
+                    <span className="max-lg:sr-only">Quản trị</span>
+                  </NavLink>
+                )}
                 <NavLink href="/settings" className={`${HEADER_LINK} min-w-11 shrink-0 justify-center`}>
                   <Settings className="size-5" aria-hidden="true" />
                   <span className="max-lg:sr-only">Cài đặt</span>
