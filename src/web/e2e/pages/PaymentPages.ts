@@ -4,8 +4,12 @@ import type { Locator, Page } from "@playwright/test";
 export class PaymentPage {
   constructor(private readonly page: Page) {}
 
-  async goto(participationId: string): Promise<void> {
-    await this.page.goto(`/participations/${participationId}/payment`);
+  /**
+   * With the match, as the join panel links it: right after joining the API may not have written the
+   * amounts yet, and the page then shows "Đang chuẩn bị…" and reads again instead of "not found".
+   */
+  async goto(participationId: string, matchId?: string): Promise<void> {
+    await this.page.goto(`/participations/${participationId}/payment${matchId ? `?match=${matchId}` : ""}`);
   }
 
   heading(): Locator {

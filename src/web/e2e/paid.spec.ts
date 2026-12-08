@@ -53,6 +53,8 @@ import { PaymentPage, PaymentsPage, RefundsPage } from "./pages/PaymentPages";
 
 /** A Server Action, the API and sometimes its outbox in one round trip: slow under ten workers (F6). */
 const AFTER_ACTION = { timeout: 15_000 };
+/** The amounts appear once the API's outbox has run (slower on CI); the page re-reads for 30 seconds meanwhile. */
+const AMOUNTS_WRITTEN = { timeout: 30_000 };
 
 async function login(page: Page, email: string, password: string, next?: string) {
   const login = new LoginPage(page);
@@ -127,8 +129,8 @@ test.describe("Paying", () => {
     await login(page, player.email, player.password);
 
     const payment = new PaymentPage(page);
-    await payment.goto(participation.id);
-    await expect(payment.obligation("Tiền cọc")).toContainText("Chưa chuyển", AFTER_ACTION);
+    await payment.goto(participation.id, match.id);
+    await expect(payment.obligation("Tiền cọc")).toContainText("Chưa chuyển", AMOUNTS_WRITTEN);
     await payment.reportTransfer("Tiền cọc", "FT2612081905");
     await expect(payment.report("Tiền cọc", "FT2612081905")).toContainText("Chờ Host xác nhận", AFTER_ACTION);
 
@@ -148,8 +150,8 @@ test.describe("Paying", () => {
     await login(page, player.email, player.password);
 
     const payment = new PaymentPage(page);
-    await payment.goto(participation.id);
-    await expect(payment.obligation("Tiền cọc")).toContainText("Chưa chuyển", AFTER_ACTION);
+    await payment.goto(participation.id, match.id);
+    await expect(payment.obligation("Tiền cọc")).toContainText("Chưa chuyển", AMOUNTS_WRITTEN);
     const form = payment.obligation("Tiền cọc");
     await form.getByRole("textbox", { name: "Mã giao dịch" }).fill("FT-DOUBLE-1");
     await payment.submitButton("Tiền cọc").dblclick();
@@ -163,8 +165,8 @@ test.describe("Paying", () => {
     await login(page, player.email, player.password);
 
     const payment = new PaymentPage(page);
-    await payment.goto(participation.id);
-    await expect(payment.obligation("Tiền cọc")).toContainText("Chưa chuyển", AFTER_ACTION);
+    await payment.goto(participation.id, match.id);
+    await expect(payment.obligation("Tiền cọc")).toContainText("Chưa chuyển", AMOUNTS_WRITTEN);
     await payment.submitButton("Tiền cọc").click();
     const reference = payment.obligation("Tiền cọc").getByRole("textbox", { name: "Mã giao dịch" });
     await expect(reference).toHaveAttribute("aria-invalid", "true");
