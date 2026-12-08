@@ -12,7 +12,7 @@ import { getMe, getOwnProfile } from "@/lib/players/current";
 import { isRevokedSession, SESSION_ENDED_PATH } from "@/lib/session/revoked";
 import { getSession } from "@/lib/session/session";
 
-type Account = { name: string; avatarName: string | null; admin: boolean };
+type Account = { name: string; avatarName: string | null; avatar: string | null; admin: boolean };
 
 /**
  * Who is signed in: the display name once the profile has one, else the email, and whether the Admin
@@ -23,7 +23,12 @@ async function currentAccount(): Promise<Account | null> {
   try {
     const [me, profile] = await Promise.all([getMe(), getOwnProfile()]);
     if (!me) return null;
-    return { name: profile?.displayName ?? me.account.email, avatarName: profile?.displayName ?? null, admin: adminAccess(me) !== null };
+    return {
+      name: profile?.displayName ?? me.account.email,
+      avatarName: profile?.displayName ?? null,
+      avatar: profile?.avatarUrl ?? null,
+      admin: adminAccess(me) !== null,
+    };
   } catch (error) {
     // Next signals dynamic rendering by throwing; that must reach Next, not this fallback.
     unstable_rethrow(error);
@@ -71,7 +76,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                 <NotificationBell className={`${HEADER_LINK} min-w-11 shrink-0 justify-center`} />
                 {/* Named by its own text, not aria-label: the visible initials would not match a label (WCAG 2.5.3). */}
                 <NavLink href="/profile" className={`${HEADER_LINK} min-w-0`}>
-                  <PlayerAvatar name={account.avatarName} size="sm" className="bg-court-ink text-court" />
+                  <PlayerAvatar name={account.avatarName} avatar={account.avatar} size="sm" className="bg-court-ink text-court" />
                   <span aria-hidden="true" className="max-w-[14rem] min-w-0 truncate max-lg:hidden" title={account.name}>
                     {account.name}
                   </span>

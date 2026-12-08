@@ -4,6 +4,7 @@ import { CircleCheck, CircleSlash, Clock, LoaderCircle, TriangleAlert, Wallet, t
 import Link from "next/link";
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cancelParticipation, joinMatch } from "@/app/(app)/matches/[matchId]/actions";
+import { Mascot } from "@/components/app/mascot";
 import { ChoiceGroup } from "@/components/form/choices";
 import { FormAlert } from "@/components/form/form-message";
 import { TextLink } from "@/components/form/text-link";
@@ -64,6 +65,14 @@ export function JoinPanel({
   // users hear the result instead of landing on <body> (critique F2, F6).
   const stateKey = `${state.kind}:${"participation" in state ? state.participation.status : ""}`;
   const shown = useRef(stateKey);
+  // Tách cheers once, on the render that follows the API confirming the join (spec "Sân đang chơi"
+  // #3); a later visit to a match already joined shows the plain outcome.
+  const [lastKey, setLastKey] = useState(stateKey);
+  const [cheer, setCheer] = useState(false);
+  if (lastKey !== stateKey) {
+    setLastKey(stateKey);
+    setCheer(stateKey === "joined:JOINED");
+  }
   useEffect(() => {
     if (shown.current === stateKey) return;
     shown.current = stateKey;
@@ -82,7 +91,16 @@ export function JoinPanel({
       <h2 id="join-heading" tabIndex={-1} className="font-display text-[1.5rem] leading-none font-bold text-ink">
         Tham gia kèo
       </h2>
-      <PanelBody match={match} state={state} late={late} viewerLevel={viewerLevel} money={money} here={here} now={new Date(now)} />
+      <PanelBody
+        match={match}
+        state={state}
+        late={late}
+        viewerLevel={viewerLevel}
+        money={money}
+        here={here}
+        now={new Date(now)}
+        cheer={cheer}
+      />
     </section>
   );
 }
@@ -95,6 +113,7 @@ function PanelBody({
   money,
   here,
   now,
+  cheer,
 }: {
   match: PanelMatch;
   state: JoinState;
@@ -103,6 +122,7 @@ function PanelBody({
   money: PanelMoney | null;
   here: string;
   now: Date;
+  cheer: boolean;
 }) {
   switch (state.kind) {
     case "open":
@@ -110,6 +130,7 @@ function PanelBody({
     case "joined":
       return (
         <>
+          {cheer && <Mascot pose="cheer" size={72} animate />}
           <Outcome
             icon={CircleCheck}
             tone="text-court"
@@ -132,6 +153,8 @@ function PanelBody({
     case "requested":
       return (
         <>
+          {/* Tách waits with the player, but never beside an amount they will still have to send. */}
+          {match.feeMinor === 0 && <Mascot pose="wait" size={72} />}
           <Outcome icon={Clock} tone="text-ink" title="Đang chờ Host duyệt">
             Host xem hồ sơ của bạn rồi nhận hoặc từ chối. Khi được nhận, bạn sẽ có thông báo.
             {match.feeMinor > 0 &&
@@ -527,6 +550,8 @@ function HoldOutcome({ match, participation, now }: { match: PanelMatch; partici
   const reported = Boolean(hold?.transferReportedAt);
   return (
     <div className="space-y-4">
+      {/* Once the transfer is reported the next move is the Host's: Tách waits with the player. */}
+      {reported && <Mascot pose="wait" size={72} />}
       <Outcome icon={Wallet} tone="text-ink" title={until ? `Đang giữ chỗ đến ${until}` : "Đang giữ chỗ, chờ chuyển cọc"}>
         {reported
           ? "Bạn đã báo chuyển cọc. Bạn có chỗ khi Host xác nhận đã nhận."

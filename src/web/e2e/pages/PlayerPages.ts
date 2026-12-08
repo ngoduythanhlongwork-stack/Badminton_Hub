@@ -85,6 +85,41 @@ export class ProfilePage {
     await this.page.getByRole("link", { name: "Xem hồ sơ công khai" }).click();
     await this.page.waitForURL(/\/players\/[^/]+$/);
   }
+
+  /** The value under one of the summary's labels (Trình độ, Độ tin cậy, Đã chơi). */
+  fact(term: string): Locator {
+    return this.detail(term);
+  }
+
+  /** The digits on the "Đã chơi" flip board. Drawn by CSS from data attributes: the board has no text or role. */
+  boardDigits(): Locator {
+    return this.fact("Đã chơi").getByTestId("score-board").locator("[data-digit]");
+  }
+
+  /** The level insignia's lines; dashed while the level still waits on post-match feedback. Decorative, so CSS. */
+  dashedLevelLines(): Locator {
+    return this.fact("Trình độ").locator("svg path[stroke-dasharray]");
+  }
+
+  firstMatchInvite(): Locator {
+    return this.page.getByRole("main").getByText("Kèo đầu tiên của bạn sẽ được đếm ở đây.");
+  }
+
+  /** The drawn avatar in the profile header, by its preset code (decorative: no role, so a data attribute). */
+  avatar(code: string): Locator {
+    return this.page.getByRole("main").locator(`[data-avatar="${code}"]`);
+  }
+
+  badges(): Locator {
+    return this.page.getByRole("region", { name: "Huy hiệu sân" });
+  }
+
+  /** One badge card by its name, e.g. badge("Kèo đầu tiên"). */
+  badge(name: string): Locator {
+    return this.badges()
+      .getByRole("listitem")
+      .filter({ has: this.page.getByRole("heading", { name, exact: true }) });
+  }
 }
 
 export class EditProfilePage {
@@ -104,6 +139,19 @@ export class EditProfilePage {
 
   async save(): Promise<void> {
     await this.page.getByRole("button", { name: "Lưu hồ sơ" }).click();
+  }
+
+  async goto(): Promise<void> {
+    await this.page.goto("/profile/edit");
+  }
+
+  /** "Chữ cái đầu" or one of the eight drawn avatars ("Vợt", "Giày", …). */
+  async chooseAvatar(label: string): Promise<void> {
+    await this.page.getByRole("group", { name: "Hình đại diện" }).getByRole("radio", { name: label, exact: true }).check();
+  }
+
+  async showBadges(on: boolean): Promise<void> {
+    await this.page.getByRole("checkbox", { name: "Hiện huy hiệu trên hồ sơ công khai" }).setChecked(on);
   }
 }
 
@@ -129,6 +177,20 @@ export class PlayerPage {
 
   notFound(): Locator {
     return this.page.getByRole("heading", { level: 1, name: "Không tìm thấy người chơi" });
+  }
+
+  avatar(code: string): Locator {
+    return this.page.getByRole("main").locator(`[data-avatar="${code}"]`);
+  }
+
+  badges(): Locator {
+    return this.page.getByRole("region", { name: "Huy hiệu sân" });
+  }
+
+  badge(name: string): Locator {
+    return this.badges()
+      .getByRole("listitem")
+      .filter({ has: this.page.getByRole("heading", { name, exact: true }) });
   }
 
   /** "Chặn" opens a panel saying what a block does; the block happens on its confirmation (F9). */

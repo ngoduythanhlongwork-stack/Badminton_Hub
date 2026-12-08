@@ -8,7 +8,8 @@ import { OnboardingPrompt } from "@/components/players/onboarding-prompt";
 import { PlayerSummary } from "@/components/players/player-summary";
 import { buttonVariants } from "@/components/ui/button";
 import { EXPERIENCES, FORMATS, GENDERS, labelOf, labelsOf, PLAY_STYLES, USUAL_PERIODS } from "@/lib/players/labels";
-import { getMe, getOwnProfile } from "@/lib/players/current";
+import { getMe, getMyBadges, getOwnProfile } from "@/lib/players/current";
+import { BadgeSection } from "@/components/players/badges";
 import { PageTitle } from "@/components/app/page-title";
 
 export const metadata: Metadata = { title: "Hồ sơ của bạn · Badminton Hub" };
@@ -41,6 +42,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
   }
 
   const saved = (await searchParams).saved === "1";
+  const badges = await getMyBadges();
   const rows: [string, string][] = [
     ["Thể thức", labelsOf(FORMATS, profile.preferredFormats)],
     ["Kiểu chơi", labelsOf(PLAY_STYLES, profile.playStyles)],
@@ -58,11 +60,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
       {saved && <FormStatus>Đã lưu hồ sơ.</FormStatus>}
       <PlayerSummary
         as="h1"
+        own
         player={{
           displayName: profile.displayName,
           skillLevel: profile.skillLevel,
           reliability: profile.reliability,
           matchCount: profile.matchCount,
+          avatar: profile.avatarUrl,
+          skillConfidence: profile.skillConfidence,
         }}
       />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -75,12 +80,28 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
           <TextLink href="/profile/organizer">Tổ chức kèo</TextLink>
         </p>
       </div>
+      <BadgeSection
+        own
+        badges={badges}
+        intro={
+          <p className="max-w-[40rem] text-[0.9375rem] leading-relaxed text-ink-muted">
+            {profile.badgesPublic ? (
+              "Người khác thấy các huy hiệu bạn đã đạt trên hồ sơ công khai. Huy hiệu chưa đạt chỉ bạn thấy."
+            ) : (
+              <>
+                Chỉ bạn thấy. <TextLink href="/profile/edit#showcase-heading">Cho người khác thấy huy hiệu đã đạt</TextLink>
+              </>
+            )}
+          </p>
+        }
+      />
       <section aria-labelledby="private-heading" className="space-y-3">
         <h2 id="private-heading" className="font-display text-[1.875rem] leading-none font-bold text-ink">
           Chỉ bạn thấy
         </h2>
         <p className="max-w-[40rem] text-[0.9375rem] leading-relaxed text-ink-muted">
-          Những thông tin này dùng để gợi ý kèo cho bạn. Người khác chỉ thấy tên, trình độ, độ tin cậy và số kèo đã chơi.
+          Những thông tin này dùng để gợi ý kèo cho bạn. Người khác chỉ thấy tên, hình đại diện, trình độ, độ tin cậy, số kèo đã chơi và huy
+          hiệu đã đạt nếu bạn bật.
         </p>
         <dl className="border border-border bg-card">
           {rows.map(([term, value]) => (

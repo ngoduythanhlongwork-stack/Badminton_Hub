@@ -8,6 +8,7 @@ import { useCheckedAction } from "@/components/form/use-checked-action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { readProfileEdit, type OwnerProfile } from "@/lib/players/profile";
 import { AboutFields, LevelFields, PlayFields } from "./profile-fields";
+import { ShowcaseFields } from "./showcase-fields";
 
 function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -41,6 +42,9 @@ export function ProfileEditForm({ profile, areas, dateOfBirth }: { profile: Owne
       </Group>
       <Group id="play-heading" title="Cách bạn chơi">
         <PlayFields profile={profile} errors={errors} areas={areas} />
+      </Group>
+      <Group id="showcase-heading" title="Trên hồ sơ công khai">
+        <ShowcaseFields profile={profile} />
       </Group>
       <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between">
         <Link href="/profile" className={buttonVariants({ variant: "outline" })}>

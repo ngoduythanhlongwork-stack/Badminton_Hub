@@ -605,6 +605,49 @@ Helper Admin: `e2e/support/admin.ts` → `createAdmin(): Promise<Session>` đăn
 
 ---
 
+### Task F10b: "Sân đang chơi" (thêm trước F11, người dùng yêu cầu 2026-12-08)
+
+**Spec:** `docs/superpowers/specs/2026-12-08-san-dang-choi.md` (đã duyệt, gồm #1–#10), hình mẫu `2026-12-08-san-dang-choi-concepts.html`. PRD E03 và mục 10, D-26 (huy hiệu), D-27 (hình đại diện vẽ sẵn).
+
+**Interfaces:**
+- Backend (mới):
+  - `avatarUrl` chỉ nhận mã `preset:*` trong danh sách D-27; `PublicPlayer.avatar`.
+  - `GET /me/badges` (bốn huy hiệu, đạt hay chưa, tiến độ, ngày đạt) và `GET /players/{accountID}/badges` (chỉ huy hiệu đã đạt; rỗng khi chủ hồ sơ chưa bật).
+  - `badgesPublic` trong hồ sơ của tôi và trong request cập nhật.
+- Web: `components/players/level-insignia.tsx`, `components/app/mascot.tsx`, `components/players/avatar-presets.tsx`, `components/players/badges.tsx`; sửa `player-summary.tsx`, `match-card.tsx`, `match-facts.tsx`, `profile/page.tsx`, `players/[id]`, `profile-edit-form.tsx`, `join-panel.tsx`, `transfer-confirmation.tsx`, các trang trống (Hoạt động, Thanh toán, Hoàn tiền, Thông báo).
+
+**Quy tắc màn hình (từ spec):**
+- Mọi hình là `aria-hidden`; chữ mang nghĩa và giữ nguyên câu chữ hiện có, để E2E không vỡ.
+- Không có màu theo bậc trình độ.
+- Tách chỉ có ba khoảnh khắc (chào, ăn điểm, chờ), tối đa 96px; không xuất hiện ở lỗi, hủy, từ chối, danh sách hay form.
+- Mỗi màn tối đa một chuyển động có chủ đích. "Ăn điểm" chỉ hiện khi server đã xác nhận; khi giảm chuyển động thì đứng yên.
+- Huy hiệu: không bảng xếp hạng hay so sánh; huy hiệu chưa đạt dùng viền chấm và chữ "Chưa có"; người khác chỉ thấy khi chủ hồ sơ bật.
+
+- [x] **Step 1: Backend** (#8, #10), có unit, integration và OpenAPI.
+- [x] **Step 2: Viết `e2e/spirit.spec.ts` (fail):**
+  - chọn hình đại diện vẽ sẵn và người khác thấy cùng hình;
+  - phù hiệu trình độ nằm cạnh chữ trình độ trên thẻ kèo và hồ sơ;
+  - Hoạt động trống có lời chào;
+  - "Bạn đã tham gia" là khoảnh khắc ăn điểm;
+  - hồ sơ của tôi có bốn huy hiệu kèm tiến độ;
+  - bật hiện huy hiệu thì hồ sơ công khai hiện huy hiệu đã đạt, tắt thì không;
+  - 360px không cuộn ngang, axe không có lỗi nghiêm trọng.
+- [x] **Step 3: Thành phần và màn hình** #1–#9, rồi #10.
+- [x] **Step 4: Design Loop.**
+- [x] **Step 5: Commit:** `feat(api): add avatar presets and play badges`, `feat(web): bring the court into the signed-in app`.
+
+**Lệch so với kế hoạch (2026-12-08):**
+- Tên file: hình đại diện ở `components/players/avatar-art.tsx` (không phải `avatar-presets.tsx`), danh mục mã ở `lib/players/avatars.ts`; tên và tiến độ huy hiệu ở `lib/players/badges.ts`. Thêm `components/app/mascot-panel.tsx` (khung trang trống có Tách) và `components/players/showcase-fields.tsx` (nhóm "Trên hồ sơ công khai" trong Sửa hồ sơ).
+- **Tách không ăn mừng khi Host ghi nhận tiền** (Rule 7). Spec tự mâu thuẫn: mục #3 có "Host xác nhận đã nhận tiền", còn luật 2 nói Tách không đứng cạnh số tiền; critique A xếp P1 vì câu "Đã ghi nhận 30.000 ₫" có cả trường hợp nhận thiếu. Chọn luật chặt hơn: chỉ ăn mừng khi vào kèo, đăng kèo và nhận người. `transfer-confirmation.tsx` không đổi.
+- Tư thế "chờ" chỉ hiện khi bước tiếp theo là của Host và câu bên cạnh không có số tiền: yêu cầu đang chờ duyệt ở kèo miễn phí, và chỗ giữ đã báo chuyển cọc. Kèo có phí đang chờ duyệt (câu có số tiền cọc) và chỗ giữ chưa báo chuyển (việc của người chơi) không có Tách.
+- Ghế trong huy hiệu chỗ chỉ vẽ khi kèo có tối đa 12 chỗ; lớn hơn thì chỉ có chữ.
+- Trên thẻ kèo, dòng thể thức và trình độ xuống dòng thay vì cắt chữ, thước chảy theo chữ (critique A, P1: thước cố định làm cắt chữ ở 32/63 cặp tại 360px).
+- Hình "Bảng điểm" bỏ tỉ số "2 1" để không bị đọc như dữ kiện cạnh bảng "Đã chơi".
+- Backend (D-26): có mặt chỉ được tính khi kèo đã kết thúc và không bị hủy; ngày đạt là `end_at` của kèo đủ điều kiện, kể cả "Host giữ kèo". Host không chơi thì không có lượt tham gia nên không tính là bạn chơi của ai. `badgesPublic` bỏ trống hoặc null thì giữ nguyên giá trị (ngoại lệ duy nhất của PUT toàn phần; Sửa hồ sơ luôn gửi trường này). E2E TC9/TC10 dùng `completeMatch`.
+- Design Loop: critique A 29/40, 0 P0, 3 P1 (cắt chữ trình độ, ăn mừng cạnh tiền, DESIGN.md chưa cập nhật lúc đọc) đã sửa. Critique B: detector 0 vấn đề, 0 P0/P1; đã sửa P2 vạch sân đè tên dài và Tách chờ cạnh số tiền cọc. P2/P3 còn lại ghi ở Serena `backlog/web-san-dang-choi-followups`.
+
+---
+
 ### Task F11: PWA, analytics, cổng chất lượng và E2E trên CI
 
 **Files:**

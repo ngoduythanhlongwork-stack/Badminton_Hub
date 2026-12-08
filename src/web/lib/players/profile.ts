@@ -1,4 +1,5 @@
 import type { components } from "@/lib/api/schema";
+import { presetOf } from "./avatars";
 import {
   EXPERIENCES,
   FORMATS,
@@ -202,8 +203,25 @@ export function readStep(step: StepNumber, formData: FormData, now: Date): Secti
 }
 
 /** The whole profile at once, for editing after onboarding. The date of birth stays as it is. */
+/**
+ * What others see beyond the facts (editor only): a drawn avatar or the initials (D-27), and whether
+ * earned badges show on the public profile (D-26). The API keeps badgesPublic when it is omitted, so
+ * the editor always sends it.
+ */
+export function readShowcase(formData: FormData): Section {
+  return {
+    patch: { avatarUrl: presetOf(text(formData, "avatar")), badgesPublic: formData.get("badgesPublic") === "on" },
+    errors: {},
+  };
+}
+
 export function readProfileEdit(formData: FormData, now: Date): Section {
-  const sections = [readAbout(formData, now, { dateOfBirthLocked: true }), readLevel(formData), readPlay(formData)];
+  const sections = [
+    readAbout(formData, now, { dateOfBirthLocked: true }),
+    readLevel(formData),
+    readPlay(formData),
+    readShowcase(formData),
+  ];
   return {
     patch: Object.assign({}, ...sections.map((section) => section.patch)),
     errors: Object.assign({}, ...sections.map((section) => section.errors)),

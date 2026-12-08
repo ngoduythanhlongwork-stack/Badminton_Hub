@@ -7,6 +7,7 @@ import type { components } from "@/lib/api/schema";
 import { isLiveSession } from "@/lib/session/options";
 import { getSession } from "@/lib/session/session";
 import { isUuid } from "@/lib/ids";
+import { knownBadges, type Badge } from "./badges";
 import type { OwnerProfile } from "./profile";
 
 /*
@@ -70,5 +71,35 @@ export const getPublicPlayer = cache(async (playerId: string): Promise<PublicPla
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
     throw error;
+  }
+});
+
+/**
+ * The signed-in player's four badges (D-26), earned or not. null when they cannot be read: the
+ * profile still opens, and says so, rather than failing on a decoration.
+ */
+export const getMyBadges = cache(async (): Promise<Badge[] | null> => {
+  if (!isLiveSession(await getSession())) return null;
+  try {
+    return knownBadges(unwrap(await (await api()).GET("/api/v1/me/badges")).items);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.warn("Could not load the player's badges", error);
+    return null;
+  }
+});
+
+/** Another player's earned badges, empty unless they chose to show them (D-26); empty too when unreadable. */
+export const getPublicBadges = cache(async (playerId: string): Promise<Badge[]> => {
+  if (!isUuid(playerId)) return [];
+  try {
+    const result = unwrap(
+      await (await api({ anonymous: true })).GET("/api/v1/players/{playerID}/badges", { params: { path: { playerID: playerId } } }),
+    );
+    return knownBadges(result.items).filter((badge) => badge.earned);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.warn("Could not load a player's badges", error);
+    return [];
   }
 });

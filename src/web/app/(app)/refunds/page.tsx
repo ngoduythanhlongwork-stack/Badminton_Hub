@@ -6,6 +6,7 @@ import { PageTitle } from "@/components/app/page-title";
 import { DoneNotice } from "@/components/form/done-notice";
 import { TextLink } from "@/components/form/text-link";
 import { RefundAnswer, RefundSentForm } from "@/components/payments/refund-actions";
+import { MascotPanel } from "@/components/app/mascot-panel";
 import { formatMoney } from "@/lib/format/money";
 import { getMatch } from "@/lib/matches/data";
 import type { Match } from "@/lib/matches/labels";
@@ -100,14 +101,14 @@ export default async function RefundsPage({ searchParams }: { searchParams: Sear
         </Region>
       )}
       {refunds.length === 0 && (
-        <div className="max-w-[40rem] space-y-3 border border-border bg-card p-5">
+        <MascotPanel pose="wave" data-testid="refunds-empty" className="max-w-[44rem]">
           <p className="font-display text-[1.5rem] leading-tight font-bold text-ink">Không có khoản hoàn tiền nào</p>
-          <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">
+          <p className="mt-2 text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">
             Tiền được hoàn khi kèo có phí bị hủy, khi người chơi rời kèo trước giờ chơi ít nhất 6 tiếng hoặc bị mời ra, khi tiền cọc được
             xác nhận sau lúc hết giờ giữ chỗ, hoặc khi Host nhận nhiều hơn số cần chuyển. Chỉ số tiền Host đã xác nhận nhận được mới được
             hoàn.
           </p>
-        </div>
+        </MascotPanel>
       )}
       <p>
         <TextLink href="/payments">Về trang Thanh toán</TextLink>

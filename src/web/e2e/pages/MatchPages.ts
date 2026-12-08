@@ -58,6 +58,19 @@ export class MatchesPage {
   emptyMessage(): Locator {
     return this.main().getByText(/^Không có kèo nào khớp bộ lọc này$|^Chưa có kèo nào sắp diễn ra$/);
   }
+
+  /** A listed match's filled level-ruler cells and its seats (decorative drawings: data attributes). */
+  rulerFilled(title: string): Locator {
+    return this.listedMatch(title).getByTestId("level-ruler").locator("[data-on]");
+  }
+
+  seats(title: string): Locator {
+    return this.listedMatch(title).getByTestId("seats").locator("i");
+  }
+
+  takenSeats(title: string): Locator {
+    return this.listedMatch(title).getByTestId("seats").locator("[data-taken]");
+  }
 }
 
 export class MatchDetailPage {
@@ -99,6 +112,16 @@ export class MatchDetailPage {
 
   text(content: string | RegExp): Locator {
     return this.page.getByRole("main").getByText(content);
+  }
+
+  /** The cells of the six-cell level ruler beside "Trình độ" that the match's range fills (decorative: CSS). */
+  levelRulerFilled(): Locator {
+    return this.page.getByTestId("match-facts").getByTestId("level-ruler").locator("[data-on]");
+  }
+
+  /** Tách in the join panel, by pose ("cheer" after a confirmed join, "wait" while the Host decides). */
+  mascot(pose?: "wave" | "cheer" | "wait"): Locator {
+    return this.joinPanel().locator(pose ? `[data-mascot="${pose}"]` : "[data-mascot]");
   }
 
   /** The joining panel (F6): what the player can do about this match, from the server's state. */

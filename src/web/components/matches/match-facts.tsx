@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatMatchTime } from "@/lib/format/datetime";
 import { formatMoney } from "@/lib/format/money";
 import { JOIN_MODE, levelRange, openSlots, feeText, type Match } from "@/lib/matches/labels";
+import { LevelRuler } from "@/components/players/level-insignia";
 import { FORMATS, labelOf, PLAY_STYLES } from "@/lib/players/labels";
 
 /*
@@ -41,7 +42,15 @@ export function MatchFacts({ match }: { match: Match }) {
         </>
       ),
     },
-    { term: "Trình độ", value: levelRange(match.minLevel, match.maxLevel) },
+    {
+      term: "Trình độ",
+      value: (
+        <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <LevelRuler min={match.minLevel} max={match.maxLevel} />
+          {levelRange(match.minLevel, match.maxLevel)}
+        </span>
+      ),
+    },
     {
       term: "Thể thức",
       value: `${labelOf(FORMATS, match.format)} · ${labelOf(PLAY_STYLES, match.style)}`,
