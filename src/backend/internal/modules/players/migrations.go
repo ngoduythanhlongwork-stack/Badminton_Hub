@@ -15,7 +15,7 @@ func Migrations() []migrations.Migration {
 		version int64
 		name    string
 		path    string
-	}{{3, "profiles", "migrations/0003_players_profiles.sql"}, {10, "trust_signals", "migrations/0010_trust_signals.sql"}}
+	}{{3, "profiles", "migrations/0003_players_profiles.sql"}, {10, "trust_signals", "migrations/0010_trust_signals.sql"}, {19, "badges_public", "migrations/0019_players_badges_public.sql"}}
 	result := make([]migrations.Migration, 0, len(files))
 	for _, file := range files {
 		contents, err := migrationSQL.ReadFile(file.path)

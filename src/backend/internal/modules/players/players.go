@@ -148,6 +148,9 @@ type Draft struct {
 	PlayStyles       []PlayStyle
 	UsualPeriods     []UsualPeriod
 	RegularArea      *string
+	// BadgesPublic is the one field a draft can leave out: nil keeps the
+	// current choice, so saving the profile never hides badges by accident.
+	BadgesPublic *bool
 }
 
 type OwnerProfile struct {
@@ -170,9 +173,11 @@ type OwnerProfile struct {
 	SkillFeedbackCount    int
 	LevelReviewSuggested  bool
 	MatchCount            int
-	CompletedAt           *time.Time
-	UpdatedAt             time.Time
-	Version               int64
+	// BadgesPublic lets other people see the player's earned badges (D-26).
+	BadgesPublic bool
+	CompletedAt  *time.Time
+	UpdatedAt    time.Time
+	Version      int64
 }
 
 // PublicProfile is the D-09 minimal social-proof projection. Preferences,
@@ -180,6 +185,7 @@ type OwnerProfile struct {
 type PublicProfile struct {
 	AccountID             string
 	DisplayName           string
+	Avatar                *string
 	SkillLevel            SkillLevel
 	Reliability           ReliabilityLabel
 	ReliabilityScore      *float64
@@ -240,6 +246,7 @@ func (s *Service) GetOwnerProfile(ctx context.Context, accountID string) (OwnerP
 	if errors.Is(err, ErrNotFound) {
 		return newProfile(accountID), nil
 	}
+	profile.AvatarURL = avatarPreset(profile.AvatarURL)
 	return profile, err
 }
 func (s *Service) SaveDraft(ctx context.Context, accountID string, draft Draft) (OwnerProfile, error) {
@@ -298,7 +305,7 @@ func (s *Service) GetPublicProfile(ctx context.Context, accountID string) (Publi
 	if profile.Status != OnboardingComplete {
 		return PublicProfile{}, ErrNotFound
 	}
-	return PublicProfile{AccountID: accountID, DisplayName: *profile.DisplayName, SkillLevel: *profile.SkillLevel, Reliability: profile.Reliability, ReliabilityScore: profile.ReliabilityScore, ReliabilitySampleSize: profile.ReliabilitySampleSize, MatchCount: profile.MatchCount}, nil
+	return PublicProfile{AccountID: accountID, DisplayName: *profile.DisplayName, Avatar: avatarPreset(profile.AvatarURL), SkillLevel: *profile.SkillLevel, Reliability: profile.Reliability, ReliabilityScore: profile.ReliabilityScore, ReliabilitySampleSize: profile.ReliabilitySampleSize, MatchCount: profile.MatchCount}, nil
 }
 
 func (s *Service) RecommendationProfile(ctx context.Context, accountID string) (RecommendationProfile, error) {
@@ -349,10 +356,16 @@ func applyDraft(profile *OwnerProfile, draft Draft) {
 	profile.Gender, profile.Experience, profile.SkillLevel = draft.Gender, draft.Experience, draft.SkillLevel
 	profile.PreferredFormats, profile.PlayStyles, profile.UsualPeriods = clone(draft.PreferredFormats), clone(draft.PlayStyles), clone(draft.UsualPeriods)
 	profile.RegularArea = cleanString(draft.RegularArea)
+	if draft.BadgesPublic != nil {
+		profile.BadgesPublic = *draft.BadgesPublic
+	}
 }
 func validateEntered(profile OwnerProfile) error {
 	if profile.DateOfBirth != nil && !profile.DateOfBirth.Valid() {
 		return fmt.Errorf("%w: invalid date of birth", ErrInvalidProfile)
+	}
+	if profile.AvatarURL != nil && !IsAvatarPreset(*profile.AvatarURL) {
+		return ErrInvalidAvatar
 	}
 	// Characters, not bytes: the database checks char_length, and Vietnamese diacritics take 2–3 bytes.
 	if profile.DisplayName != nil && utf8.RuneCountInString(*profile.DisplayName) > 100 || profile.RegularArea != nil && utf8.RuneCountInString(*profile.RegularArea) > 120 {

@@ -83,7 +83,7 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 		return r1Composition{}, err
 	}
 	return r1Composition{
-		routes: httpapi.R1Routes{Identity: identityService, Players: playerService, Venues: venueService, Matches: matchService, Payments: paymentService, Notifications: notificationService, Communication: communicationService, Moderation: moderationService, Recommendations: recommendationService, Measurement: measurement, Logger: logger, ClientIP: httpapi.NewClientIPResolver(cfg.TrustedProxies), CaseSubjects: caseSubjects{messages: communicationService, matches: matchService, users: playerService, payments: paymentService}},
+		routes: httpapi.R1Routes{Identity: identityService, Players: playerService, Venues: venueService, Matches: matchService, Payments: paymentService, Notifications: notificationService, Communication: communicationService, Moderation: moderationService, Recommendations: recommendationService, Measurement: measurement, Logger: logger, ClientIP: httpapi.NewClientIPResolver(cfg.TrustedProxies), CaseSubjects: caseSubjects{messages: communicationService, matches: matchService, users: playerService, payments: paymentService}, Badges: playBadges{history: matchService, profiles: playerService}},
 		handlers: map[string]outbox.Handler{
 			"identity.email":              emailHandler,
 			"matches.payment-required":    paymentService.PaymentRequiredHandler(),

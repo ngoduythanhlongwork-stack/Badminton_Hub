@@ -19,7 +19,13 @@ type APIError struct {
 }
 
 func WriteError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
-	writeJSONStatus(w, status, ErrorBody{Error: APIError{Code: code, Message: message, RequestID: RequestID(r.Context())}})
+	writeErrorDetails(w, r, status, code, message, nil)
+}
+
+// writeErrorDetails adds machine-readable details, such as the field a
+// validation error is about; nil details are omitted.
+func writeErrorDetails(w http.ResponseWriter, r *http.Request, status int, code, message string, details map[string]any) {
+	writeJSONStatus(w, status, ErrorBody{Error: APIError{Code: code, Message: message, RequestID: RequestID(r.Context()), Details: details}})
 }
 
 // DecodeJSON decodes one JSON value and maps syntax and bounded-body failures
