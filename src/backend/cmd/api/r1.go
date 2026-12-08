@@ -184,7 +184,9 @@ type matchSettlement struct{ matches matches.Service }
 
 func (adapter matchSettlement) ApplyTransferReport(ctx context.Context, playerID, participationID string, reportedAt time.Time) error {
 	_, err := adapter.matches.ApplyTransferReport(ctx, playerID, participationID, reportedAt)
-	if errors.Is(err, matches.ErrHoldExpired) {
+	// Neither outcome changes on a retry: an expired hold stays expired, and a
+	// participation without a hold (fee but no deposit) has nothing to extend.
+	if errors.Is(err, matches.ErrHoldExpired) || errors.Is(err, matches.ErrNoHold) {
 		return nil
 	}
 	return err

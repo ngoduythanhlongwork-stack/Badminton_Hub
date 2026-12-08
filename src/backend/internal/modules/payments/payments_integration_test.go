@@ -156,6 +156,146 @@ func TestLateDepositCreatesRefundAndNeverClaimsJoined(t *testing.T) {
 	}
 }
 
+// A Host has to find the transfers players say they sent before they can
+// acknowledge them. The list must show only reports where the caller is the
+// payee: a player must never see another player's reports through it, and one
+// Host must never see another Host's incoming money.
+func TestPayeeTransferReportsListOnlyTheCallersIncomingReports(t *testing.T) {
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	service, settlement := integrationService(t, now)
+	at := func(offset time.Duration) *Service {
+		other, err := NewService(service.pool, settlement, clock.Fixed{Time: now.Add(offset)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return other
+	}
+	const (
+		host          = "a1000000-0000-4000-8000-000000000001"
+		unrelatedHost = "a2000000-0000-4000-8000-000000000001"
+		player        = "a3000000-0000-4000-8000-000000000001"
+		secondPlayer  = "a4000000-0000-4000-8000-000000000001"
+		depositMatch  = "a5000000-0000-4000-8000-000000000001"
+		feeOnlyMatch  = "a6000000-0000-4000-8000-000000000001"
+		otherMatch    = "a7000000-0000-4000-8000-000000000001"
+	)
+	base := PaymentRequiredEvent{Currency: "VND", PaymentRecipient: "Host", PaymentInstructions: "Chuyển khoản", PolicyVersion: "MVP-2026-10-D15", InstructionVersion: 1, HoldExpiresAt: now.Add(30 * time.Minute), MatchStartAt: now.Add(4 * time.Hour), OccurredAt: now}
+	obligationFor := func(eventID, participationID, matchID, payer, payee string, fee, deposit int64, purpose string) Obligation {
+		t.Helper()
+		event := base
+		event.EventID, event.ParticipationID, event.MatchID, event.PayerID, event.PayeeID, event.FeeMinor, event.DepositMinor = eventID, participationID, matchID, payer, payee, fee, deposit
+		deliverPaymentRequired(t, service, event)
+		items, err := service.Obligations(ctx, payer, participationID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range items {
+			if item.Purpose == purpose {
+				return item
+			}
+		}
+		t.Fatalf("no %s obligation in %+v", purpose, items)
+		return Obligation{}
+	}
+	deposit := obligationFor("payee-list-1", "a8000000-0000-4000-8000-000000000001", depositMatch, player, host, 100_000, 30_000, "MATCH_DEPOSIT")
+	feeOnly := obligationFor("payee-list-2", "a8000000-0000-4000-8000-000000000002", feeOnlyMatch, secondPlayer, host, 50_000, 0, "MATCH_PAYMENT")
+	elsewhere := obligationFor("payee-list-3", "a8000000-0000-4000-8000-000000000003", otherMatch, player, unrelatedHost, 40_000, 0, "MATCH_PAYMENT")
+
+	first, err := at(0).ReportTransfer(ctx, ReportTransferRequest{ActorID: player, ObligationID: deposit.ID, IdempotencyKey: "payee-r1", AmountMinor: 30_000, ClaimedAt: now, Reference: "FT-P1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := at(time.Minute).ReportTransfer(ctx, ReportTransferRequest{ActorID: secondPlayer, ObligationID: feeOnly.ID, IdempotencyKey: "payee-r2", AmountMinor: 50_000, ClaimedAt: now, Reference: "FT-P2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	third, err := at(2*time.Minute).ReportTransfer(ctx, ReportTransferRequest{ActorID: player, ObligationID: elsewhere.ID, IdempotencyKey: "payee-r3", AmountMinor: 40_000, ClaimedAt: now, Reference: "FT-P3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := func(filter PayeeTransferReportFilter) []PayeeTransferReport {
+		t.Helper()
+		items, listErr := service.PayeeTransferReports(ctx, filter)
+		if listErr != nil {
+			t.Fatalf("filter=%+v error=%v", filter, listErr)
+		}
+		return items
+	}
+	ids := func(items []PayeeTransferReport) []string {
+		result := make([]string, len(items))
+		for i, item := range items {
+			result[i] = item.ID
+		}
+		return result
+	}
+	same := func(got []PayeeTransferReport, want ...string) bool {
+		gotIDs := ids(got)
+		if len(gotIDs) != len(want) {
+			return false
+		}
+		for i := range want {
+			if gotIDs[i] != want[i] {
+				return false
+			}
+		}
+		return true
+	}
+
+	hostItems := list(PayeeTransferReportFilter{ActorID: host})
+	if !same(hostItems, second.ID, first.ID) {
+		t.Fatalf("host default list=%v, want newest first [%s %s]", ids(hostItems), second.ID, first.ID)
+	}
+	got := hostItems[0]
+	if got.ObligationID != feeOnly.ID || got.ParticipationID != feeOnly.ParticipationID || got.MatchID != feeOnlyMatch || got.PayerID != secondPlayer || got.Purpose != "MATCH_PAYMENT" || got.ObligationAmountMinor != 50_000 || got.Currency != "VND" || got.AmountMinor != 50_000 || got.Reference != "FT-P2" || got.Status != "SUBMITTED" {
+		t.Fatalf("host item=%+v", got)
+	}
+	if items := list(PayeeTransferReportFilter{ActorID: player}); len(items) != 0 {
+		t.Fatalf("payer saw incoming reports %v", ids(items))
+	}
+	if items := list(PayeeTransferReportFilter{ActorID: unrelatedHost}); !same(items, third.ID) {
+		t.Fatalf("unrelated host list=%v, want only its own report %s", ids(items), third.ID)
+	}
+	if items := list(PayeeTransferReportFilter{ActorID: host, MatchID: depositMatch}); !same(items, first.ID) {
+		t.Fatalf("match filter=%v, want [%s]", ids(items), first.ID)
+	}
+	if items := list(PayeeTransferReportFilter{ActorID: host, MatchID: otherMatch}); len(items) != 0 {
+		t.Fatalf("another Host's match leaked %v", ids(items))
+	}
+	if items := list(PayeeTransferReportFilter{ActorID: host, Limit: 1}); !same(items, second.ID) {
+		t.Fatalf("limit=1 list=%v", ids(items))
+	}
+
+	if _, err = service.Acknowledge(ctx, AcknowledgeRequest{ActorID: host, ReportID: first.ID, IdempotencyKey: "payee-ack", AmountReceivedMinor: 30_000}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.MarkNotFound(ctx, host, second.ID, "payee-nf", "Không thấy giao dịch"); err != nil {
+		t.Fatal(err)
+	}
+	if items := list(PayeeTransferReportFilter{ActorID: host}); len(items) != 0 {
+		t.Fatalf("resolved reports stayed in the default (SUBMITTED) list: %v", ids(items))
+	}
+	if items := list(PayeeTransferReportFilter{ActorID: host, Status: "ACKNOWLEDGED"}); !same(items, first.ID) || items[0].Status != "ACKNOWLEDGED" {
+		t.Fatalf("acknowledged list=%+v", items)
+	}
+	if items := list(PayeeTransferReportFilter{ActorID: host, Status: "NOT_FOUND"}); !same(items, second.ID) || items[0].ResolutionReason != "Không thấy giao dịch" {
+		t.Fatalf("not-found list=%+v", items)
+	}
+
+	for _, bad := range []PayeeTransferReportFilter{
+		{ActorID: host, Status: "PAID"},
+		{ActorID: host, Status: "submitted"},
+		{ActorID: host, MatchID: "not-a-uuid"},
+		{ActorID: host, Limit: -1},
+		{ActorID: host, Limit: 101},
+		{},
+	} {
+		if _, err = service.PayeeTransferReports(ctx, bad); !errors.Is(err, ErrInvalid) {
+			t.Errorf("filter=%+v error=%v, want ErrInvalid", bad, err)
+		}
+	}
+}
+
 func TestCancellationRefundRequiresPlayerConfirmation(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	service, _ := integrationService(t, now)

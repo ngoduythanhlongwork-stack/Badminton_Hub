@@ -191,6 +191,10 @@ var (
 	ErrReviewNotAllowed      = errors.New("review is not allowed")
 )
 
+// ErrNoHold means the participation exists but never had a payment hold (a
+// match with a fee and no deposit joins at once), so there is nothing to extend.
+var ErrNoHold = errors.New("participation has no payment hold")
+
 type R2Repository interface {
 	ExtendHold(context.Context, string, string, time.Time) (Participation, error)
 	ConfirmPayment(context.Context, string, string, time.Time) (Participation, error)

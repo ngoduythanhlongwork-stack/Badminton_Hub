@@ -73,6 +73,10 @@ export function MatchFacts({ match }: { match: Match }) {
                 : `Cọc ${formatMoney(match.depositMinor, match.currency)}.`}
             </span>
           )}
+          {/* A fee without a deposit: the place is taken at once and the money goes to the Host before the start (F8 shape). */}
+          {match.feeMinor > 0 && match.depositMinor === 0 && (
+            <span className="block text-sm text-ink-muted">Không cần cọc. Chuyển phí cho Host trước giờ chơi.</span>
+          )}
         </>
       ),
     },

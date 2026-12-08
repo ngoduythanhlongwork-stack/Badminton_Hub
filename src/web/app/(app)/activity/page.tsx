@@ -65,6 +65,12 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
           ))}
         </ul>
       </nav>
+      {/* Paid matches (F8): money owed, transfers to confirm and refunds each have a page; the header has no room for them. */}
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.9375rem] text-ink-muted">
+        <span>Kèo có phí:</span>
+        <TextLink href="/payments">Thanh toán</TextLink>
+        <TextLink href="/refunds">Hoàn tiền</TextLink>
+      </p>
 
       <section aria-labelledby="activity-heading" className="space-y-3">
         <h2 id="activity-heading" className="sr-only">

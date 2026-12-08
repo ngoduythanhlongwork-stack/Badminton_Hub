@@ -30,6 +30,7 @@ export function ReasonToggle({
   action,
   fields,
   withReason = true,
+  textLabel = "Lý do gửi người chơi",
   onOpenChange,
   children,
 }: {
@@ -47,6 +48,8 @@ export function ReasonToggle({
   fields: Record<string, string>;
   /** A draft needs no reason from the Host: nobody will read it. */
   withReason?: boolean;
+  /** The label of the "Lý do khác" text box: who will read it. */
+  textLabel?: string;
   /** Told when the panel opens or closes, so the commands beside it can step aside. */
   onOpenChange?: (open: boolean) => void;
   /** What happens, said before the reason. */
@@ -94,6 +97,7 @@ export function ReasonToggle({
       action={action}
       fields={fields}
       withReason={withReason}
+      textLabel={textLabel}
       onClose={() => setOpen(false)}
     >
       {children}
@@ -112,6 +116,7 @@ function ReasonForm({
   action,
   fields,
   withReason,
+  textLabel,
   onClose,
   children,
 }: {
@@ -125,6 +130,7 @@ function ReasonForm({
   action: Action;
   fields: Record<string, string>;
   withReason: boolean;
+  textLabel: string;
   onClose: () => void;
   children?: ReactNode;
 }) {
@@ -178,7 +184,7 @@ function ReasonForm({
             {choice === OTHER_REASON && (
               <div className="space-y-1.5">
                 <label htmlFor={textId} className="block text-[0.9375rem] font-semibold text-ink">
-                  Lý do gửi người chơi
+                  {textLabel}
                 </label>
                 <textarea
                   id={textId}

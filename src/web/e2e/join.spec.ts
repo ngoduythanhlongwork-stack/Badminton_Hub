@@ -6,7 +6,7 @@
  *               TC3  Negative — Two players race for the last place: one joins, the other sees "Kèo đã đủ người"
  *               TC4  Positive — A match the Host approves: "Xin tham gia" → "Đang chờ Host duyệt", listed under "Sắp tới"
  *               TC5  Negative — An instant match outside the player's level explains why and offers no button
- *               TC6  Positive — A paid match shows its fee and says joining it on the web comes later; no button
+ *               TC6  Positive — A paid match without a deposit shows its fee and when to pay it before the button (F8)
  *               TC7  Positive — A guest gets "Đăng nhập để tham gia", which comes back to the match
  *
  *   Cancel      TC8  Positive — Cancelling shows the 6-hour rule, takes a reason, frees the place and moves the match to "Lịch sử"
@@ -158,7 +158,7 @@ test.describe("Joining a match", () => {
     await expect(detail.joinButton()).toHaveCount(0);
   });
 
-  test("TC6 — Positive: a paid match shows its fee and offers no button yet", async ({ page }) => {
+  test("TC6 — Positive: a paid match without a deposit shows its fee and when to pay it, then the button", async ({ page }) => {
     const { match } = await freeMatch(page, { feeMinor: 80000 });
     const player = await createPlayer(page, "Hồ Thanh Tâm");
     await login(page, player.email, player.password);
@@ -166,8 +166,8 @@ test.describe("Joining a match", () => {
     const detail = new MatchDetailPage(page);
     await detail.goto(match.id);
     await expect(detail.joinPanel()).toContainText("80.000");
-    await expect(detail.joinPanel()).toContainText("Chưa thể tham gia kèo có phí trên web");
-    await expect(detail.joinButton()).toHaveCount(0);
+    await expect(detail.joinPanel()).toContainText("trước giờ chơi");
+    await expect(detail.joinButton()).toHaveText("Tham gia");
   });
 
   test("TC7 — Positive: a guest is asked to log in and comes back to the match", async ({ page }) => {

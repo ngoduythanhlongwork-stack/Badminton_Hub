@@ -658,7 +658,7 @@ func (routes R1Routes) createMatch(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSONStatus(w, http.StatusCreated, matchResponse(match))
+	writeJSONStatus(w, http.StatusCreated, matchResponseFor(match, principal.AccountID))
 }
 
 func (routes R1Routes) updateMatch(w http.ResponseWriter, r *http.Request) {
@@ -672,7 +672,7 @@ func (routes R1Routes) updateMatch(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponse(match))
+	writeJSON(w, matchResponseFor(match, principal.AccountID))
 }
 
 func (routes R1Routes) publishMatch(w http.ResponseWriter, r *http.Request) {
@@ -682,7 +682,7 @@ func (routes R1Routes) publishMatch(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponse(match))
+	writeJSON(w, matchResponseFor(match, principal.AccountID))
 }
 
 func (routes R1Routes) joinMatch(w http.ResponseWriter, r *http.Request) {
@@ -775,11 +775,22 @@ func (routes R1Routes) matchDetail(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponse(match))
+	writeJSON(w, matchResponseFor(match, viewerID))
 }
 
 func matchResponse(match matches.Match) map[string]any {
 	return map[string]any{"id": match.ID, "hostId": match.HostID, "title": match.Title, "description": match.Description, "format": match.Format, "style": match.Style, "rules": match.Rules, "venue": map[string]any{"id": match.Venue.ID, "name": match.Venue.Name, "address": match.Venue.Address, "area": match.Venue.Area, "timeZone": match.Venue.TimeZone, "court": match.Venue.Court}, "startAt": match.StartAt, "endAt": match.EndAt, "minLevel": match.MinLevel, "maxLevel": match.MaxLevel, "capacity": match.Capacity, "occupied": match.Occupied, "feeMinor": match.FeeMinor, "depositMinor": match.DepositMinor, "currency": match.Currency, "joinMode": match.JoinMode, "hostPlays": match.HostPlays, "cancellationPolicyVersion": match.CancellationPolicyVersion, "courtAttestation": map[string]any{"source": "HOST", "attested": match.CourtAttested, "attestedAt": match.CourtAttestedAt, "bookingGuaranteed": false}, "status": match.Status, "updatedAt": match.UpdatedAt}
+}
+
+// matchResponseFor renders a match for one viewer. The payment instruction
+// names the Host's account, so only the Host gets it here; players read it from
+// their own obligations, and lists (matchResponse) never carry it.
+func matchResponseFor(match matches.Match, viewerID string) map[string]any {
+	response := matchResponse(match)
+	if viewerID != "" && viewerID == match.HostID && (match.PaymentRecipient != "" || match.PaymentInstructions != "") {
+		response["paymentInstruction"] = map[string]any{"recipient": match.PaymentRecipient, "instructions": match.PaymentInstructions, "version": match.PaymentInstructionVersion}
+	}
+	return response
 }
 
 func participationResponse(participation matches.Participation) map[string]any {
