@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import path from "node:path";
 import { test, type Page } from "@playwright/test";
 import { createPlayer, PROFILE } from "./accounts";
 
@@ -308,4 +310,52 @@ export async function acknowledgeAs(page: Page, host: Account, reportId: string,
     data: { amountReceivedMinor: amountMinor },
   });
   if (!response.ok()) throw new Error(`acknowledge returned ${response.status()}: ${await response.text()}`);
+}
+
+/* Trust and play (plan F9): room messages, attendance and completion, made through the API. */
+
+/** Posts one room message as `sender`, with its own idempotency key. */
+export async function sendMessageAs(page: Page, sender: Account, matchId: string, body: string): Promise<{ id: string }> {
+  return ok(
+    await page.request.post(`${API_URL}/api/v1/matches/${matchId}/room/messages`, {
+      headers: { authorization: `Bearer ${sender.accessToken}`, "idempotency-key": crypto.randomUUID() },
+      data: { body },
+    }),
+    "send room message",
+  );
+}
+
+/** The Host records a player as present (CHECKED_IN) or absent (NO_SHOW). */
+export async function recordAttendanceAs(
+  page: Page,
+  host: Account,
+  matchId: string,
+  participationId: string,
+  status: "CHECKED_IN" | "NO_SHOW",
+): Promise<void> {
+  await ok(
+    await page.request.post(`${API_URL}/api/v1/matches/${matchId}/participants/${participationId}/attendance`, {
+      headers: { authorization: `Bearer ${host.accessToken}`, "idempotency-key": crypto.randomUUID() },
+      data: { status },
+    }),
+    "record attendance",
+  );
+}
+
+/**
+ * Makes a match finished now: `go run ./cmd/e2e-fixture complete-match`, which moves its times back
+ * past the 24-hour completion line and runs the API's own completion. Reviews open only on a completed
+ * match, which no test can wait a day for. Needs DATABASE_URL, like the admin bootstrap.
+ */
+export function completeMatch(matchId: string): void {
+  if (!process.env.DATABASE_URL) throw new Error("Completing a match needs DATABASE_URL (the API's own value); see src/web/README.md.");
+  // CI builds the tool once (E2E_FIXTURE_BIN): ten workers compiling it at once would eat the test timeout.
+  const bin = process.env.E2E_FIXTURE_BIN;
+  const [command, args] = bin ? [bin, ["complete-match", matchId]] : ["go", ["run", "./cmd/e2e-fixture", "complete-match", matchId]];
+  const run = spawnSync(command, args, {
+    cwd: path.resolve(__dirname, "../../../backend"),
+    env: { ...process.env, E2E_FIXTURES: "1" },
+    encoding: "utf8",
+  });
+  if (run.status !== 0) throw new Error(`e2e-fixture complete-match failed: ${run.stderr.trim()}`);
 }

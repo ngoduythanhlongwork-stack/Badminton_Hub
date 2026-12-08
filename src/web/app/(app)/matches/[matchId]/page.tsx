@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, CircleX, ShieldAlert } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, CircleX, ClipboardCheck, MessagesSquare, ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +9,7 @@ import { formatMoney } from "@/lib/format/money";
 import { buttonVariants } from "@/components/ui/button";
 import { MatchStatusBadge } from "@/components/matches/match-status";
 import { PlayerSummary } from "@/components/players/player-summary";
+import { ReportToggle } from "@/components/trust/report-toggle";
 import { formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import { getMatch } from "@/lib/matches/data";
 import { matchesHref } from "@/lib/matches/filters";
@@ -16,7 +17,8 @@ import { feeText, levelRank, openSlots, type MatchStatus } from "@/lib/matches/l
 import { getMyParticipation } from "@/lib/participations/data";
 import type { Participation } from "@/lib/participations/join-state";
 import { getLedger } from "@/lib/payments/data";
-import { totals } from "@/lib/payments/payments";
+import { atTime, totals } from "@/lib/payments/payments";
+import { getReviewEligibility } from "@/lib/trust/data";
 import { isLateCancel, JOIN_PANEL_ID, joinState, type Viewer } from "@/lib/participations/join-state";
 import { cn } from "@/lib/utils";
 import { getMe, getOwnProfile, getPublicPlayer } from "@/lib/players/current";
@@ -59,6 +61,18 @@ export default async function MatchPage({ params }: { params: Params }) {
   const owes = join.kind === "awaiting_payment" || (join.kind === "joined" && money !== null && money.left > 0);
   // The status note already explains a cancelled or finished match; the panel adds nothing there.
   const showJoin = !(join.kind === "cancelled_match" || (join.kind === "closed" && note));
+  const inRoom = participation !== null && IN_ROOM.has(participation.status);
+  // Driven by what the API will accept, so the strip never offers a review that is closed or done (critique F8).
+  const eligibility = participation?.status === "COMPLETED" ? await getReviewEligibility(match.id).catch(() => null) : null;
+  const toReview = eligibility?.reviewable ? eligibility.targets.filter((target) => !target.reviewed).length : 0;
+  const canReview = toReview > 0;
+  const roomLine = canReview
+    ? `Còn ${toReview} người bạn chưa đánh giá${eligibility?.closesAt ? `, đến ${atTime(eligibility.closesAt, match.venue.timeZone, now)}` : ""}.`
+    : participation?.status === "NO_SHOW" || participation?.status === "UNKNOWN"
+      ? "Bạn không được ghi có mặt ở kèo này."
+      : participation?.status === "COMPLETED"
+        ? "Kèo đã xong."
+        : "Phòng chat: nói chuyện với Host và người cùng kèo.";
 
   return (
     <div className="space-y-8">
@@ -99,13 +113,47 @@ export default async function MatchPage({ params }: { params: Params }) {
         // The Host's own match: their work is on its management page, said first on every screen size (critique F5).
         <div className="flex max-w-[48rem] flex-col gap-3 border-2 border-ink bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="min-w-0 text-[0.9375rem] font-semibold text-ink">Bạn tổ chức kèo này.</p>
-          <Link
-            href={`/matches/${match.id}/manage`}
-            className={cn(buttonVariants({ variant: "court", size: "sm" }), "shrink-0 max-sm:w-full")}
-          >
-            Quản lý kèo
-            <ArrowRight aria-hidden="true" />
-          </Link>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Link
+              href={`/matches/${match.id}/room`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0 max-sm:w-full")}
+            >
+              <MessagesSquare aria-hidden="true" />
+              Phòng chat
+            </Link>
+            <Link
+              href={`/matches/${match.id}/manage`}
+              className={cn(buttonVariants({ variant: "court", size: "sm" }), "shrink-0 max-sm:w-full")}
+            >
+              Quản lý kèo
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {(inRoom || canReview) && (
+        // The players in it talk in the room; once the match is recorded as played, those present review it (F9).
+        <div className="flex max-w-[48rem] flex-col gap-3 border-2 border-ink bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 text-[0.9375rem] font-semibold text-ink">{roomLine}</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Link
+              href={`/matches/${match.id}/room`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0 max-sm:w-full")}
+            >
+              <MessagesSquare aria-hidden="true" />
+              Phòng chat
+            </Link>
+            {canReview && (
+              <Link
+                href={`/matches/${match.id}/review`}
+                className={cn(buttonVariants({ variant: "court", size: "sm" }), "shrink-0 max-sm:w-full")}
+              >
+                <ClipboardCheck aria-hidden="true" />
+                Đánh giá kèo
+              </Link>
+            )}
+          </div>
         </div>
       )}
 
@@ -210,9 +258,28 @@ export default async function MatchPage({ params }: { params: Params }) {
           <TextLink href={matchesHref({}, { area: match.venue.area })}>Xem kèo khác ở {match.venue.area}</TextLink>
         </p>
       )}
+
+      {viewer.kind !== "guest" && join.kind !== "host" && (
+        <div className="max-w-[40rem] border-t border-border pt-4">
+          <ReportToggle
+            subjectType="MATCH"
+            subjectId={match.id}
+            targetActorId={match.hostId}
+            heading="Báo cáo kèo này?"
+            who="kèo này"
+            quiet
+          />
+        </div>
+      )}
     </div>
   );
 }
+
+/**
+ * Who reaches the room from here: anyone whose place in the match is or was real. The room itself
+ * decides how far back each one reads; someone who left reads up to when they left.
+ */
+const IN_ROOM = new Set<Participation["status"]>(["JOINED", "CHECKED_IN", "COMPLETED", "NO_SHOW", "UNKNOWN"]);
 
 /** Who is looking, for joining: a guest, a player who has not finished the profile, or a player with a level. */
 async function currentViewer(): Promise<Viewer> {

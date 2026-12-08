@@ -118,7 +118,9 @@ export class MatchFormPage {
   }
 
   async saveDraft(): Promise<void> {
-    await this.form().getByRole("button", { name: /^Lưu (nháp|thay đổi)$/ }).click();
+    await this.form()
+      .getByRole("button", { name: /^Lưu (nháp|thay đổi)$/ })
+      .click();
   }
 
   /** On a published match only description and capacity change. */
@@ -189,6 +191,18 @@ export class ManageMatchPage {
     return new TransferConfirmation(this.participant(name));
   }
 
+  /** Marks a player present or absent (F9); each row's buttons carry the player's name. */
+  async attendance(name: string, answer: "Có mặt" | "Vắng"): Promise<void> {
+    await this.participant(name)
+      .getByRole("button", { name: `${answer} ${name}`, exact: true })
+      .click();
+  }
+
+  /** The row's attendance line: "Có mặt", "Vắng", or when it opens. */
+  attendanceState(name: string): Locator {
+    return this.participant(name).getByTestId("attendance-state");
+  }
+
   /** What the row says about the player's money: "Đã báo chuyển …", "Đã nhận …". */
   payment(name: string): Locator {
     return this.participant(name).getByTestId("payment-state");
@@ -196,7 +210,9 @@ export class ManageMatchPage {
 
   async approve(name: string): Promise<void> {
     // Every row has the same buttons; each one's name carries its player ("Duyệt Vũ Minh Châu").
-    await this.participant(name).getByRole("button", { name: `Duyệt ${name}`, exact: true }).click();
+    await this.participant(name)
+      .getByRole("button", { name: `Duyệt ${name}`, exact: true })
+      .click();
   }
 
   /** "Từ chối" or "Mời ra", then a preset reason (or "Lý do khác" with text), then confirm. */

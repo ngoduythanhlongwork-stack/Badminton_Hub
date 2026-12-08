@@ -13,6 +13,7 @@ import (
 func (routes R1Routes) registerR3(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/matches/{matchID}/participants/{participationID}/attendance", routes.auth(http.HandlerFunc(routes.recordAttendance)))
 	mux.Handle("POST /api/v1/matches/{matchID}/reviews", routes.auth(http.HandlerFunc(routes.submitReview)))
+	mux.Handle("GET /api/v1/matches/{matchID}/reviews/mine", routes.auth(http.HandlerFunc(routes.myReviewEligibility)))
 	mux.Handle("POST /api/v1/admin/attendance/{participationID}/corrections", routes.auth(http.HandlerFunc(routes.correctAttendance)))
 	mux.Handle("POST /api/v1/admin/reviews/{reviewID}/corrections", routes.auth(http.HandlerFunc(routes.correctReview)))
 	mux.Handle("GET /api/v1/matches/{matchID}/room/messages", routes.auth(http.HandlerFunc(routes.listRoomMessages)))
@@ -332,6 +333,16 @@ func (routes R1Routes) submitReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSONStatus(w, http.StatusCreated, review)
+}
+
+func (routes R1Routes) myReviewEligibility(w http.ResponseWriter, r *http.Request) {
+	principal, _ := PrincipalFromContext(r.Context())
+	eligibility, err := routes.Matches.ReviewEligibility(r.Context(), principal.AccountID, r.PathValue("matchID"))
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	writeJSON(w, eligibility)
 }
 
 func (routes R1Routes) correctAttendance(w http.ResponseWriter, r *http.Request) {

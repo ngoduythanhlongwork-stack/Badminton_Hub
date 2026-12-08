@@ -884,6 +884,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/matches/{matchID}/reviews/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the caller can review this match, and whom
+         * @description Reviewable only when the match is COMPLETED, the seven-day window is open and the caller's latest participation is CHECKED_IN or COMPLETED. targets lists the other attended players and stays empty for a caller who did not attend.
+         */
+        get: operations["myReviewEligibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/attendance/{participationID}/corrections": {
         parameters: {
             query?: never;
@@ -1431,6 +1451,27 @@ export interface components {
             correctedAt?: string;
             /** Format: uuid */
             correctedBy?: string;
+        };
+        ReviewEligibility: {
+            /** Format: uuid */
+            matchId: string;
+            reviewable: boolean;
+            /**
+             * @description Why the match is not reviewable, in this precedence; null when reviewable.
+             * @enum {string|null}
+             */
+            reason: "NOT_ATTENDED" | "NOT_COMPLETED" | "WINDOW_CLOSED" | null;
+            /**
+             * Format: date-time
+             * @description completedAt plus seven days; null until the match is completed.
+             */
+            closesAt: string | null;
+            targets: components["schemas"]["ReviewTarget"][];
+        };
+        ReviewTarget: {
+            /** Format: uuid */
+            playerId: string;
+            reviewed: boolean;
         };
         PaymentInstruction: {
             recipient: string;
@@ -3870,6 +3911,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    myReviewEligibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matchID: components["parameters"]["matchID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEligibility"];
                 };
             };
             /** @description Error */

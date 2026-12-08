@@ -120,6 +120,28 @@ type Review struct {
 	CorrectedBy    string     `json:"correctedBy,omitempty"`
 }
 
+// Reasons a caller cannot review a match, in precedence order.
+const (
+	ReviewReasonNotAttended  = "NOT_ATTENDED"
+	ReviewReasonNotCompleted = "NOT_COMPLETED"
+	ReviewReasonWindowClosed = "WINDOW_CLOSED"
+)
+
+// ReviewEligibility is what the caller can review in one match. Targets stays
+// empty unless the caller attended, so the roster never leaks to non-attendees.
+type ReviewEligibility struct {
+	MatchID    string         `json:"matchId"`
+	Reviewable bool           `json:"reviewable"`
+	Reason     *string        `json:"reason"`
+	ClosesAt   *time.Time     `json:"closesAt"`
+	Targets    []ReviewTarget `json:"targets"`
+}
+
+type ReviewTarget struct {
+	PlayerID string `json:"playerId"`
+	Reviewed bool   `json:"reviewed"`
+}
+
 type TrustSignalEvent struct {
 	EventID, AccountID, SourceType, SourceID, MatchID, SkillDirection string
 	SourceRevision                                                    int
@@ -212,6 +234,7 @@ type R3Repository interface {
 	CorrectAttendance(context.Context, string, string, string, string, ParticipationStatus, string, time.Time) (Participation, error)
 	RoomAccess(context.Context, string, string, time.Time) (RoomAccess, error)
 	RecommendationCandidates(context.Context, string, time.Time, int) ([]RecommendationCandidate, error)
+	ReviewEligibility(context.Context, string, string, time.Time) (ReviewEligibility, error)
 }
 
 type RoomAccess struct {
@@ -511,6 +534,15 @@ func (s Service) SubmitReview(ctx context.Context, reviewer, matchID, targetPlay
 		return Review{}, ErrInvalid
 	}
 	return repo.SubmitReview(ctx, Review{MatchID: matchID, ReviewerID: reviewer, TargetPlayerID: targetPlayerID, MatchQuality: quality, HostRating: hostRating, Tags: nonNilTags(tags), SkillFeedback: feedback}, key, s.now().UTC())
+}
+
+// ReviewEligibility reports whether the caller can review the match now and which attended players they can review.
+func (s Service) ReviewEligibility(ctx context.Context, accountID, matchID string) (ReviewEligibility, error) {
+	repo, ok := s.repo.(R3Repository)
+	if !ok {
+		return ReviewEligibility{}, ErrInvalid
+	}
+	return repo.ReviewEligibility(ctx, accountID, matchID, s.now().UTC())
 }
 
 func (s Service) CorrectReview(ctx context.Context, admin, reviewID, caseID, key string, quality, hostRating int, tags []string, feedback, reason string) (Review, error) {
