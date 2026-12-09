@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect, unstable_rethrow } from "next/navigation";
+import { TrackView } from "@/components/analytics/track-view";
 import { FormStatus } from "@/components/form/form-message";
 import { TextLink } from "@/components/form/text-link";
 import { FilterPanel, TimeChips } from "@/components/matches/match-filters";
@@ -62,6 +63,8 @@ export default async function MatchesPage({ searchParams }: { searchParams: Sear
 
   return (
     <div className="space-y-8">
+      {/* Funnel (F11): each list a signed-in player looks at, keyed by its filters so a new search is a new view. */}
+      {signedIn && <TrackView key={matchesHref(filters, {})} eventType="SearchSubmitted" />}
       <div className="space-y-4">
         {params.onboarded === "1" && (
           <FormStatus>

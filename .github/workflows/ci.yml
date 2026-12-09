@@ -133,8 +133,9 @@ jobs:
           E2E_PORT: 3100
       - if: failure()
         run: cat "$RUNNER_TEMP/api.log" || true
+      # The HTML report of every E2E run (plan F11), passed or not, with traces of what failed.
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
           name: playwright-report
           path: src/web/playwright-report

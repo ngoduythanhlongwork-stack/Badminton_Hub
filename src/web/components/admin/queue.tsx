@@ -19,8 +19,12 @@ function href(base: string, params: Record<string, string>): string {
 }
 
 export function FilterNav<T extends string>({ base, filters, current }: { base: string; filters: Filter<T>[]; current: T | "" }) {
+  // py-1.5: room for the 3px focus ring at 3px offset, which a scrolling row would clip.
   return (
-    <nav aria-label="Lọc theo trạng thái" className="-mx-4 overflow-x-auto px-4 pb-1 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
+    <nav
+      aria-label="Lọc theo trạng thái"
+      className="-mx-4 overflow-x-auto px-4 py-1.5 sm:-mx-8 sm:px-8 lg:mx-0 lg:overflow-visible lg:px-0"
+    >
       <ul className="flex gap-1.5">
         {filters.map((filter) => {
           const active = filter.value === current;
@@ -29,12 +33,7 @@ export function FilterNav<T extends string>({ base, filters, current }: { base: 
               <Link
                 href={href(base, { status: filter.value || "all" })}
                 aria-current={active ? "page" : undefined}
-                className={cn(
-                  CHIP,
-                  active
-                    ? "bg-court text-court-ink [--focus:var(--shuttle)]"
-                    : "border border-input bg-card text-ink hover:border-ink-muted",
-                )}
+                className={cn(CHIP, active ? "bg-court text-court-ink" : "border border-input bg-card text-ink hover:border-ink-muted")}
               >
                 {filter.label}
               </Link>

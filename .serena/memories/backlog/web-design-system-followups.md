@@ -25,4 +25,8 @@ Delete an item when done; delete this file when empty.
   - F27: the venue price field has no "= 120.000 ₫" echo.
   - F34: no preset reasons for decisions or rejections.
   - B8: the venue form focuses the first invalid field only, with no count.
+- F11 audits, deferred (2026-12-09; fixed in F11: admin focus ring on the current chip, chip-row focus clipping, the full-match note inside the `<ul>`, the room composer covering focus at short heights, the venue CTA overflowing at 360px, a bad `/venues` cursor giving 500):
+  - Host/Admin: required fields are not marked; the manage page loads in a waterfall; the panel question is a `<p>`, not a heading; the "Đã rời" group has no heading; the time-zone note is not tied to its field; the metrics scroller is not focusable.
+  - Player: `/profile/edit` and `/settings` FormStatus does not take focus; the review form shows its error at the top while focus stays at the bottom; copying the account id fails silently; the settings switch loses focus on toggle.
+  - Public: `getVenueAreas` cost (above) and the "Cách 1,5 km" landing conflict (above) were raised again.
 - Joining/creating a match while the profile is incomplete must send the player to `/onboarding?next=…` (plan F4 rule; the buttons arrive in F5/F6). `onboardingUrl(step, next)` in `lib/players/profile.ts` builds it.

@@ -31,7 +31,7 @@ export function AdminNav({ sections }: { sections: AdminSection[] }) {
   return (
     <nav
       aria-label="Quản trị"
-      className="max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 max-lg:pb-1 max-sm:-mx-4 sm:max-lg:-mx-8 sm:max-lg:px-8"
+      className="max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 max-lg:py-1.5 max-sm:-mx-4 sm:max-lg:-mx-8 sm:max-lg:px-8"
     >
       <ul className="flex gap-1.5 lg:flex-col lg:gap-0 lg:border lg:border-border lg:bg-card">
         {links.map(({ href, label, icon: Icon }) => {
@@ -44,7 +44,7 @@ export function AdminNav({ sections }: { sections: AdminSection[] }) {
                 className={cn(
                   "flex min-h-11 items-center gap-2.5 px-3 text-[0.9375rem] font-semibold whitespace-nowrap lg:min-h-12 lg:px-4",
                   current
-                    ? "bg-court text-court-ink [--focus:var(--shuttle)]"
+                    ? "bg-court text-court-ink"
                     : "border border-input bg-card text-ink hover:border-ink-muted lg:border-0 lg:hover:bg-floor",
                 )}
               >

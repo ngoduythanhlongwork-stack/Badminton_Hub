@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
@@ -89,7 +90,14 @@ export default async function VenuePage({ params }: { params: Params }) {
         ))}
       </dl>
       {venue.area && (
-        <Link href={matchesHref({}, { area: venue.area })} className={buttonVariants({ variant: "court" })}>
+        <Link
+          href={matchesHref({}, { area: venue.area })}
+          // A long area name wraps instead of pushing the page sideways at 360px.
+          className={cn(
+            buttonVariants({ variant: "court" }),
+            "h-auto min-h-11 max-w-full py-2.5 whitespace-normal [overflow-wrap:anywhere]",
+          )}
+        >
           Xem kèo ở {venue.area}
           <ArrowRight aria-hidden="true" />
         </Link>

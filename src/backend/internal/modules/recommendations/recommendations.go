@@ -433,10 +433,10 @@ func (m *Measurement) ApplyRetention(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback(context.Background())
-	if _, err = tx.Exec(ctx, `DELETE FROM recommendations.exposures WHERE exposed_at < $1-interval '90 days'`, now); err != nil {
+	if _, err = tx.Exec(ctx, `DELETE FROM recommendations.exposures WHERE exposed_at < $1::timestamptz-interval '90 days'`, now); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, `DELETE FROM recommendations.analytics_events WHERE occurred_at < $1-interval '13 months'`, now); err != nil {
+	if _, err = tx.Exec(ctx, `DELETE FROM recommendations.analytics_events WHERE occurred_at < $1::timestamptz-interval '13 months'`, now); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

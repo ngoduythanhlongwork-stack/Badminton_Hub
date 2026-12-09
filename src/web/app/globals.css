@@ -121,6 +121,15 @@
     outline: 3px solid var(--focus);
     outline-offset: 3px;
   }
+  /* The match room's composer sticks to the bottom of a tall screen: keep a focused message out from under it (WCAG 2.4.11). */
+  html:has([data-room-composer]) {
+    scroll-padding-bottom: 13rem;
+  }
+  @media (max-height: 32rem) {
+    html:has([data-room-composer]) {
+      scroll-padding-bottom: 0;
+    }
+  }
   a {
     text-underline-offset: 0.2em;
   }
