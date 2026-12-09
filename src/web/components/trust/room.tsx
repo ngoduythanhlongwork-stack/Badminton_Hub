@@ -326,7 +326,8 @@ function Composer({
         submit();
       }}
       noValidate
-      className="sticky bottom-0 group-has-[[data-report-panel]]/room:static -mx-4 space-y-2 border-t-2 border-ink bg-floor px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0"
+      data-room-composer
+      className="sticky bottom-0 group-has-[[data-report-panel]]/room:static [@media(max-height:32rem)]:static -mx-4 space-y-2 border-t-2 border-ink bg-floor px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0"
     >
       <label htmlFor={id} className="block text-[0.9375rem] font-semibold text-ink">
         Tin nhắn

@@ -658,12 +658,24 @@ Helper Admin: `e2e/support/admin.ts` → `createAdmin(): Promise<Session>` đăn
 - Consumes: `POST /analytics/events`.
 - Produces: `track(event: AnalyticsEvent): void` gửi qua Server Action; tên sự kiện lấy từ schema OpenAPI, không tự đặt.
 
-- [ ] **Step 1: Viết `e2e/journey.spec.ts` (fail)** — một kịch bản xuyên suốt hai người dùng: Host tạo kèo có phí → người chơi tìm thấy, tham gia, báo chuyển khoản → Host xác nhận → sau giờ chơi Host điểm danh → người chơi đánh giá → kèo tương tự của Host xuất hiện trong gợi ý của người chơi.
-- [ ] **Step 2: PWA** — manifest đủ `name`, `short_name`, `theme_color` theo token, icon 192/512 và maskable; cài được trên Android Chrome. Không cache dữ liệu đã đăng nhập bằng service worker.
-- [ ] **Step 3: Gắn sự kiện funnel** tại các điểm: xem danh sách, xem chi tiết, bấm tham gia, tham gia thành công, đánh giá.
-- [ ] **Step 4: Rà toàn bộ** — `/impeccable audit` cho từng nhóm route, không còn P0/P1; `npx impeccable detect app` sạch; Lighthouse mobile cho `/`, `/matches`, `/matches/[matchId]`: Performance ≥ 85, Accessibility ≥ 95.
-- [ ] **Step 5: CI** — job `e2e`: `docker compose -f infra/compose.yaml up -d --wait`, chạy migrate và API (với `TRUSTED_PROXY_CIDRS=127.0.0.0/8` và `EMAIL_DELIVERY=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025` để email vào Mailpit), `npm run build && npm run e2e`; lưu báo cáo Playwright làm artifact.
-- [ ] **Step 6: Commit** — `git commit -am "feat(web): add PWA metadata, funnel analytics and end-to-end CI gate"`
+- [x] **Step 1: Viết `e2e/journey.spec.ts` (fail)** — một kịch bản xuyên suốt hai người dùng: Host tạo kèo có phí → người chơi tìm thấy, tham gia, báo chuyển khoản → Host xác nhận → sau giờ chơi Host điểm danh → người chơi đánh giá → kèo tương tự của Host xuất hiện trong gợi ý của người chơi.
+- [x] **Step 2: PWA** — manifest đủ `name`, `short_name`, `theme_color` theo token, icon 192/512 và maskable; cài được trên Android Chrome. Không cache dữ liệu đã đăng nhập bằng service worker.
+- [x] **Step 3: Gắn sự kiện funnel** tại các điểm: xem danh sách, xem chi tiết, bấm tham gia, tham gia thành công, đánh giá.
+- [x] **Step 4: Rà toàn bộ** — `/impeccable audit` cho từng nhóm route, không còn P0/P1; `npx impeccable detect app` sạch; Lighthouse mobile cho `/`, `/matches`, `/matches/[matchId]`: Performance ≥ 85, Accessibility ≥ 95.
+- [x] **Step 5: CI** — job `e2e`: `docker compose -f infra/compose.yaml up -d --wait`, chạy migrate và API (với `TRUSTED_PROXY_CIDRS=127.0.0.0/8` và `EMAIL_DELIVERY=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025` để email vào Mailpit), `npm run build && npm run e2e`; lưu báo cáo Playwright làm artifact.
+- [x] **Step 6: Commit** — `git commit -am "feat(web): add PWA metadata, funnel analytics and end-to-end CI gate"`
+
+**Lệch so với kế hoạch (2026-12-09):**
+- Sự kiện xem (`SearchSubmitted`, `MatchDetailViewed`) đi qua route handler `POST /api/bff/analytics`, không qua Server Action: trong Next 16, Server Action đặt cookie làm trang hiện tại render lại. `JoinStarted` được ghi trong Server Action tham gia (vốn đã render lại), dùng Idempotency-Key của lượt tham gia làm `clientEventId` để thử lại chỉ đếm một lần. File: `lib/analytics/events.ts`, `lib/analytics/track.ts`, `components/analytics/track-view.tsx` (thay cho `lib/analytics.ts`); `track()` trả `Promise<boolean>`.
+- API chỉ nhận ba loại sự kiện từ client. "Tham gia thành công" (`JoinConfirmed`) và "đánh giá" (`ReviewSubmitted`) do backend tự ghi (GL-07 BR01), web không gửi. Khách và Host xem kèo của chính mình không được tính.
+- Phiên tìm kiếm (D-24): cookie httpOnly `bh_search`, hết hạn sau 30 phút không hoạt động, tách khỏi iron-session. Xem chi tiết khi không có phiên dùng id riêng và không mở phiên.
+- `start_url` là `/matches`. Không có service worker. Thêm `apple-icon.png` và `icon.svg`.
+- Journey: kèo đầu tạo qua API (kèo bắt đầu sau 20 phút để điểm danh được; form không cho tạo kèo sát giờ); kèo thứ hai Host tạo qua form và kèo đó phải đứng đầu gợi ý với "Cùng khu vực". Thêm TC2 kiểm tra manifest, icon và không có service worker.
+- CI: job `e2e` đã có từ trước (dùng `services` thay cho compose `--wait`); F11 chỉ đổi để báo cáo Playwright luôn được lưu (`if: !cancelled()`).
+- Sửa kèm: `ApplyRetention` lỗi kiểu (`$1-interval` bị suy ra là interval) nên không xóa gì; ép `$1::timestamptz`, có test tích hợp.
+- Rà soát: audit Public 15/20 (0 P0/P1), Player 16/20 (1 P1 đã sửa: ô soạn tin che focus khi màn thấp), Host/Admin 16/20 (1 P1 đã sửa: vòng focus của chip đang chọn). P2/P3 còn lại ở Serena `backlog/web-design-system-followups`. Detector: mã nguồn sạch; URL chỉ còn gợi ý `repeating-stripes-gradient` ở dải lưới trên `/`, `/login`, `/register`, do DESIGN.md quy định nên giữ.
+- Lighthouse 12 mobile (máy local, giả lập throttling, một lần chạy): `/` 88/100, `/matches` 90/100, chi tiết kèo 89/100 (Performance/Accessibility).
+- E2E local: 147/150 với 5 worker. Ba bài còn lỗi (discovery TC8, journey TC1, admin TC3) do dữ liệu E2E tích tụ trong DB local (1285 kèo mở > cửa sổ 1000 ứng viên gợi ý; 54 đơn chờ đẩy dòng mới khỏi trang đầu), DB mới trên CI không gặp. Giới hạn cửa sổ ứng viên ghi ở `backlog/backend-pilot-hardening-followups`.
 
 ---
 

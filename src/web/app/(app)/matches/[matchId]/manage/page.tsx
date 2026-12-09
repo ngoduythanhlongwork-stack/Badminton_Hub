@@ -263,12 +263,17 @@ function Published({
       )}
 
       {groups.pending.length > 0 && (
-        <Group title="Chờ duyệt" count={groups.pending.length}>
-          {full && open && (
-            <p className="text-[0.9375rem] text-ink-muted">
-              Kèo đã đủ người. <TextLink href={edit}>Tăng số chỗ</TextLink> để duyệt thêm.
-            </p>
-          )}
+        <Group
+          title="Chờ duyệt"
+          count={groups.pending.length}
+          note={
+            full && open ? (
+              <>
+                Kèo đã đủ người. <TextLink href={edit}>Tăng số chỗ</TextLink> để duyệt thêm.
+              </>
+            ) : null
+          }
+        >
           {groups.pending.map((participant) => (
             <Row
               key={participant.id}
@@ -412,13 +417,14 @@ function Published({
   );
 }
 
-function Group({ title, count, note, children }: { title: string; count: number; note?: string | null; children: ReactNode }) {
+function Group({ title, count, note, children }: { title: string; count: number; note?: ReactNode; children: ReactNode }) {
   const id = `group-${title.replace(/\s+/g, "-")}`;
   return (
     <section aria-labelledby={id} className="max-w-[56rem] space-y-3">
       <h2 id={id} className="font-display text-[1.5rem] leading-none font-bold text-ink">
         {title} <span className="tabular-nums">({count})</span>
       </h2>
+      {/* Outside the list: a <ul> holds only its rows (axe "list"). */}
       {note && <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">{note}</p>}
       {count > 0 ? <ul className="space-y-2">{children}</ul> : children}
     </section>

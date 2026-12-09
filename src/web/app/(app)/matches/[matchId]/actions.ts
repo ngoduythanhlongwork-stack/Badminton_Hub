@@ -6,6 +6,7 @@ import { unwrap } from "@/lib/api/errors";
 import { field, invalid, type FormState } from "@/lib/actions/form";
 import { toActionError } from "@/lib/actions/result";
 import { isUuid } from "@/lib/ids";
+import { track } from "@/lib/analytics/track";
 import { cancelReason } from "@/lib/participations/join-state";
 
 /*
@@ -30,6 +31,9 @@ export async function joinMatch(_previous: FormState, formData: FormData): Promi
   const matchId = field(formData, "matchId");
   const key = field(formData, "key");
   if (!isUuid(matchId) || !usableKey(key)) return { ok: false, code: "validation_failed", message: RELOAD };
+  // Funnel (F11): the tap, keyed by the join's own Idempotency-Key so a retry is one event. Whether the
+  // player got in is recorded by the API from the outcome (JoinConfirmed), never from here.
+  const started = track({ eventType: "JoinStarted", matchId, clientEventId: key });
   try {
     unwrap(
       await (
@@ -44,6 +48,8 @@ export async function joinMatch(_previous: FormState, formData: FormData): Promi
     // The match may have filled or closed meanwhile: re-render so the panel shows what is true now.
     refresh(matchId);
     return toActionError(error);
+  } finally {
+    await started;
   }
 }
 

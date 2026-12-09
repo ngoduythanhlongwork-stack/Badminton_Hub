@@ -1,7 +1,9 @@
 import { MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { TextLink } from "@/components/form/text-link";
+import { ApiError } from "@/lib/api/errors";
 import { getVenueAreas } from "@/lib/players/current";
 import { searchVenues } from "@/lib/venues/data";
 import { venuePrice } from "@/lib/venues/labels";
@@ -29,7 +31,14 @@ export default async function VenuesPage({ searchParams }: { searchParams: Searc
   const params = await searchParams;
   const area = one(params.area);
   const cursor = one(params.cursor);
-  const [page, areas] = await Promise.all([searchVenues(area, cursor), getVenueAreas()]);
+  // A mangled link (an old cursor, a garbled area) is refused by the API: start the list over instead of an error page.
+  const [page, areas] = await Promise.all([
+    searchVenues(area, cursor).catch((error) => {
+      if (error instanceof ApiError && error.status === 400) redirect("/venues");
+      throw error;
+    }),
+    getVenueAreas(),
+  ]);
   const href = (patch: { area?: string; cursor?: string }) => {
     const search = new URLSearchParams(Object.entries(patch).filter((entry): entry is [string, string] => Boolean(entry[1])));
     return search.size ? `/venues?${search}` : "/venues";

@@ -2,6 +2,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, CircleX, ClipboardCheck, MessagesSqua
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { TrackView } from "@/components/analytics/track-view";
 import { TextLink } from "@/components/form/text-link";
 import { MatchFacts } from "@/components/matches/match-facts";
 import { JoinPanel, type PanelMoney } from "@/components/matches/join-panel";
@@ -77,6 +78,8 @@ export default async function MatchPage({ params }: { params: Params }) {
 
   return (
     <div className="space-y-8">
+      {/* Funnel (F11): a signed-in player's look at the match; the Host's own looks would skew detail -> join. */}
+      {viewer.kind !== "guest" && join.kind !== "host" && <TrackView key={match.id} eventType="MatchDetailViewed" matchId={match.id} />}
       <Link
         href="/matches"
         className="inline-flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold text-court underline-offset-4 hover:text-court-deep hover:underline"
