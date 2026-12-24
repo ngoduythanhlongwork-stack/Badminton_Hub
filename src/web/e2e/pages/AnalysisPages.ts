@@ -145,6 +145,29 @@ export class AnalysisResultPage {
     return this.detail().getByRole("listitem").filter({ hasText: title });
   }
 
+  /** The chosen player's shots, each a button that shows the shot on the court. */
+  shots(): Locator {
+    return this.page.getByTestId("shot-list").getByRole("button");
+  }
+
+  /** Said in place of the list: shots were never read for this clip, or none were found. */
+  shotsUnread(): Locator {
+    return this.page.getByTestId("shots-unread");
+  }
+
+  noShots(): Locator {
+    return this.page.getByTestId("shots-none");
+  }
+
+  /** The shots drawn on the court right now, and the shuttle in flight: decoration for the list, so found by attribute. */
+  courtFlights(): Locator {
+    return this.page.locator("[data-flight]");
+  }
+
+  courtShuttle(): Locator {
+    return this.page.locator("[data-shuttle]");
+  }
+
   shortClipNote(): Locator {
     return this.page.getByTestId("short-clip-note");
   }

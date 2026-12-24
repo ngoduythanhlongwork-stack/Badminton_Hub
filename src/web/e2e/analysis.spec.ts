@@ -13,6 +13,13 @@
  *                TC6  Boundary — A clip shorter than 30 seconds says its remarks lack grounds; a one-minute clip does not
  *                TC7  Positive — "Phát" moves the clock on and "Dừng" holds it
  *
+ *   Shots        TC17 Positive — A person's shots are counted and listed with the time, who each one reached and how far
+ *                               apart the two stood; someone with no shot read is told so
+ *                TC18 Positive — Choosing a shot stops the clock on it and draws its flight and the shuttle on the court;
+ *                               before the first shot the court shows neither
+ *                TC19 Boundary — A result made before shots were read says so and counts none; a clip in which no shot
+ *                               was found says that instead
+ *
  *   Keeping      TC8  Positive — A person's new name shows in the list, the heading and after a reload
  *                TC9  Positive — Deleting asks first ("Giữ lại" keeps it); "Xóa hẳn" removes it and returns to the empty list
  *                TC10 Negative — Another account in the same browser neither lists nor opens the analysis
@@ -30,8 +37,8 @@
  *
  * Analyses live in the browser's IndexedDB, so each test seeds its own there (`support/analysis.ts`) and the browser
  * context is thrown away afterwards: nothing is left behind. `fixtures/court.webm` is a four-second drawing of a
- * court made for these tests (no people in it). Finding real players in a real clip needs the 20 MB detector and is
- * checked by hand, not here. Needs the API (TRUSTED_PROXY_CIDRS=127.0.0.0/8) only to make the signed-in player.
+ * court made for these tests (no people in it). Finding real players and shots in a real clip needs the 20 MB
+ * detector and is checked by hand, not here. Needs the API (TRUSTED_PROXY_CIDRS=127.0.0.0/8) only to make the signed-in player.
  */
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -189,6 +196,79 @@ test.describe("Result", () => {
   });
 });
 
+test.describe("Shots", () => {
+  test("TC17 — Positive: a person's shots are counted and listed", async ({ page }) => {
+    const { player } = await signedIn(page);
+    const analysis = await seedAnalysis(page, doublesAnalysis(player.accountId));
+    const result = new AnalysisResultPage(page);
+    await result.goto(analysis.id);
+
+    // Người 1 is chosen to begin with, and no shot of theirs was read.
+    await expect(result.measure("Cú đánh nhận ra được")).toHaveText("0");
+    await expect(result.noShots()).toHaveText("Chưa nhận ra được cú đánh nào của Người 1.");
+    await expect(result.shots()).toHaveCount(0);
+
+    await result.choose("Người 3");
+    await expect(result.measure("Cú đánh nhận ra được")).toHaveText("2");
+    await expect(result.shots()).toHaveCount(2);
+    // Người 3 stands at (1.5, 9.0) and Người 2 at (4.5, 5.5): 4.6 m apart.
+    await expect(result.shots().first()).toContainText("0:02");
+    await expect(result.shots().first()).toContainText("tới Người 2");
+    await expect(result.shots().first()).toContainText("4,6 m");
+    await expect(result.shots().last()).toContainText("0:20");
+
+    // The shot that reaches the pacing player is measured to where they were when it arrived.
+    await result.choose("Người 4");
+    await expect(result.shots()).toHaveCount(1);
+    await expect(result.shots().first()).toContainText("tới Người 1");
+    await expect(result.shots().first()).toContainText("11,9 m");
+  });
+
+  test("TC18 — Positive: choosing a shot shows it on the court", async ({ page }) => {
+    const { player } = await signedIn(page);
+    const analysis = await seedAnalysis(page, doublesAnalysis(player.accountId));
+    const result = new AnalysisResultPage(page);
+    await result.goto(analysis.id);
+
+    await expect(result.courtTiles()).toHaveCount(4);
+    await expect(result.courtFlights()).toHaveCount(0);
+    await expect(result.courtShuttle()).toHaveCount(0);
+
+    await result.choose("Người 3");
+    await result.shots().last().click();
+    await expect(result.timeSlider()).toHaveAttribute("aria-valuetext", "0:20 trên 1:00");
+    await expect(result.playButton()).toHaveText("Phát");
+    await expect(result.courtFlights()).toHaveCount(1);
+    await expect(result.courtShuttle()).toHaveCount(1);
+
+    // Two shots a second apart: both flights are on the court, and one shuttle.
+    await result.choose("Người 2");
+    await result.shots().first().click();
+    await expect(result.timeSlider()).toHaveAttribute("aria-valuetext", "0:03 trên 1:00");
+    await expect(result.courtFlights()).toHaveCount(2);
+    await expect(result.courtShuttle()).toHaveCount(1);
+  });
+
+  test("TC19 — Boundary: a result without shots says why", async ({ page }) => {
+    const { player } = await signedIn(page);
+    const old = await seedAnalysis(page, doublesAnalysis(player.accountId, { title: "Trước khi có đường cầu", shots: undefined }));
+    const empty = await seedAnalysis(page, doublesAnalysis(player.accountId, { title: "Không thấy cú nào", shots: [] }));
+    const result = new AnalysisResultPage(page);
+
+    await result.goto(old.id);
+    await expect(result.title("Trước khi có đường cầu")).toBeVisible();
+    await expect(result.shotsUnread()).toContainText("Thử phân tích lại video");
+    await expect(result.measure("Cú đánh nhận ra được")).toHaveCount(0);
+    await expect(result.shots()).toHaveCount(0);
+
+    await result.goto(empty.id);
+    await expect(result.title("Không thấy cú nào")).toBeVisible();
+    await expect(result.noShots()).toHaveText("Không nhận ra được cú đánh nào trong video này.");
+    await expect(result.measure("Cú đánh nhận ra được")).toHaveText("0");
+    await expect(result.shotsUnread()).toHaveCount(0);
+  });
+});
+
 test.describe("Keeping", () => {
   test("TC8 — Positive: a person's new name is kept", async ({ page }) => {
     const { player } = await signedIn(page);
@@ -326,6 +406,10 @@ test.describe("Layout", () => {
     await result.goto(analysis.id);
     await expect(result.playerRows()).toHaveCount(4);
     await expectNoHorizontalOverflow(page);
+    // A shot row carries the long name of whoever the shot reached.
+    await result.choose("Người 3");
+    await expect(result.shots().first()).toContainText("Trần Lê Hoàng Minh Khôi");
+    await expectNoHorizontalOverflow(page);
   });
 
   test("TC13 — Positive: no serious or critical axe violations", async ({ page }) => {
@@ -345,5 +429,8 @@ test.describe("Layout", () => {
     await result.goto(analysis.id);
     await expect(result.playerRows()).toHaveCount(4);
     expect(await blockingA11yViolations(page), "result").toEqual([]);
+    await result.choose("Người 3");
+    await expect(result.shots()).toHaveCount(2);
+    expect(await blockingA11yViolations(page), "result with shots").toEqual([]);
   });
 });

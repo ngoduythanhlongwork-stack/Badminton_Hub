@@ -13,7 +13,8 @@ import { clock, defaultNames, MAX_DURATION, MIN_DURATION, packTracks, type Analy
 import { COURT_CORNERS, COURT_WIDTH, NET_Y, type Format, type Quad } from "@/lib/analysis/court";
 import { DetectorUnavailableError, loadDetector, type Detector } from "@/lib/analysis/detector";
 import { homography, isUsableQuad, project } from "@/lib/analysis/homography";
-import { readClip, type Progress } from "@/lib/analysis/pipeline";
+import { canReadShots, readClip, readShots, type Progress } from "@/lib/analysis/pipeline";
+import { packShots, type Shot } from "@/lib/analysis/shuttle";
 import { saveAnalysis } from "@/lib/analysis/store";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +72,9 @@ export function NewAnalysis({ owner }: { owner: string }) {
   const [corners, setCorners] = useState<Quad>(START_CORNERS);
   const [markTime, setMarkTime] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [phase, setPhase] = useState<"model" | "reading" | "saving">("model");
+  const [phase, setPhase] = useState<"model" | "reading" | "shots" | "saving">("model");
+  /** Shots need a second pass over the clip, in browsers that hand over played frames. */
+  const [passes, setPasses] = useState<1 | 2>(1);
   const [progress, setProgress] = useState<Progress | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -178,6 +181,7 @@ export function NewAnalysis({ owner }: { owner: string }) {
     setError(null);
     setProgress(null);
     setPhase("model");
+    setPasses(canReadShots() ? 2 : 1);
     setStep("read");
     let detector: Detector | null = null;
     try {
@@ -189,6 +193,24 @@ export function NewAnalysis({ owner }: { owner: string }) {
       if (reading.tracks.every((track) => track.seen === 0)) {
         backToMark("Không tìm thấy người chơi nào trong sân đã đánh dấu. Kiểm tra lại bốn góc sân rồi thử lại.");
         return;
+      }
+      let shots: Shot[] | null = null;
+      if (canReadShots()) {
+        setProgress({ done: 0, total: reading.duration, boxes: [], positions: [] });
+        setPhase("shots");
+        try {
+          shots = await readShots(element, {
+            format,
+            people: reading.people,
+            signal: controller.signal,
+            onProgress: (done, total) => setProgress({ done, total, boxes: [], positions: [] }),
+          });
+        } catch (problem) {
+          controller.signal.throwIfAborted();
+          // The players are already read: keep them, and let the result say that shots were not.
+          console.error("Reading the shots failed", problem);
+        }
+        controller.signal.throwIfAborted();
       }
       setPhase("saving");
       const analysis: Analysis = {
@@ -202,6 +224,7 @@ export function NewAnalysis({ owner }: { owner: string }) {
         corners,
         names: defaultNames(format),
         ...packTracks(reading.tracks),
+        ...(shots && { shots: packShots(shots) }),
       };
       try {
         await saveAnalysis(analysis);
@@ -318,11 +341,13 @@ export function NewAnalysis({ owner }: { owner: string }) {
               <p role="status" className="text-[0.9375rem] leading-relaxed text-ink">
                 {phase === "model" && "Đang tải bộ nhận diện người chơi (khoảng 35 MB, lần sau sẽ nhanh hơn)…"}
                 {phase === "reading" &&
-                  "Đang đọc video. Giữ trang này mở và đang hiện trên màn hình cho tới khi xong. Mỗi khung trắng là một người đã được nhận ra."}
+                  `${passes === 2 ? "Lượt 1 trên 2: tìm người chơi" : "Đang đọc video"}. Giữ trang này mở và đang hiện trên màn hình cho tới khi xong. Mỗi khung trắng là một người đã được nhận ra.`}
+                {phase === "shots" &&
+                  "Lượt 2 trên 2: dò đường cầu. Video được phát lại một lượt từ đầu, không có tiếng. Vẫn giữ trang này mở và đang hiện trên màn hình."}
                 {phase === "saving" && "Đang lưu kết quả…"}
               </p>
               <progress
-                aria-label="Tiến độ đọc video"
+                aria-label={phase === "shots" ? "Tiến độ dò đường cầu" : "Tiến độ đọc video"}
                 max={progress?.total ?? 1}
                 value={progress?.done ?? 0}
                 className="block h-3 w-full appearance-none bg-border accent-court [&::-moz-progress-bar]:bg-court [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-court"

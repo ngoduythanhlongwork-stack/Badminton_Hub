@@ -30,6 +30,8 @@ function standing(x: number, y: number): number[] {
  *  - Người 2 stands still by the net: 0 m, always in the front third.
  *  - Người 3 stands mid-court beyond the net.
  *  - Người 4 stands at the far baseline and was seen in half the samples.
+ * Four shots were read: Người 3 to Người 2 at 0:02 and at 0:20 (4.6 m apart), Người 2 to Người 4 at
+ * 0:03 (6.9 m), Người 4 to Người 1 at 0:11 (11.9 m). None by Người 1.
  */
 export function doublesAnalysis(owner: string, overrides: Partial<Analysis> = {}): Analysis {
   return {
@@ -49,6 +51,12 @@ export function doublesAnalysis(owner: string, overrides: Partial<Analysis> = {}
     names: ["Người 1", "Người 2", "Người 3", "Người 4"],
     tracks: [pacing(100), standing(450, 550), standing(150, 900), standing(450, 1240)],
     seen: [1, 1, 1, 0.5],
+    shots: [
+      [2, 2.6, 2, 1],
+      [3, 3.5, 1, 3],
+      [11.2, 12, 3, 0],
+      [20, 20.6, 2, 1],
+    ],
     ...overrides,
   };
 }

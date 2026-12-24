@@ -32,6 +32,12 @@ export type Analysis = {
   tracks: number[][];
   /** Per player: share of samples in which they were actually found. */
   seen: number[];
+  /**
+   * The shots that were read: start and end in seconds, then the slots of who hit it and who it
+   * reached (see `packShots`). Absent when shots were not read: a clip analysed before they could
+   * be, or a browser that does not hand over played frames.
+   */
+  shots?: number[][];
 };
 
 export function packTracks(tracks: Track[]): Pick<Analysis, "tracks" | "seen"> {

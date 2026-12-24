@@ -10,17 +10,25 @@ import { FormAlert, FormStatus } from "@/components/form/form-message";
 import { TextLink } from "@/components/form/text-link";
 import { Button } from "@/components/ui/button";
 import { clock, positionAt, SHORT_CLIP, slotPlace, unpackTracks, type Analysis } from "@/lib/analysis/analysis";
-import type { Point } from "@/lib/analysis/court";
+import { distance, playerCount, type Point } from "@/lib/analysis/court";
 import { insightsFor, type Insight } from "@/lib/analysis/insights";
+import { flightShare, shotAt, unpackShots, type Shot } from "@/lib/analysis/shuttle";
 import { analysisStats, type PlayerStats } from "@/lib/analysis/stats";
 import { deleteAnalysis, getAnalysis, saveAnalysis } from "@/lib/analysis/store";
 import { cn } from "@/lib/utils";
-import { CourtSim } from "./court-sim";
+import { CourtSim, type Flight } from "./court-sim";
 import { FORMAT_LABEL, madeOn } from "./labels";
 
 /** Seconds of path drawn behind the chosen player. */
 const TRAIL_SECONDS = 3;
+/** The court shows the latest shot and the one before it: more, and the lines hide the players. */
+const FLIGHTS_SHOWN = 2;
 const NAME_LIMIT = 30;
+/** A player's shots are listed this many at a time. */
+const SHOTS_SHOWN = 12;
+
+/** A shot with its two ends on the court: where the hitter stood at the hit, where the receiver stood on arrival. */
+type DrawnShot = { shot: Shot; flight: Flight };
 
 const TONES: Record<Insight["tone"], { heading: string; icon: typeof Info; colour: string }> = {
   improve: { heading: "Nên thử", icon: Target, colour: "text-ink" },
@@ -28,12 +36,14 @@ const TONES: Record<Insight["tone"], { heading: string; icon: typeof Info; colou
   note: { heading: "Lưu ý", icon: Info, colour: "text-ink-muted" },
 };
 
-const number = (value: number, digits = 0) =>
-  new Intl.NumberFormat("vi-VN", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+// Made once: the court is drawn again many times a second while it plays, and so is everything that shows a number.
+const NUMBERS = [0, 1].map((digits) => new Intl.NumberFormat("vi-VN", { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+const number = (value: number, digits: 0 | 1 = 0) => NUMBERS[digits].format(value);
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
-function rowsFor(stats: PlayerStats): [string, string][] {
+function rowsFor(stats: PlayerStats, shots: number | null): [string, string][] {
   return [
+    ...(shots === null ? [] : [["Cú đánh nhận ra được", number(shots)] as [string, string]]),
     ["Quãng đường di chuyển", `${number(stats.distance)} m`],
     ["Tốc độ khi di chuyển", `${number(stats.movingSpeed, 1)} m/giây`],
     ["Tốc độ cao nhất", `${number(stats.topSpeed, 1)} m/giây`],
@@ -69,7 +79,9 @@ export function AnalysisViewer({ owner, id }: { owner: string; id: string }) {
   const [playing, setPlaying] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [renamed, setRenamed] = useState(false);
+  const [shotsShown, setShotsShown] = useState(SHOTS_SHOWN);
   const detail = useRef<HTMLElement>(null);
+  const court = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let current = true;
@@ -86,8 +98,16 @@ export function AnalysisViewer({ owner, id }: { owner: string; id: string }) {
     if (!analysis) return null;
     const tracks = unpackTracks(analysis);
     const stats = analysisStats(tracks, analysis.format, analysis.interval);
-    return { tracks, stats };
+    // A shot is drawn between two players, so one whose hitter or receiver was never found cannot be shown.
+    const shots: DrawnShot[] | null =
+      unpackShots(analysis.shots, playerCount(analysis.format))?.flatMap((shot) => {
+        const from = positionAt(tracks[shot.from], shot.start, analysis.interval);
+        const to = positionAt(tracks[shot.to], shot.end, analysis.interval);
+        return from && to ? [{ shot, flight: { from, to } }] : [];
+      }) ?? null;
+    return { tracks, stats, shots, hits: shots?.map((drawn) => drawn.shot) ?? [] };
   }, [analysis]);
+  const ownShots = useMemo(() => derived?.shots?.filter((drawn) => drawn.shot.from === selected) ?? [], [derived, selected]);
 
   const duration = analysis?.duration ?? 0;
   // Playback stops by itself at the end of the clip: "playing" there only means "was not paused".
@@ -124,7 +144,7 @@ export function AnalysisViewer({ owner, id }: { owner: string; id: string }) {
     );
   }
 
-  const { tracks, stats } = derived;
+  const { tracks, stats, shots, hits } = derived;
   const positions = tracks.map((track) => positionAt(track, time, analysis.interval));
   const chosen = stats.players[selected];
   const trail: Point[] = [];
@@ -134,9 +154,29 @@ export function AnalysisViewer({ owner, id }: { owner: string; id: string }) {
   }
   const insights = insightsFor(selected, stats, analysis.format);
 
+  // On the court: the latest shots of the last seconds, and the shuttle while the newest of them is in the air.
+  const flights: Flight[] = [];
+  let shuttle: (Flight & { share: number }) | null = null;
+  if (shots) {
+    const latest = shotAt(hits, time);
+    for (let k = latest; k >= 0 && flights.length < FLIGHTS_SHOWN && time - shots[k].shot.start <= TRAIL_SECONDS; k -= 1) {
+      flights.unshift(shots[k].flight);
+    }
+    if (latest >= 0 && time <= shots[latest].shot.end) shuttle = { ...shots[latest].flight, share: flightShare(shots[latest].shot, time) };
+  }
+
   function choose(slot: number) {
     setSelected(slot);
     setRenamed(false);
+    setShotsShown(SHOTS_SHOWN);
+  }
+
+  /** Stops on a shot a little after the hit, so the shuttle is seen on its way and not on top of the hitter. */
+  function showShot(shot: Shot) {
+    setPlaying(false);
+    setTime(shot.start + (shot.end - shot.start) * 0.3);
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    court.current?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
   }
 
   function togglePlay() {
@@ -191,7 +231,7 @@ export function AnalysisViewer({ owner, id }: { owner: string; id: string }) {
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-12">
-        <section aria-labelledby="court-heading" className="space-y-4 lg:sticky lg:top-6">
+        <section ref={court} aria-labelledby="court-heading" className="scroll-mt-4 space-y-4 lg:sticky lg:top-6">
           <h2 id="court-heading" className="font-display text-[1.875rem] leading-none font-bold text-ink">
             Sân mô phỏng
           </h2>
@@ -201,10 +241,14 @@ export function AnalysisViewer({ owner, id }: { owner: string; id: string }) {
             onSelect={choose}
             heat={chosen.heat}
             trail={trail}
+            flights={flights}
+            shuttle={shuttle}
             className="mx-auto max-h-[70svh] w-auto max-w-full lg:mx-0"
           />
           <p className="text-sm leading-relaxed text-ink-muted">
-            Máy quay ở phía dưới hình. Ô sáng là nơi {analysis.names[selected]} đứng nhiều; đường chấm là {TRAIL_SECONDS} giây vừa qua.
+            Máy quay ở phía dưới hình. Ô sáng là nơi {analysis.names[selected]} đứng nhiều; đường chấm trắng là {TRAIL_SECONDS} giây vừa
+            qua.
+            {shots && shots.length > 0 && " Đường chấm vàng là cú đánh vừa nhận ra được, nối người đánh với người nhận."}
           </p>
           <div className="flex items-center gap-3">
             <Button type="button" variant="outline" size="sm" onClick={togglePlay} className="w-28">
@@ -279,7 +323,7 @@ export function AnalysisViewer({ owner, id }: { owner: string; id: string }) {
               </h2>
             </div>
             <dl className="border border-border bg-card">
-              {rowsFor(chosen).map(([term, value]) => (
+              {rowsFor(chosen, shots && ownShots.length).map(([term, value]) => (
                 <div
                   key={term}
                   className="grid gap-1 border-b border-border px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4 sm:px-5"
@@ -314,9 +358,66 @@ export function AnalysisViewer({ owner, id }: { owner: string; id: string }) {
                 })}
               </ul>
               <p className="max-w-[60ch] text-sm leading-relaxed text-ink-muted">
-                Nhận xét chỉ dựa trên vị trí đứng và di chuyển. Bản thử nghiệm chưa đọc đường cầu, cú đánh hay điểm số, và vị trí ở nửa sân
-                xa máy quay kém chính xác hơn nửa sân gần.
+                Nhận xét chỉ dựa trên vị trí đứng và di chuyển, chưa dùng tới cú đánh hay điểm số. Vị trí ở nửa sân xa máy quay kém chính
+                xác hơn nửa sân gần.
               </p>
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="font-display text-2xl leading-none font-bold text-ink">Đường cầu</h3>
+              {shots === null && (
+                <p data-testid="shots-unread" className="max-w-[60ch] text-[0.9375rem] leading-relaxed text-ink">
+                  Phân tích này chưa có đường cầu. Có thể nó được tạo trước khi có phần này, trình duyệt lúc đó không đọc được từng khung
+                  hình, hoặc lượt dò đường cầu bị gián đoạn. Thử phân tích lại video; nếu vẫn chưa có thì trình duyệt này chưa dò được đường
+                  cầu.
+                </p>
+              )}
+              {shots !== null && ownShots.length === 0 && (
+                <p data-testid="shots-none" className="max-w-[60ch] text-[0.9375rem] leading-relaxed text-ink">
+                  {shots.length === 0
+                    ? "Không nhận ra được cú đánh nào trong video này."
+                    : `Chưa nhận ra được cú đánh nào của ${analysis.names[selected]}.`}
+                </p>
+              )}
+              {ownShots.length > 0 && (
+                <>
+                  <p className="text-[0.9375rem] text-ink-muted">Chọn một cú để xem nó trên sân mô phỏng.</p>
+                  <ol className="border border-border bg-card" data-testid="shot-list">
+                    {ownShots.slice(0, shotsShown).map(({ shot, flight }) => (
+                      <li key={shot.start} className="border-b border-border last:border-b-0">
+                        <button
+                          type="button"
+                          onClick={() => showShot(shot)}
+                          className="flex min-h-12 w-full items-center gap-4 px-4 py-2.5 text-left transition-colors hover:bg-floor sm:px-5"
+                        >
+                          <span className="w-12 shrink-0 font-display text-xl leading-none font-bold tabular-nums text-ink">
+                            {clock(shot.start)}
+                          </span>
+                          {/* On a narrow screen the distance goes under the name: side by side, a long name has no room. */}
+                          <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:justify-between sm:gap-4">
+                            <span className="block text-[0.9375rem] [overflow-wrap:anywhere] text-ink">tới {analysis.names[shot.to]}</span>
+                            <span className="block text-sm tabular-nums text-ink-muted sm:shrink-0">
+                              hai người cách nhau {number(distance(flight.from, flight.to), 1)} m
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                  {ownShots.length > shotsShown && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setShotsShown(shotsShown + SHOTS_SHOWN)}>
+                      Xem thêm {Math.min(SHOTS_SHOWN, ownShots.length - shotsShown)} cú
+                    </Button>
+                  )}
+                </>
+              )}
+              {shots !== null && (
+                <p className="max-w-[60ch] text-sm leading-relaxed text-ink-muted">
+                  Đường cầu là ước lượng. Máy chỉ ghi một cú khi thấy rõ quả cầu rời người đánh và tới người nhận bên kia lưới, nên thường
+                  thiếu hơn một nửa số cú: cú bị người che, bay khỏi khung hình hoặc đánh nhanh sát lưới thì hầu như không ghi được. Đường
+                  vẽ nối vị trí hai người, không cho biết cầu bay cao hay thấp.
+                </p>
+              )}
             </div>
 
             <form key={selected} onSubmit={rename} className="space-y-3 border-t border-border pt-5">
