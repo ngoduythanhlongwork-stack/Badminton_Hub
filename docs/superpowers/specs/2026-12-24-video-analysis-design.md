@@ -1,6 +1,8 @@
 # Spec "Phân tích video": xem lại cách di chuyển từ video trận đấu (thử nghiệm)
 
-Trạng thái: **bản thử nghiệm, 2026-12-24**. Người dùng nêu ý tưởng, yêu cầu làm và thử trước, và bỏ qua vòng hỏi đáp ("bạn tự quyết rồi làm luôn"). Vì vậy mọi mục ghi **(tự quyết)** dưới đây là lựa chọn của người làm, chưa được người dùng duyệt. Quyết định nghiệp vụ: D-28. Quyết định kỹ thuật: ADR-022.
+Trạng thái: **bản thử nghiệm, 2026-12-24**. Người dùng nêu ý tưởng, yêu cầu làm và thử trước, và bỏ qua vòng hỏi đáp ("bạn tự quyết rồi làm luôn"). Vì vậy mọi mục ghi **(tự quyết)** dưới đây là lựa chọn của người làm, chưa được người dùng duyệt. Quyết định nghiệp vụ: D-28, D-29. Quyết định kỹ thuật: ADR-022, ADR-023.
+
+Cùng ngày, sau khi thử bản đầu, người dùng yêu cầu "làm tiếp phần đường cầu bay". Phần đó là D-29 / ADR-023 và các mục có chữ "đường cầu" dưới đây.
 
 ## 1. Ý tưởng của người dùng
 
@@ -15,6 +17,7 @@ Trang kết quả có:
 - **Thông số từng người**: danh sách người chơi kèm quãng đường. Chọn một người để xem: quãng đường (chỉ tính lúc di chuyển nhanh hơn 0,5 m/giây, để độ rung của khung hình không thành quãng đường), tốc độ khi di chuyển, tốc độ cao nhất, tỉ lệ thời gian sát lưới / giữa sân / cuối sân, bên trái / bên phải, diện tích nửa sân đã tới, và tỉ lệ thời gian máy nhìn thấy người đó.
 - **Trái, phải** luôn tính theo sân mô phỏng (máy quay ở phía dưới hình), cho cả hai bên lưới. Với người ở sân xa, đây là bên ngược với tay trái, tay phải của chính họ.
 - **Nhận xét** cho người đang chọn, chia ba loại: "Nên thử", "Điểm tốt", "Lưu ý". Mỗi nhận xét trích con số nó dựa vào.
+- **Đường cầu**: mỗi cú đánh máy đọc được là một đường chấm vàng nối người đánh với người nhận trên sân mô phỏng, có hình quả cầu bay dọc theo đường đó khi phát lại. Sân hiện cú mới nhất và cú ngay trước nó. Với người đang chọn: số cú đánh nhận ra được, và danh sách các cú của người đó (lúc nào, tới ai, hai người cách nhau bao xa); chọn một cú thì sân dừng ở đúng cú đó. Trang nói rõ đường cầu là ước lượng và thường thiếu cú.
 - Đặt tên cho từng người trong video, và xóa kết quả.
 
 ## 3. Những gì đã quyết
@@ -22,7 +25,8 @@ Trang kết quả có:
 | Việc | Quyết định | Ai |
 | --- | --- | --- |
 | Nơi xử lý video | Ngay trong trình duyệt; video không rời máy. Lý do ở ADR-022 | (tự quyết) |
-| Đường cầu bay | **Chưa có trong bản này.** Một máy quay không cho biết độ cao của cầu, và cần một bộ nhận diện riêng cho quả cầu | (tự quyết) |
+| Đường cầu bay | Có, ở mức "cú đánh nào đi từ ai tới ai". Máy tìm quả cầu bằng chênh lệch giữa các khung hình liên tiếp, không cần bộ nhận diện riêng. Một máy quay không cho biết độ cao của cầu nên đường vẽ là đoạn thẳng nối vị trí hai người, không phải quỹ đạo thật. Chỉ ghi cú nào thấy rõ cả lúc rời người đánh lẫn lúc tới người nhận bên kia lưới; thà thiếu còn hơn đoán | người dùng yêu cầu; cách làm (tự quyết) |
+| Nhận xét từ cú đánh | Chưa. Số cú đọc được còn thiếu nhiều nên chưa đủ để nhận xét lối đánh | (tự quyết) |
 | Tìm sân trong video | Người dùng đánh dấu bốn góc một lần; chưa tự nhận diện sân | (tự quyết) |
 | Nhận xét | Theo luật cố định trên số đo, không dùng mô hình ngôn ngữ; chỉ nói về vị trí và di chuyển | (tự quyết) |
 | Lưu kết quả | Trong trình duyệt, theo tài khoản; không lưu video hay hình ảnh nào | (tự quyết) |
@@ -56,9 +60,20 @@ Thử với các đoạn đánh đôi quay bằng flycam từ sau sân, có vide
 - Chưa thử với video thật quay bằng điện thoại đặt thấp, sân có người đứng ngoài biên, hoặc sân bên cạnh lọt vào khung hình; chưa thử trên Safari và trên điện thoại.
 - Chuyển sang thẻ khác trong lúc máy đang đọc có thể làm chậm hoặc dừng việc đọc; trang có nhắc giữ trang hiện trên màn hình.
 
+Đường cầu, thử trên cùng các đoạn đó:
+- Trên ba pha cầu đối chiếu kỹ với video quay từ trên xuống (khoảng 23 cú thật), máy đọc được 12 cú, tức khoảng một nửa. 11 cú khớp bên đánh và bên nhận; 1 cú không chắc đúng. Ba pha còn lại (các pha đánh nhanh sát lưới) gần như không đọc được cú nào, nên tính cả sáu pha thì thiếu hơn một nửa số cú; trang kết quả ghi đúng như vậy.
+- Cú bị thiếu là cú mà quả cầu bị người che, bay ra khỏi khung hình (cầu bổng), hoặc chỉ thấy được một đầu.
+- Nhìn từ sau sân, người ở sân xa thường đứng ngay phía trên đầu người ở sân gần trong hình, nên có lúc quả cầu ở trong tầm của cả hai. Khi đó máy lấy người có khung gần quả cầu hơn trong hình; nhầm ở đây thường biến cú đánh thành đường bay cùng một bên sân, và đường bay đó bị bỏ.
+- Thời điểm bắt đầu và kết thúc một cú có thể lệch vài phần mười giây. Trong một bên sân, máy có thể ghi nhầm sang đồng đội đứng gần. Khi quả cầu tới giữa hai đồng đội, chênh nhau một pixel cũng đổi người nhận: đánh dấu góc sân lệch đi một chút là cùng một video có thể cho ra người nhận khác.
+- Lượt dò cầu phát lại video một lần với tốc độ thường: thêm khoảng bằng độ dài video (video 4K 10 giây: lượt tìm người 13 giây, lượt dò cầu 10 giây; video 1080p 40 giây: 53 giây và 39 giây). Máy không theo kịp thì tự phát chậm lại.
+- Trình duyệt không cho đọc từng khung hình khi phát (thiếu `requestVideoFrameCallback`) thì bỏ lượt dò cầu; trang kết quả nói rõ là chưa đọc đường cầu. Lượt dò cầu bị gián đoạn, hoặc máy chậm tới mức đọc được chưa tới một nửa số khung hình, cũng cho kết quả "chưa đọc" chứ không phải "không có cú nào".
+- Khung hình còn hơn 40 đốm sáng chuyển động ngoài người chơi (sân bên cạnh, đám đông) bị bỏ qua. Đường bay được ghép dần theo từng khung hình, nên video dài 10 phút không làm trang đứng lại ở cuối.
+- Chưa thử với video quay bằng điện thoại, nền sáng (tường trắng, cửa sổ), cầu màu vàng, hay hai sân sát nhau cùng có cầu bay.
+
 ## 7. Việc để sau
 
-- Đường cầu bay và điểm rơi.
+- Điểm rơi của cầu, độ cao và loại cú đánh (bỏ nhỏ, đập, phông): cần cách ước lượng độ cao hoặc một bộ nhận diện riêng.
+- Đọc được nhiều cú hơn (nối các đoạn bay bị che, dùng luật "hai bên luân phiên đánh").
 - Lưu kết quả theo tài khoản (cần API, bảng và chính sách lưu giữ), gắn một phân tích với một kèo đã chơi.
 - Kính lúp khi đánh dấu góc sân trên điện thoại; tự nhận diện sân.
 - Nhận xét theo cú đánh và theo từng pha cầu.
@@ -66,7 +81,8 @@ Thử với các đoạn đánh đôi quay bằng flycam từ sau sân, có vide
 
 ## 8. Kiểm thử
 
-- Unit (`src/web/lib/analysis/*.test.ts`): phép chiếu sân, giải mã và lọc khung người, bám người chơi, số đo, luật nhận xét, đóng gói kết quả.
-- E2E (`src/web/e2e/analysis.spec.ts`, 16 kịch bản): kết quả được gieo sẵn vào trình duyệt; bước đánh dấu góc sân chạy với một đoạn WebM vẽ tay 4 giây (`e2e/fixtures/court.webm`); không chạy bộ nhận diện trên người thật.
+- Unit (`src/web/lib/analysis/*.test.ts`): phép chiếu sân, giải mã và lọc khung người, bám người chơi, số đo, luật nhận xét, đóng gói kết quả, và dò cầu (`shuttle.test.ts`: tìm điểm sáng chuyển động, bỏ điểm trên người, nối thành đường bay, chọn ra cú đánh, đóng gói).
+- E2E (`src/web/e2e/analysis.spec.ts`, 19 kịch bản; TC17–TC19 là đường cầu): kết quả được gieo sẵn vào trình duyệt; bước đánh dấu góc sân chạy với một đoạn WebM vẽ tay 4 giây (`e2e/fixtures/court.webm`); không chạy bộ nhận diện trên người thật.
 - Đã qua một vòng review độc lập; các lỗi tìm được (gán nhầm khi đồng đội bị che, bám nhầm người ngoài sân lúc bắt đầu, người sát lưới bị tính sang bên kia, quãng đường bị cộng độ rung, hai nghĩa trái/phải, video kẹt khi tua) đã sửa và có test.
+- Thư viện dò cầu đã được chạy trên khung hình thật xuất từ sáu pha cầu mẫu và so với video quay từ trên xuống; cả hai lượt đọc đã chạy thật trong Chrome trên bốn đoạn video.
 - Chạy thật trên video: làm bằng tay với Chrome (xem `src/web/README.md`), chưa có trong CI vì cần tệp video và bộ giải mã H.264.

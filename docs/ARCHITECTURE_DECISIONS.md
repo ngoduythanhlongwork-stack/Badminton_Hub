@@ -395,8 +395,8 @@ What this costs:
 - Speed depends on the device: about real time on a desktop CPU (a 40-second 1080p clip took about
   50 seconds), slower on a phone.
 - The first analysis downloads about 35 MB (model and runtime).
-- One camera cannot place something that is off the floor. The shuttle's flight is therefore not
-  drawn; it needs a dedicated detector and a way to estimate height.
+- One camera cannot place something that is off the floor, so the shuttle's path through the air is
+  not drawn. Shots are drawn between the two players they join (ADR-023).
 - Positions beyond the net are less exact: against a synchronized top view, the near half was within
   0.1 m across and 0.1–0.6 m in depth, the far half up to about 1 m in depth, because feet there are
   seen through the net and one pixel covers more floor.
@@ -408,7 +408,58 @@ feature tells the player the detector is unavailable. Ultralytics YOLO models we
 AGPL-3.0 licence does not fit this product.
 
 Revisit when the experiment is judged: saving results to the account, attaching an analysis to a
-completed match, shuttle tracking, and automatic court detection each need a new decision.
+completed match, and automatic court detection each need a new decision.
+
+## ADR-023 - Shots are read from frame differences and drawn between players
+
+Status: Accepted for the experiment (2026-12-24, D-29). Extends ADR-022.
+
+Decision:
+- After the players are found, the clip is played through once, muted, on the same video element.
+  Each frame handed over (`requestVideoFrameCallback`; frames closer together than 0.025 s are
+  skipped, so a 60 fps clip is read every other frame) is shrunk to 640 pixels wide and compared with
+  the frame before and the frame after it: a small spot that is brighter than both is something small
+  and white that moved, i.e. a shuttle candidate. Spots on a person's box (grown for arms and racket)
+  are dropped, and so is a whole frame with more than 40 candidates left: that is not one shuttle.
+- Candidates that line up at a steady speed over at least five frames are a flight. Flights are
+  linked as the frames come, and what turns out not to be a flight is forgotten at once, so a
+  ten-minute clip costs no pause at the end and no more memory than its flights. A flight is a
+  shot only when it starts at one player and ends at a player across the net; who that is comes from
+  the people boxes of the first pass. Everything else is discarded: flights first seen or lost in
+  mid-air, flights that seem to stay on one side, racket swings, and the shorter of two flights at
+  the same moment.
+- A shot is stored as four numbers (start and end in seconds, hitter slot, receiver slot) in the
+  same IndexedDB record. On the drawn court it is a straight dashed line from where the hitter stood
+  to where the receiver stood, with a shuttle that moves along it.
+- No second model is downloaded and nothing leaves the device.
+
+Why this way:
+- A learned shuttle tracker (TrackNet and its successors) reads three full frames per step and is far
+  too slow for single-threaded WebAssembly; frame differencing costs under a millisecond a frame.
+- From one camera the shuttle's height is unknown, so its position over the floor is too. The two
+  players it travels between are on the floor, and their positions are already known.
+- Dropping every doubtful flight costs recall, not trust: a drawn shot that never happened would be
+  worse than a missing one.
+
+What this costs:
+- More than half the shots are missing. On three rallies checked against a synchronized top view
+  (about 23 shots) 12 were read, 11 of them between the right sides and one doubtful; on three rallies
+  of fast exchanges near the net almost none were read. A shuttle hidden by a player, leaving the
+  frame or seen at one end only is not a shot here.
+- A pass that read fewer than half of the frames it was offered (a device too slow even at quarter
+  speed) stores no shots at all, and the result says shots were not read: "none found" would be a lie.
+- Seen from behind, a far player often stands right above a near player's head in the picture, and
+  the shuttle is then within reach of both. The nearer box in the picture gets it; a mistake there
+  mostly turns a shot into a discarded same-side flight.
+- Start and end times can be off by a few tenths of a second, and a partner standing close can be
+  named instead of the real hitter or receiver.
+- Reading takes one more pass of about the clip's length. Getting a 4K frame out of the graphics card
+  whole took about 25 ms, so the frame is shrunk there first (`createImageBitmap` with a resize, about
+  9 ms); if frames are still missed the clip is played at half speed, down to a quarter.
+- Browsers without `requestVideoFrameCallback` skip the pass; the result then says shots were not read.
+- No stroke types, landing points or remarks from shots: not enough of the shots are read to judge play.
+
+Revisit when: a tracker that runs on WebGPU in real time is available, or two cameras are supported.
 
 ## Open decisions
 
