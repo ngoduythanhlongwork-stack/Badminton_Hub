@@ -1,12 +1,12 @@
 import { predictFlight, sampleFlight, solveLaunch, type Flight, type LaunchSpec } from "./ballistics";
-import { familyFor, handFor, idealPoint, judgeContact, REACH, resolveShot, shotTarget } from "./contact";
+import { familyFor, handFor, idealPoint, judgeContact, MAX_CONTACT_HEIGHT, REACH, resolveShot, shotTarget } from "./contact";
 import { COURT, inServiceCourt, inSinglesCourt, other, type End, type Side } from "./court";
 import { newPlayer, NO_INPUT, stepPlayer, type Action, type Grade, type Player, type PlayerInput, type Stroke } from "./player";
 import { makeRng, type Rng } from "./rng";
 import { awardPoint, newScore, serviceCourt, type MatchFormat, type Score } from "./rules";
 import { SHOTS, type ShotType } from "./shots";
 import { DT, newShuttle, stepShuttle, type Shuttle } from "./shuttle";
-import { distXZ, type Vec3 } from "./vec";
+import { dist, distXZ, type Vec3 } from "./vec";
 
 export type Phase = "serve" | "rally" | "point" | "over";
 export type PointReason = "in" | "out" | "net" | "serviceFault";
@@ -55,6 +55,21 @@ export const courtEnd = (w: World, side: Side): End => w.ends[side];
 
 /** Where the shuttle is, was or will be at an absolute time, along its current flight. */
 export const shuttleAt = (w: World, t: number): Vec3 => (w.flight ? sampleFlight(w.flight, t - w.flightStart) : w.shuttle.pos);
+
+/**
+ * Would a swing begun now meet the shuttle? It reads the shuttle a wind-up ahead and applies the reach test the
+ * stroke itself will apply, so the on-court "press now" cue never promises a hit the match would refuse.
+ * It assumes the player stays put during the wind-up; a player still running can drift out of it.
+ */
+export function swingWouldReach(w: World, side: Side, action: Action = "clear"): boolean {
+  const p = w.players[side];
+  if (w.phase !== "rally" || !w.flight || w.shuttle.state !== "flying" || w.lastHitter === side || p.stroke) return false;
+  const end = courtEnd(w, side);
+  const meet = shuttleAt(w, w.time + WINDUP[action]);
+  if (meet.z * end <= 0 || meet.y > MAX_CONTACT_HEIGHT || meet.y < 0.05) return false;
+  const family = familyFor(meet.y);
+  return dist(meet, idealPoint(p.pos, end, family, handFor(p.pos, end, meet))) <= REACH[family];
+}
 
 export function createWorld(opts: { format: MatchFormat; seed: number; firstServer?: Side }): World {
   const w: World = {

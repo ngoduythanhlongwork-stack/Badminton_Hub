@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
+    "@types/node": "^22.20.8",
     "@types/three": "^0.188.0",
     "eslint": "^9.39.5",
     "jsdom": "^31.3.0",

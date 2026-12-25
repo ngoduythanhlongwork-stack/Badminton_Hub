@@ -1,0 +1,149 @@
+/**
+ * Feature: SÂN NHÀ, a playable match in the browser (Đợt 1a)
+ *
+ *   Scenario: The game opens and a match starts in two presses
+ *     Given the game page is open
+ *     When the player presses "Đánh nhanh" and then "Vào trận"
+ *     Then the court is drawn and the player is asked to serve
+ *     And the browser console shows no error
+ *
+ *   Scenario: Playing with a keyboard
+ *     Given a match waiting for the player's serve
+ *     When the player presses I
+ *     Then the shuttle is in flight
+ *     When the player holds D
+ *     Then their character moves to the right
+ *
+ *   Scenario: Playing by touch
+ *     Given a match on a phone, waiting for the player's serve
+ *     When the player taps "Phông"
+ *     Then the shuttle is in flight
+ *     When the player drags the left thumb to the right
+ *     Then their character moves to the right
+ *
+ *   Scenario: A whole match can be finished
+ *     Given a match where an AI plays both sides at 8× speed
+ *     Then the result screen appears with a winner within 90 seconds
+ *
+ *   Scenario: Rotating the phone during a match
+ *     Given a match on a phone held upright
+ *     When the phone is turned on its side
+ *     Then the picture fills the screen and the controls are still on it
+ *
+ * The game keeps no state on a server and each test opens a fresh page, so there is nothing to undo.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+interface Handle {
+  screen: () => string;
+  start: () => void;
+  world: () => { phase: string; shuttle: { state: string }; players: { A: { pos: { x: number } } }; score: { winner: string | null } } | null;
+  events: () => Array<{ type: string; side?: string }>;
+}
+declare global {
+  interface Window {
+    __sanNha: Handle;
+  }
+}
+
+const watchErrors = (page: Page): string[] => {
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  page.on("pageerror", (e) => errors.push(String(e)));
+  return errors;
+};
+
+const enterMatch = async (page: Page) => {
+  await page.goto("/?debug=1&seed=7");
+  await page.getByRole("button", { name: "Đánh nhanh" }).click();
+  await page.getByRole("button", { name: "Vào trận" }).click();
+  await expect.poll(() => page.evaluate(() => window.__sanNha.world()?.phase)).toBe("serve");
+};
+
+const flying = (page: Page) => page.evaluate(() => window.__sanNha.world()?.shuttle.state);
+const playerX = (page: Page) => page.evaluate(() => window.__sanNha.world()!.players.A.pos.x);
+
+test("the game opens and a match starts in two presses", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/?debug=1&seed=7");
+  await expect(page.getByRole("heading", { name: "SÂN NHÀ" })).toBeVisible();
+  await page.getByRole("button", { name: "Đánh nhanh" }).click();
+  await page.getByRole("button", { name: "Vào trận" }).click();
+  await expect(page.locator(".sn-prompt")).toContainText("Bạn giao cầu");
+  await expect(page.locator(".sn-board-name").first()).toHaveText("Tí Lửa");
+  // A drawn court compresses far worse than a blank canvas.
+  const picture = await page.locator("canvas.sn-canvas").screenshot();
+  expect(picture.byteLength).toBeGreaterThan(15_000);
+  expect(errors).toEqual([]);
+});
+
+test("playing with a keyboard: serve with I, move with D", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "keyboard scenario");
+  await enterMatch(page);
+  await page.keyboard.press("KeyI");
+  await expect.poll(() => flying(page)).toBe("flying");
+  const before = await playerX(page);
+  await page.keyboard.down("KeyD");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("KeyD");
+  expect(await playerX(page)).toBeGreaterThan(before + 0.5);
+  expect(await page.evaluate(() => window.__sanNha.events().some((e) => e.type === "hit" && e.side === "A"))).toBe(true);
+});
+
+test("pausing with Esc stops the match and Tiếp tục resumes it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "keyboard scenario");
+  await enterMatch(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Tạm dừng" })).toBeVisible();
+  await page.getByRole("button", { name: "Tiếp tục" }).click();
+  await expect.poll(() => page.evaluate(() => window.__sanNha.screen())).toBe("match");
+});
+
+test("playing by touch: serve with Phông, move with the left thumb", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "touch scenario");
+  await enterMatch(page);
+  await expect(page.locator(".sn-pads")).toBeVisible();
+  await page.getByRole("button", { name: "Phông" }).tap();
+  await expect.poll(() => flying(page)).toBe("flying");
+
+  const zone = page.locator(".sn-stick-zone");
+  const before = await playerX(page);
+  await zone.dispatchEvent("pointerdown", { pointerId: 5, pointerType: "touch", clientX: 90, clientY: 740 });
+  await zone.dispatchEvent("pointermove", { pointerId: 5, pointerType: "touch", clientX: 140, clientY: 740 });
+  await page.waitForTimeout(500);
+  await zone.dispatchEvent("pointerup", { pointerId: 5, pointerType: "touch", clientX: 140, clientY: 740 });
+  expect(await playerX(page)).toBeGreaterThan(before + 0.5);
+});
+
+test("a whole match can be finished", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/?auto=1&speed=8&seed=7");
+  await page.evaluate(() => window.__sanNha.start());
+  await expect.poll(() => page.evaluate(() => window.__sanNha.screen()), { timeout: 90_000 }).toBe("result");
+  await expect(page.getByRole("heading", { name: /Bạn thắng!|Bạn thua/ })).toBeVisible();
+  expect(await page.evaluate(() => window.__sanNha.world()?.score.winner)).not.toBeNull();
+  await expect(page.getByRole("link", { name: /Tìm kèo trên Badminton Hub/ })).toHaveAttribute("href", "/matches");
+  expect(errors).toEqual([]);
+});
+
+test("rotating the phone during a match keeps the picture and the controls on screen", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "touch scenario");
+  await enterMatch(page);
+  await page.getByRole("button", { name: "Phông" }).tap();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(300);
+  const canvas = await page.locator("canvas.sn-canvas").boundingBox();
+  expect(canvas).toMatchObject({ x: 0, y: 0, width: 844, height: 390 });
+  for (const name of ["Phông", "Bỏ nhỏ", "Ngang", "Đập"]) {
+    const box = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(844);
+    expect(box.y + box.height).toBeLessThanOrEqual(390);
+  }
+  const board = (await page.locator(".sn-board").boundingBox())!;
+  const pads = (await page.locator(".sn-pads").boundingBox())!;
+  expect(board.y + board.height).toBeLessThanOrEqual(pads.y);
+});

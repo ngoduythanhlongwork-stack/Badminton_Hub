@@ -4,7 +4,7 @@ import { inServiceCourt } from "../src/sim/court";
 import { NO_INPUT, type Action, type PlayerInput } from "../src/sim/player";
 import { FORMATS } from "../src/sim/rules";
 import { DT } from "../src/sim/shuttle";
-import { createWorld, shuttleAt, stepWorld, WINDUP, type World, type WorldEvent } from "../src/sim/world";
+import { createWorld, shuttleAt, stepWorld, swingWouldReach, WINDUP, type World, type WorldEvent } from "../src/sim/world";
 
 const press = (action: Action, right = 0, forward = 0): PlayerInput => ({ right, forward, action });
 const idle = { A: NO_INPUT, B: NO_INPUT };
@@ -157,5 +157,54 @@ describe("hitting", () => {
     const t = w.time;
     expect(stepWorld(w, { A: press("clear"), B: NO_INPUT })).toEqual([]);
     expect(w.time).toBe(t);
+  });
+});
+
+describe("the press-now cue", () => {
+  /** B serves high; the receiver is put `offset` metres from where it will come down. */
+  const incoming = (offset: number) => {
+    const w = createWorld({ format: FORMATS.quick, seed: 3, firstServer: "B" });
+    stepWorld(w, { A: NO_INPUT, B: press("clear") });
+    run(w, has("hit"));
+    const land = w.flight!.landing;
+    w.players.A.pos = { x: land.x + offset, y: 0, z: land.z };
+    return w;
+  };
+
+  it("is off while the shuttle is still far away, and never lights for the player who just hit", () => {
+    const w = incoming(0);
+    expect(swingWouldReach(w, "A")).toBe(false);
+    expect(swingWouldReach(w, "B")).toBe(false);
+  });
+
+  it("comes on before the shuttle lands, and a press at that first moment is a hit", () => {
+    // The cue is a promise: if it lit for swings the match then called a miss, players would learn to distrust it.
+    const w = incoming(0);
+    let lit = false;
+    for (let t = 0; t < 6 && w.phase === "rally" && !lit; t += DT) {
+      stepWorld(w, idle);
+      lit = swingWouldReach(w, "A");
+    }
+    expect(lit).toBe(true);
+    const events = [...stepWorld(w, { A: press("clear"), B: NO_INPUT }), ...run(w, (e) => e.some((x) => x.type === "hit" || x.type === "miss"))];
+    expect(events.some((e) => e.type === "hit" && e.side === "A")).toBe(true);
+    expect(events.some((e) => e.type === "miss")).toBe(false);
+  });
+
+  it("stays off for a shuttle the player cannot get a racket to", () => {
+    const w = incoming(3);
+    let lit = false;
+    for (let t = 0; t < 6 && w.phase === "rally"; t += DT) {
+      stepWorld(w, idle);
+      lit ||= swingWouldReach(w, "A");
+    }
+    expect(lit).toBe(false);
+  });
+
+  it("goes off once the swing has started", () => {
+    const w = incoming(0);
+    for (let t = 0; t < 6 && !swingWouldReach(w, "A"); t += DT) stepWorld(w, idle);
+    stepWorld(w, { A: press("clear"), B: NO_INPUT });
+    expect(swingWouldReach(w, "A")).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 # SÂN NHÀ, Đợt 1a (bản thô chơi được) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A full singles badminton match against the AI, playable start to finish with keyboard and with touch, drawn with plain shapes.
 
@@ -60,11 +60,11 @@ export const inServiceCourt: (x: number, z: number, receiver: Side, court: Servi
 ```
 "right" is the receiver's own right when facing the net.
 
-- [ ] Step 1: write `court.test.ts`: `netHeightAt(0) === 1.524`, `netHeightAt(3.05) === 1.55`; `inSinglesCourt(2.59, 6.7, "A")` true, `(2.6, 1, "A")` false, `(0, -1, "A")` false; for receiver `A`, court `right`: `(1, 3)` in, `(-1, 3)` out, `(1, 1.9)` out (short of the service line), `(1, 6.7)` in; for receiver `B`, court `right`: `(-1, -3)` in.
-- [ ] Step 2: run `npm run test`, expect failures for missing modules.
-- [ ] Step 3: implement; scripts `dev`, `build`, `preview`, `lint`, `typecheck`, `test`, `e2e`.
-- [ ] Step 4: `npm run lint && npm run typecheck && npm run test && npm run build` pass.
-- [ ] Step 5: commit `feat(game): scaffold the SÂN NHÀ package and court geometry`.
+- [x] Step 1: write `court.test.ts`: `netHeightAt(0) === 1.524`, `netHeightAt(3.05) === 1.55`; `inSinglesCourt(2.59, 6.7, "A")` true, `(2.6, 1, "A")` false, `(0, -1, "A")` false; for receiver `A`, court `right`: `(1, 3)` in, `(-1, 3)` out, `(1, 1.9)` out (short of the service line), `(1, 6.7)` in; for receiver `B`, court `right`: `(-1, -3)` in.
+- [x] Step 2: run `npm run test`, expect failures for missing modules.
+- [x] Step 3: implement; scripts `dev`, `build`, `preview`, `lint`, `typecheck`, `test`, `e2e`.
+- [x] Step 4: `npm run lint && npm run typecheck && npm run test && npm run build` pass.
+- [x] Step 5: commit `feat(game): scaffold the SÂN NHÀ package and court geometry`.
 
 ### Task 2: Shuttle flight and launch solver
 
@@ -89,7 +89,7 @@ export const SHOTS: Record<ShotType, ShotProfile>     // depth = metres past the
 ```
 `netClearance` is the height above the tape where the path crosses z = 0, or null if it never crosses. `solveLaunch` bisects on speed (angle mode) or elevation (speed mode) using `predictFlight`. Net contact below the tape: horizontal speed drops to 15 % and reverses along z; within 3 cm of the tape: keeps direction at 30 %.
 
-- [ ] Step 1: tests.
+- [x] Step 1: tests.
   - A shuttle dropped from 12 m reaches a fall speed within 2 % of 6.8 m/s before landing.
   - Launched level at 50 m/s it is below 12 m/s after 0.5 s.
   - For each shot, from a typical contact point on side A to its default target on side B, `solveLaunch` then stepping lands within 0.08 m of the target.
@@ -99,8 +99,8 @@ export const SHOTS: Record<ShotType, ShotProfile>     // depth = metres past the
   - drive: never rises more than 0.5 m above the contact height, flight time < 0.8 s.
   - net: lands ≤ 1.2 m past the net. lift from 0.5 m high: lands ≥ 5.5 m past the net.
   - A drive aimed 0.3 m below the tape returns `"net"` and lands on the hitter's side.
-- [ ] Step 2: run, expect fail. Step 3: implement. Step 4: run, expect pass.
-- [ ] Step 5: commit `feat(game): shuttle drag flight and launch solver`.
+- [x] Step 2: run, expect fail. Step 3: implement. Step 4: run, expect pass.
+- [x] Step 5: commit `feat(game): shuttle drag flight and launch solver`.
 
 ### Task 3: Rules
 
@@ -118,8 +118,8 @@ export const gameWon: (a: number, b: number, f: MatchFormat) => boolean
 ```
 The winner of a rally serves next. The winner of a game serves first in the next game; `endsSwapped` flips after every game.
 
-- [ ] Step 1: tests: quick ends at 11–9, continues at 11–10, ends at 12–10 and at 15–14; full ends at 21–19, 22–20, 30–29, not at 21–20; server follows the rally winner; `serviceCourt` is right at 0 and 2, left at 1; full format needs two games, `endsSwapped` toggles each game, `matchOver` only after the second game won; `awardPoint` after `winner` is set changes nothing.
-- [ ] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): rally-point scoring for quick and full matches`.
+- [x] Step 1: tests: quick ends at 11–9, continues at 11–10, ends at 12–10 and at 15–14; full ends at 21–19, 22–20, 30–29, not at 21–20; server follows the rally winner; `serviceCourt` is right at 0 and 2, left at 1; full format needs two games, `endsSwapped` toggles each game, `matchOver` only after the second game won; `awardPoint` after `winner` is set changes nothing.
+- [x] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): rally-point scoring for quick and full matches`.
 
 ### Task 4: Players, strokes, contact and the world step
 
@@ -169,7 +169,7 @@ Rules of the step:
 - After `landed`: winner is the hitter if the shuttle is in the opponent's singles court (service court during a serve), else the opponent. `point` lasts 1.6 s, then `serve` or `over`.
 - Players stay on their own half: |z| between 0.35 and 7.9, |x| ≤ 4.05.
 
-- [ ] Step 1: tests.
+- [x] Step 1: tests.
   - `stepPlayer` under full input never exceeds 4.6 m/s; from full speed one way, reaching 4 m/s the other way takes more than 0.25 s; a player pushed at the net stops at |z| = 0.35.
   - A stroke whose `hitAt` falls when the shuttle is 0.1 m from the ideal point and passing closest then: `perfect`. The same shuttle 0.09 s later: `good`. 0.2 s later while still in reach: `late`. Shuttle 2 m away: `miss`, shuttle velocity unchanged.
   - `resolveShot` table above, one assertion per row.
@@ -177,7 +177,7 @@ Rules of the step:
   - World: pressing an action when the shuttle is on the other half gives `miss` and no change to the shuttle.
   - World: a player cannot hit twice in a row (second stroke after own hit is a miss).
   - World: a rally point leads to `phase === "serve"` with the winner serving from the correct service court after 1.6 s.
-- [ ] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): movement, stroke contact and the match world step`.
+- [x] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): movement, stroke contact and the match world step`.
 
 ### Task 5: AI and a headless full match
 
@@ -193,12 +193,12 @@ export const createAi: (side: Side, difficulty: Difficulty, seed: number) => AiC
 ```
 The AI reads the opponent's shot only `reaction` seconds after the `hit`; until then it walks to its base (centre line, 3.6 m from the net). Then it predicts the flight with a landing error of `readError` metres scaled by remaining flight time, picks the highest contact family it can reach in time, stands at that contact minus the ideal offset, and presses the action `windup + timing noise` before the contact. Shot choice: overhead and behind the opponent's reach → smash; opponent deeper than 4.5 m → drop; opponent within 3 m of the net → clear; otherwise aim away from the opponent's x. Low contact → clear (lift) unless at the net (drop). With probability `blunder` the choice is replaced by a random action.
 
-- [ ] Step 1: tests.
+- [x] Step 1: tests.
   - Before `reaction` has passed after a hit, the AI's input does not depend on where the shuttle is going (two worlds, opposite shot directions, same input).
   - Two `normal` AIs, quick format, seed 1: the match reaches `over` within 900 simulated seconds; the winner has ≥ 11 points and leads by 2 or reached 15; at least one rally has ≥ 4 hits; no player speed sample exceeds 4.6 m/s; no player crosses the net.
   - Full format, seed 2: reaches `over`, the winner has two games, `endsSwapped` toggled.
   - Over seeds 1–6, quick format, `normal` beats `easy` in at least 5 matches.
-- [ ] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): AI opponent driven through player input`.
+- [x] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): AI opponent driven through player input`.
 
 ### Task 6: Loop and input
 
@@ -221,8 +221,8 @@ export const createInput: (root: HTMLElement) => { sample: () => PlayerInput; pa
 ```
 Diagonal keyboard input is normalised to length 1. Key repeat does not queue a second action. On `blur` and `visibilitychange` all held keys and the stick are released. The stick tracks its own pointer id; releasing or cancelling that pointer zeroes it. `mode` follows the last device used.
 
-- [ ] Step 1: tests: `advance(5)` runs 8 steps, not 600; `advance(1/60)` runs 2; two `push` calls before one `take` return the first then null; `keydown` W + D gives `right` and `forward` of 0.707; a repeated `keydown` for KeyL queues one smash; `blur` zeroes movement; a stick pointer moved 40 px right gives `right` > 0.9 while a second pointer on the Đập button queues `smash`; `pointercancel` on the stick zeroes it.
-- [ ] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): fixed-step loop, keyboard and touch input`.
+- [x] Step 1: tests: `advance(5)` runs 8 steps, not 600; `advance(1/60)` runs 2; two `push` calls before one `take` return the first then null; `keydown` W + D gives `right` and `forward` of 0.707; a repeated `keydown` for KeyL queues one smash; `blur` zeroes movement; a stick pointer moved 40 px right gives `right` > 0.9 while a second pointer on the Đập button queues `smash`; `pointercancel` on the stick zeroes it.
+- [x] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): fixed-step loop, keyboard and touch input`.
 
 ### Task 7: Plain-shape renderer and camera
 
@@ -240,8 +240,8 @@ export const createRenderer: (mount: HTMLElement) => Renderer
 ```
 The camera sits behind and above the human's end and looks at a point on the far half. Draws: court with all lines, net, two capsule players in different colours with a racket whose head is at the stroke's contact point during a swing, shuttle (cone that points along its velocity), ground shadows for shuttle and players, a landing marker for the predicted landing point on the human's half.
 
-- [ ] Step 1: test: for aspect 16:9, 4:3, 9:16 and 9:19.5 the four court corners, the near baseline centre and a point 7 m above the net all satisfy `projectsInside`; the pose for `end = -1` is the mirror of `end = 1`.
-- [ ] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): plain-shape renderer and court-fitting camera`.
+- [x] Step 1: test: for aspect 16:9, 4:3, 9:16 and 9:19.5 the four court corners, the near baseline centre and a point 7 m above the net all satisfy `projectsInside`; the pose for `end = -1` is the mirror of `end = 1`.
+- [x] Step 2–4: fail, implement, pass. Step 5: commit `feat(game): plain-shape renderer and court-fitting camera`.
 
 ### Task 8: Screens, HUD, sounds and game flow
 
@@ -256,20 +256,34 @@ export const createGame: (root: HTMLElement, opts?: { seed?: number; auto?: bool
 ```
 Flow: title → (Đánh nhanh) setup with defaults Tí Lửa / Vừa / Đánh nhanh → guide on the first visit of this browser (remembered in `localStorage` key `sannha.guideSeen`) → match → result (Đánh lại, Đổi nhân vật, link "Muốn đánh thật? Tìm kèo trên Badminton Hub" to `/matches`). Pause: Esc or the pause button; also on `visibilitychange` to hidden. HUD: both names, points, games, game number, serving dot, grade callout (Chuẩn / Tốt / Sớm / Trễ / Hụt) for 0.7 s. HUD and controls never cover the centre of the court. Sounds (Web Audio, created on the first user gesture, muted switch in pause): hit scaled by speed, landing, whistle on point. `auto` lets an AI play the human's side; `speed` multiplies simulated time; both are for tests and capture and are read from `?auto=1&speed=8`.
 
-- [ ] Step 1: test with `renderer: null`: `start()` moves to `match`; with `auto` and `speed: 20`, advancing fake time ends on `result` with a winner shown; Đánh lại returns to `match` with 0–0; hiding the document during `match` gives `paused`; second `start` in the same browser skips `guide`.
-- [ ] Step 2–4: fail, implement, pass.
-- [ ] Step 5: `npm run build`; initial download (JS + CSS + fonts, gzip) reported and under 1.5 MB.
-- [ ] Step 6: commit `feat(game): screens, HUD, sounds and the match flow`.
+- [x] Step 1: test with `renderer: null`: `start()` moves to `match`; with `auto` and `speed: 20`, advancing fake time ends on `result` with a winner shown; Đánh lại returns to `match` with 0–0; hiding the document during `match` gives `paused`; second `start` in the same browser skips `guide`.
+- [x] Step 2–4: fail, implement, pass.
+- [x] Step 5: `npm run build`; initial download (JS + CSS + fonts, gzip) reported and under 1.5 MB.
+- [x] Step 6: commit `feat(game): screens, HUD, sounds and the match flow`.
 
 ### Task 9: Browser check and documents
 
 **Files:** Create `src/game/playwright.config.ts`, `e2e/smoke.spec.ts`, `README.md`, `controls.md`, `licences.txt`, `TECHNICAL_NOTES.md`.
 
-- [ ] Step 1: `smoke.spec.ts`, projects desktop 1920×1080 and phone 390×844 with touch. Each: open, no console error, press Đánh nhanh and start, the canvas is not a single colour, a serve changes the shuttle position. Desktop: hold D for 0.5 s and the player's x grows. Phone: drag the stick and the player moves; tap Phông during the serve and a `hit` is recorded. With `?auto=1&speed=8` the result screen appears within 90 s. Rotate the phone viewport to 844×390 mid-match: the canvas fills the viewport and the buttons are inside it.
-- [ ] Step 2: run `npm run e2e`, fix until green.
-- [ ] Step 3: capture screenshots (title, setup, serve, rally, point, result) in both projects, look at each, fix overlaps and anything unreadable, capture again.
-- [ ] Step 4: write the four documents; `licences.txt` lists three, the two fonts and every dev-only tool that ships nothing.
-- [ ] Step 5: commit `test(game): browser smoke checks and game documents`.
+- [x] Step 1: `smoke.spec.ts`, projects desktop 1920×1080 and phone 390×844 with touch. Each: open, no console error, press Đánh nhanh and start, the canvas is not a single colour, a serve changes the shuttle position. Desktop: hold D for 0.5 s and the player's x grows. Phone: drag the stick and the player moves; tap Phông during the serve and a `hit` is recorded. With `?auto=1&speed=8` the result screen appears within 90 s. Rotate the phone viewport to 844×390 mid-match: the canvas fills the viewport and the buttons are inside it.
+- [x] Step 2: run `npm run e2e`, fix until green.
+- [x] Step 3: capture screenshots (title, setup, serve, rally, point, result) in both projects, look at each, fix overlaps and anything unreadable, capture again.
+- [x] Step 4: write the four documents; `licences.txt` lists three, the two fonts and every dev-only tool that ships nothing.
+- [x] Step 5: commit `test(game): browser smoke checks and game documents`.
+
+## Outcome (2026-12-25)
+
+All nine tasks are done on `game/san-nha-vertical-slice`. Tasks 6 to 9 went in as one commit rather than four, and tests were written alongside the code rather than strictly before it. Where the code differs from the interface blocks above, the code is right:
+
+- Court helpers take an `End` (`1 | -1`, the half a player stands on), not a `Side`. `World.ends` maps one to the other and changes only at the next serve.
+- `LaunchSpec` has three modes: `angle`, `flat` (lowest arc that clears the tape) and `speed`. The speed mode takes pace off until the arc clears the net instead of raising the elevation.
+- Shot numbers after tuning: clear 41°, serve high 50°, drive 34 m/s to depth 5.7. `SPREAD` is 0.08 / 0.22 / 0.7 m.
+- `AiParams` gained `hustle`. The AI keys its reaction on `World.flightStart`, not on `rallyHits`.
+- The first-match guide is a panel over the match that closes on the player's first hit, not a separate screen. Default difficulty is "Dễ".
+- Added beyond the plan: `swingWouldReach` and the on-court "press now" cue; the timing call-out is pinned above the player's head through `Renderer.screenPoint`.
+- The camera fits key points up to 3.2 m high, so a high clear leaves the top of the frame for a moment; its shadow, landing ring and trail stay in view.
+
+Not verified by anyone: control feel with a person at the keyboard or on a phone, frame rate on a real device, in-app browsers.
 
 ## Not in this plan
 
