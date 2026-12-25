@@ -39,3 +39,6 @@ Thumbs.db
 # Playwright output
 **/playwright-report/
 **/test-results/
+
+# The built game, copied in by scripts/copy-game.mjs
+/src/web/public/san-nha/

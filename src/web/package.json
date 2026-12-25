@@ -6,7 +6,9 @@
     "node": ">=22"
   },
   "scripts": {
+    "predev": "node scripts/copy-game.mjs --soft",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-game.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",

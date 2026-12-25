@@ -1,0 +1,72 @@
+/**
+ * SÂN NHÀ `/san-nha` — the browser game, served as static files next to the app (D-30, ADR-024).
+ *
+ *   Reach       TC1  Positive — a signed-out visitor gets the game's title screen, not the login page
+ *               TC2  Positive — two presses from the title screen put a court on screen
+ *
+ *   Isolation   TC3  Negative — the game asks only for its own files: nothing fails, nothing goes to
+ *                               the API or to another host
+ *               TC4  Negative — the landing page loads nothing of the game
+ *
+ * Read-only: the game keeps nothing on the server, so there is no state to undo.
+ */
+import { expect, test } from "@playwright/test";
+import { GamePage } from "./pages/GamePage";
+
+// Headless Chromium has no GPU; without this flag WebGL is refused and the game shows its "not supported" screen.
+test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
+
+test.describe("SÂN NHÀ game", () => {
+  test("TC1 — Positive: a signed-out visitor reaches the title screen", async ({ page }) => {
+    const game = new GamePage(page);
+    const response = await game.goto();
+
+    expect(response?.status()).toBe(200);
+    expect(new URL(page.url()).pathname).toBe(GamePage.path);
+    await expect(page).toHaveTitle("SÂN NHÀ");
+    await expect(game.quickPlayButton()).toBeVisible();
+  });
+
+  test("TC2 — Positive: two presses lead to a court", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(String(error)));
+    const game = new GamePage(page);
+    await game.goto();
+
+    await game.quickPlayButton().click();
+    await game.startButton().click();
+
+    await expect(game.court()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("TC3 — Negative: the game asks only for its own files", async ({ page }) => {
+    const origin = new URL(test.info().project.use.baseURL ?? "http://localhost").origin;
+    const asked: string[] = [];
+    const failed: string[] = [];
+    page.on("request", (request) => asked.push(request.url()));
+    page.on("requestfailed", (request) => failed.push(request.url()));
+    page.on("response", (response) => {
+      if (response.status() >= 400) failed.push(`${response.status()} ${response.url()}`);
+    });
+    const game = new GamePage(page);
+    await game.goto();
+    await game.quickPlayButton().click();
+    await game.startButton().click();
+    await expect(game.court()).toBeVisible();
+
+    const foreign = asked.filter((url) => !url.startsWith("data:") && !url.startsWith("blob:") && !url.startsWith(`${origin}${GamePage.path}`));
+    expect(foreign).toEqual([]);
+    expect(failed).toEqual([]);
+  });
+
+  test("TC4 — Negative: the landing page loads nothing of the game", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+
+    expect(asked.filter((path) => path.startsWith(GamePage.path))).toEqual([]);
+  });
+});

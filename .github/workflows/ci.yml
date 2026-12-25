@@ -121,8 +121,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: src/web/package-lock.json
+          cache-dependency-path: |
+            src/web/package-lock.json
+            src/game/package-lock.json
       - run: npm ci
+      # `npm run build` builds the SÂN NHÀ game first and copies it to public/san-nha (scripts/copy-game.mjs).
+      - run: npm ci
+        working-directory: src/game
       # lib/api/schema.d.ts must match docs/api/openapi.json.
       - run: npm run api:types && git diff --exit-code lib/api/schema.d.ts
       - run: npm run lint
