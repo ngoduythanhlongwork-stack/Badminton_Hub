@@ -51,6 +51,24 @@ jobs:
       - run: go build ./...
       - run: docker build -t badminton-hub-api:ci .
 
+  game:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/game/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
+
   web:
     runs-on: ubuntu-latest
     # The E2E specs drive the real API (plan F3; moved forward from F11), so the job runs the same

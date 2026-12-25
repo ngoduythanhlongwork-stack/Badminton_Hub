@@ -1,0 +1,272 @@
+import { predictFlight, sampleFlight, solveLaunch, type Flight, type LaunchSpec } from "./ballistics";
+import { familyFor, handFor, idealPoint, judgeContact, REACH, resolveShot, shotTarget } from "./contact";
+import { COURT, inServiceCourt, inSinglesCourt, other, type End, type Side } from "./court";
+import { newPlayer, NO_INPUT, stepPlayer, type Action, type Grade, type Player, type PlayerInput, type Stroke } from "./player";
+import { makeRng, type Rng } from "./rng";
+import { awardPoint, newScore, serviceCourt, type MatchFormat, type Score } from "./rules";
+import { SHOTS, type ShotType } from "./shots";
+import { DT, newShuttle, stepShuttle, type Shuttle } from "./shuttle";
+import { distXZ, type Vec3 } from "./vec";
+
+export type Phase = "serve" | "rally" | "point" | "over";
+export type PointReason = "in" | "out" | "net" | "serviceFault";
+
+export type WorldEvent =
+  | { type: "swing"; side: Side; action: Action }
+  | { type: "hit"; side: Side; shot: ShotType; grade: Grade; speed: number; at: Vec3 }
+  | { type: "miss"; side: Side }
+  | { type: "net" }
+  | { type: "landed"; at: Vec3; inCourt: boolean }
+  | { type: "point"; to: Side; reason: PointReason }
+  | { type: "gameOver"; winner: Side }
+  | { type: "matchOver"; winner: Side };
+
+export interface World {
+  time: number;
+  phase: Phase;
+  phaseSince: number;
+  phaseUntil: number;
+  players: Record<Side, Player>;
+  shuttle: Shuttle;
+  score: Score;
+  lastHitter: Side | null;
+  /** Hits in the current rally, the serve included. */
+  rallyHits: number;
+  /** The shuttle's whole flight from its last hit, and when that flight began. */
+  flight: Flight | null;
+  flightStart: number;
+  /** Which half each player stands on. It follows the score at the next serve, not in the middle of a point. */
+  ends: Record<Side, End>;
+  rng: Rng;
+}
+
+/** Seconds between the button and the racket coming through. */
+export const WINDUP: Record<Action, number> = { clear: 0.15, drop: 0.13, smash: 0.19, drive: 0.1 };
+export const SERVE_WINDUP = 0.35;
+const MISS_RECOVERY = 0.3;
+const POINT_PAUSE = 1.6;
+/** A full-stretch reach costs a moment before the feet can move again. */
+const LUNGE_FROM = 1.1;
+const LUNGE_LOCK = 0.22;
+const SIDES: Side[] = ["A", "B"];
+
+/** Which half each player stands on now; they change ends after every game. */
+export const courtEnd = (w: World, side: Side): End => w.ends[side];
+
+/** Where the shuttle is, was or will be at an absolute time, along its current flight. */
+export const shuttleAt = (w: World, t: number): Vec3 => (w.flight ? sampleFlight(w.flight, t - w.flightStart) : w.shuttle.pos);
+
+export function createWorld(opts: { format: MatchFormat; seed: number; firstServer?: Side }): World {
+  const w: World = {
+    time: 0,
+    phase: "serve",
+    phaseSince: 0,
+    phaseUntil: 0,
+    players: { A: newPlayer("A"), B: newPlayer("B") },
+    shuttle: newShuttle({ x: 0, y: 1, z: 0 }),
+    score: newScore(opts.format, opts.firstServer ?? "A"),
+    lastHitter: null,
+    rallyHits: 0,
+    flight: null,
+    flightStart: 0,
+    ends: { A: 1, B: -1 },
+    rng: makeRng(opts.seed),
+  };
+  setUpServe(w);
+  return w;
+}
+
+function setUpServe(w: World): void {
+  const server = w.score.server;
+  const court = serviceCourt(w.score) === "right" ? 1 : -1;
+  w.ends = w.score.endsSwapped ? { A: -1, B: 1 } : { A: 1, B: -1 };
+  for (const side of SIDES) {
+    const p = w.players[side];
+    const end = courtEnd(w, side);
+    const isServer = side === server;
+    p.pos = { x: court * end * (isServer ? 0.7 : 1.2), y: 0, z: end * (isServer ? COURT.shortService + 0.9 : 4.0) };
+    p.vel = { x: 0, y: 0, z: 0 };
+    p.stroke = null;
+    p.lockedUntil = 0;
+    p.splitUntil = 0;
+  }
+  const s = w.players[server];
+  const end = courtEnd(w, server);
+  w.shuttle = newShuttle({ x: s.pos.x + 0.3 * end, y: 1.1, z: s.pos.z - 0.45 * end });
+  w.lastHitter = null;
+  w.rallyHits = 0;
+  w.flight = null;
+  w.phase = "serve";
+  w.phaseSince = w.time;
+}
+
+function launch(w: World, from: Vec3, target: Vec3, shot: ShotType, grade: Grade): Vec3 {
+  let spec: LaunchSpec = SHOTS[shot].launch;
+  if (spec.mode === "speed" && grade === "perfect") spec = { ...spec, speed: spec.speed * 1.12 };
+  const vel = solveLaunch(from, target, spec);
+  if (grade === "early" || grade === "late") {
+    // A mistimed shot comes off the frame: less pace, and nobody checked that it clears the net.
+    const k = 0.8 + 0.22 * w.rng();
+    vel.x *= k;
+    vel.y *= k;
+    vel.z *= k;
+  }
+  return vel;
+}
+
+function sendShuttle(w: World, side: Side, vel: Vec3): void {
+  const s = w.shuttle;
+  s.vel = vel;
+  s.state = "flying";
+  s.touchedNet = false;
+  s.netClearance = null;
+  w.lastHitter = side;
+  w.rallyHits += 1;
+  w.flight = predictFlight(s.pos, s.vel);
+  w.flightStart = w.time;
+}
+
+function startStroke(w: World, side: Side, action: Action, input: PlayerInput, events: WorldEvent[]): void {
+  const p = w.players[side];
+  const end = courtEnd(w, side);
+  const serve = w.phase === "serve";
+  const hitAt = w.time + (serve ? SERVE_WINDUP : WINDUP[action]);
+  const meet = serve ? w.shuttle.pos : shuttleAt(w, hitAt);
+  const stroke: Stroke = {
+    action,
+    serve,
+    family: serve ? "under" : familyFor(meet.y),
+    hand: serve ? "fore" : handFor(p.pos, end, meet),
+    startedAt: w.time,
+    hitAt,
+    endsAt: hitAt + MISS_RECOVERY,
+    resolved: false,
+    aim: { right: input.right, forward: input.forward },
+    reachFor: { ...meet },
+    grade: null,
+  };
+  p.stroke = stroke;
+  events.push({ type: "swing", side, action });
+
+  // The opponent reads the swing: if they are settled, their split step lands as the shuttle is struck.
+  const opp = w.players[other(side)];
+  if (!serve && Math.hypot(opp.vel.x, opp.vel.z) < 1.5) opp.splitUntil = hitAt + 0.35;
+}
+
+function resolveStroke(w: World, side: Side, events: WorldEvent[]): void {
+  const p = w.players[side];
+  const stroke = p.stroke!;
+  const end = courtEnd(w, side);
+  stroke.resolved = true;
+  const s = w.shuttle;
+
+  if (stroke.serve) {
+    const shot: ShotType = stroke.action === "drop" ? "serveShort" : "serveHigh";
+    const target = shotTarget(shot, end, s.pos, stroke.aim, "good", w.rng, serviceCourt(w.score));
+    const at = { ...s.pos };
+    sendShuttle(w, side, launch(w, s.pos, target, shot, "good"));
+    stroke.grade = "good";
+    stroke.reachFor = at;
+    stroke.endsAt = stroke.hitAt + SHOTS[shot].recovery;
+    w.phase = "rally";
+    w.phaseSince = w.time;
+    events.push({ type: "hit", side, shot, grade: "good", speed: Math.hypot(s.vel.x, s.vel.y, s.vel.z), at });
+    return;
+  }
+
+  const mine = s.state === "flying" && w.lastHitter !== side && s.pos.z * end > 0;
+  if (mine) {
+    // The shuttle may have been struck since the button was pressed; read it again.
+    stroke.family = familyFor(s.pos.y);
+    stroke.hand = handFor(p.pos, end, s.pos);
+    const ideal = idealPoint(p.pos, end, stroke.family, stroke.hand);
+    const judged = judgeContact(ideal, REACH[stroke.family], s.pos, w.time, (t) => shuttleAt(w, t));
+    if (judged.grade !== "miss") {
+      const at = { ...s.pos };
+      const shot = resolveShot(stroke.action, at.y, Math.abs(p.pos.z));
+      const target = shotTarget(shot, end, at, stroke.aim, judged.grade, w.rng);
+      sendShuttle(w, side, launch(w, at, target, shot, judged.grade));
+      stroke.grade = judged.grade;
+      stroke.reachFor = at;
+      stroke.endsAt = stroke.hitAt + SHOTS[shot].recovery;
+      if (distXZ(at, p.pos) > LUNGE_FROM) p.lockedUntil = w.time + LUNGE_LOCK;
+      events.push({ type: "hit", side, shot, grade: judged.grade, speed: Math.hypot(s.vel.x, s.vel.y, s.vel.z), at });
+      return;
+    }
+  }
+  stroke.grade = "miss";
+  events.push({ type: "miss", side });
+}
+
+function settlePoint(w: World, events: WorldEvent[]): void {
+  const at = { ...w.shuttle.pos };
+  const hitter = w.lastHitter ?? w.score.server;
+  const targetEnd = -courtEnd(w, hitter) as End;
+  const isServe = w.rallyHits === 1;
+  const inCourt = isServe
+    ? inServiceCourt(at.x, at.z, targetEnd, serviceCourt(w.score))
+    : inSinglesCourt(at.x, at.z, targetEnd);
+  const to = inCourt ? hitter : other(hitter);
+  const reason: PointReason = inCourt ? "in" : w.shuttle.touchedNet ? "net" : isServe ? "serviceFault" : "out";
+  events.push({ type: "landed", at, inCourt });
+  const res = awardPoint(w.score, to);
+  w.score = res.score;
+  events.push({ type: "point", to, reason });
+  if (res.gameOver) events.push({ type: "gameOver", winner: to });
+  if (res.matchOver) events.push({ type: "matchOver", winner: to });
+  w.phase = "point";
+  w.phaseSince = w.time;
+  w.phaseUntil = w.time + POINT_PAUSE;
+}
+
+/** Advances the match by one fixed step. The only way in is the two players' inputs. */
+export function stepWorld(w: World, inputs: Record<Side, PlayerInput>, dt: number = DT): WorldEvent[] {
+  const events: WorldEvent[] = [];
+  if (w.phase === "over") return events;
+  w.time += dt;
+
+  if (w.phase === "point") {
+    for (const side of SIDES) {
+      const p = w.players[side];
+      if (p.stroke && w.time >= p.stroke.endsAt) p.stroke = null;
+      stepPlayer(p, NO_INPUT, courtEnd(w, side), w.time, dt, false);
+    }
+    if (w.time >= w.phaseUntil) {
+      if (w.score.winner) {
+        w.phase = "over";
+        w.phaseSince = w.time;
+      } else setUpServe(w);
+    }
+    return events;
+  }
+
+  const serving = w.phase === "serve";
+  for (const side of SIDES) {
+    const p = w.players[side];
+    const input = inputs[side];
+    const end = courtEnd(w, side);
+    stepPlayer(p, input, end, w.time, dt, serving);
+
+    if (p.stroke && w.time >= p.stroke.endsAt) p.stroke = null;
+    const mayStart = !p.stroke && (!serving || side === w.score.server);
+    if (input.action && mayStart) startStroke(w, side, input.action, input, events);
+
+    const stroke = p.stroke;
+    if (stroke && !stroke.resolved) {
+      stroke.aim.right = input.right;
+      stroke.aim.forward = input.forward;
+      if (w.time >= stroke.hitAt) resolveStroke(w, side, events);
+    }
+  }
+
+  if (w.phase === "rally") {
+    const result = stepShuttle(w.shuttle, dt);
+    if (result === "net") {
+      events.push({ type: "net" });
+      w.flight = predictFlight(w.shuttle.pos, w.shuttle.vel);
+      w.flightStart = w.time;
+    }
+    if (w.shuttle.state === "down") settlePoint(w, events);
+  }
+  return events;
+}
