@@ -1,5 +1,5 @@
 import { predictFlight, sampleFlight, solveLaunch, type Flight, type LaunchSpec } from "./ballistics";
-import { familyFor, handFor, idealPoint, judgeContact, MAX_CONTACT_HEIGHT, REACH, resolveShot, shotTarget } from "./contact";
+import { familyFor, handFor, idealPoint, judgeContact, MAX_CONTACT_HEIGHT, REACH, resolveShot, shotTarget, type Judgement } from "./contact";
 import { COURT, inServiceCourt, inSinglesCourt, other, type End, type Side } from "./court";
 import { newPlayer, NO_INPUT, stepPlayer, type Action, type Grade, type Player, type PlayerInput, type Stroke } from "./player";
 import { makeRng, type Rng } from "./rng";
@@ -30,6 +30,8 @@ export interface World {
   shuttle: Shuttle;
   score: Score;
   lastHitter: Side | null;
+  /** The shot the shuttle is flying from, or came down from. */
+  lastShot: ShotType | null;
   /** Hits in the current rally, the serve included. */
   rallyHits: number;
   /** The shuttle's whole flight from its last hit, and when that flight began. */
@@ -78,11 +80,61 @@ export function swingWouldReach(w: World, side: Side, action: Action, dt: number
 }
 
 const ACTIONS: Action[] = ["clear", "drop", "smash", "drive"];
+
 /**
- * True while every button would connect. This is what the on-court "press now" cue shows: it must not light for a
- * moment at which one of the four strokes, with its own wind-up, would still miss.
+ * How long before the racket could first reach the shuttle a press may be made and still count. It is about what a
+ * person needs to see the ring light and get a finger down: measured in play, a press 200 ms after the old ring,
+ * which lit only when the racket could already reach, was a miss three times in ten.
  */
-export const anySwingWouldReach = (w: World, side: Side): boolean => ACTIONS.every((action) => swingWouldReach(w, side, action));
+export const EARLY_PRESS = 0.2;
+
+/**
+ * What a press of `action` would come to if it were held back for `wait` seconds and then given: the same test the
+ * stroke will make when the racket comes through. Null when no stroke could be started then. Like
+ * `swingWouldReach`, it takes the player to be standing still.
+ */
+function contactAfter(w: World, side: Side, action: Action, wait: number): Judgement | null {
+  const p = w.players[side];
+  // Given after the wait, the press is taken up on the step that follows.
+  const start = w.time + wait + DT;
+  // The match frees the racket on the first step at or past the end of the stroke; a step later there is no doubt.
+  if (p.stroke && start < p.stroke.endsAt + 1e-9) return null;
+  const end = courtEnd(w, side);
+  const hitAt = start + windupFor(WINDUP[action]);
+  const meet = shuttleAt(w, hitAt);
+  if (meet.z * end <= 0) return null;
+  const family = familyFor(meet.y);
+  const ideal = idealPoint(p.pos, end, family, handFor(p.pos, end, meet));
+  return judgeContact(ideal, REACH[family], meet, hitAt, (t) => shuttleAt(w, t));
+}
+
+/**
+ * When to give a press of `action` that the player makes now: in how many seconds, counted in steps, and never
+ * more than `horizon`. It is the first moment at which the stroke would be a good one. That is the early edge of
+ * "Tốt", never "Chuẩn": the best grade still has to be timed by hand. If no moment in the horizon is good, it is the
+ * one that comes nearest; if the racket cannot get to the shuttle at all in that time, null.
+ */
+export function pressPlan(w: World, side: Side, action: Action, horizon: number = EARLY_PRESS): number | null {
+  if (w.phase !== "rally" || !w.flight || w.shuttle.state !== "flying" || w.lastHitter === side) return null;
+  let nearest: number | null = null;
+  let off = Infinity;
+  for (let i = 0; i * DT <= horizon + 1e-9; i += 1) {
+    const judged = contactAfter(w, side, action, i * DT);
+    if (!judged || judged.grade === "miss") continue;
+    if (judged.grade === "perfect" || judged.grade === "good") return i * DT;
+    if (Math.abs(judged.timingError) < off) {
+      off = Math.abs(judged.timingError);
+      nearest = i * DT;
+    }
+  }
+  return nearest;
+}
+
+/**
+ * True while a press of any button, made now, would connect. This is what the on-court "press now" ring shows. It
+ * lights a reaction time before the racket could reach, because a press made on seeing it is held until it can.
+ */
+export const pressWouldConnect = (w: World, side: Side): boolean => ACTIONS.every((action) => pressPlan(w, side, action) !== null);
 
 export function createWorld(opts: { format: MatchFormat; seed: number; firstServer?: Side }): World {
   const w: World = {
@@ -94,6 +146,7 @@ export function createWorld(opts: { format: MatchFormat; seed: number; firstServ
     shuttle: newShuttle({ x: 0, y: 1, z: 0 }),
     score: newScore(opts.format, opts.firstServer ?? "A"),
     lastHitter: null,
+    lastShot: null,
     rallyHits: 0,
     flight: null,
     flightStart: 0,
@@ -123,6 +176,7 @@ function setUpServe(w: World): void {
   // In front of the body, where the free hand can hold it.
   w.shuttle = newShuttle({ x: s.pos.x + 0.1 * end, y: 1.05, z: s.pos.z - 0.4 * end });
   w.lastHitter = null;
+  w.lastShot = null;
   w.rallyHits = 0;
   w.flight = null;
   w.phase = "serve";
@@ -143,13 +197,14 @@ function launch(w: World, from: Vec3, target: Vec3, shot: ShotType, grade: Grade
   return vel;
 }
 
-function sendShuttle(w: World, side: Side, vel: Vec3): void {
+function sendShuttle(w: World, side: Side, shot: ShotType, vel: Vec3): void {
   const s = w.shuttle;
   s.vel = vel;
   s.state = "flying";
   s.touchedNet = false;
   s.netClearance = null;
   w.lastHitter = side;
+  w.lastShot = shot;
   w.rallyHits += 1;
   w.flight = predictFlight(s.pos, s.vel);
   w.flightStart = w.time;
@@ -193,7 +248,7 @@ function resolveStroke(w: World, side: Side, events: WorldEvent[]): void {
     const shot: ShotType = stroke.action === "drop" ? "serveShort" : "serveHigh";
     const target = shotTarget(shot, end, s.pos, stroke.aim, "good", w.rng, serviceCourt(w.score));
     const at = { ...s.pos };
-    sendShuttle(w, side, launch(w, s.pos, target, shot, "good"));
+    sendShuttle(w, side, shot, launch(w, s.pos, target, shot, "good"));
     stroke.grade = "good";
     stroke.reachFor = at;
     stroke.endsAt = stroke.hitAt + SHOTS[shot].recovery;
@@ -214,7 +269,7 @@ function resolveStroke(w: World, side: Side, events: WorldEvent[]): void {
       const at = { ...s.pos };
       const shot = resolveShot(stroke.action, at.y, Math.abs(p.pos.z));
       const target = shotTarget(shot, end, at, stroke.aim, judged.grade, w.rng);
-      sendShuttle(w, side, launch(w, at, target, shot, judged.grade));
+      sendShuttle(w, side, shot, launch(w, at, target, shot, judged.grade));
       stroke.grade = judged.grade;
       stroke.reachFor = at;
       stroke.endsAt = stroke.hitAt + SHOTS[shot].recovery;

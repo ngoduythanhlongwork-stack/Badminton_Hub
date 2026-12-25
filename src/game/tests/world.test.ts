@@ -4,7 +4,7 @@ import { inServiceCourt } from "../src/sim/court";
 import { NO_INPUT, type Action, type PlayerInput } from "../src/sim/player";
 import { FORMATS } from "../src/sim/rules";
 import { DT } from "../src/sim/shuttle";
-import { anySwingWouldReach, createWorld, shuttleAt, stepWorld, swingWouldReach, WINDUP, type World, type WorldEvent } from "../src/sim/world";
+import { createWorld, pressWouldConnect, shuttleAt, stepWorld, swingWouldReach, WINDUP, type World, type WorldEvent } from "../src/sim/world";
 
 const press = (action: Action, right = 0, forward = 0): PlayerInput => ({ right, forward, action });
 const idle = { A: NO_INPUT, B: NO_INPUT };
@@ -238,31 +238,41 @@ describe("the press-now cue", () => {
     expect(lit).toBeGreaterThan(10);
   });
 
-  it("lights only while every button would connect", () => {
+  it("lights the ring a reaction time before every button could reach, and keeps it lit while they can", () => {
     const w = incoming(0);
     let lit = 0;
+    let reach = 0;
+    let wentOut = false;
     for (let t = 0; t < 6 && w.phase === "rally"; t += DT) {
       stepWorld(w, idle);
       const all = ACTIONS.every((a) => swingWouldReach(w, "A", a));
-      expect(anySwingWouldReach(w, "A")).toBe(all);
-      if (all) lit += 1;
+      const ring = pressWouldConnect(w, "A");
+      // Whenever a press taken as it is would connect, the ring is lit; and it lights once, not on and off.
+      if (all) expect(ring).toBe(true);
+      if (lit > 0 && !ring) wentOut = true;
+      if (wentOut) expect(ring).toBe(false);
+      if (all) reach += 1;
+      if (ring) lit += 1;
     }
-    expect(lit).toBeGreaterThan(10);
+    expect(reach).toBeGreaterThan(10);
+    // The head start, in steps.
+    expect(lit - reach).toBeGreaterThanOrEqual(Math.round(0.15 / DT));
+    expect(lit - reach).toBeLessThanOrEqual(Math.round(0.2 / DT) + 1);
   });
 
   it("stays off for the player who just hit, for a shuttle out of reach, and once a swing has started", () => {
     const far = incoming(3);
     const near = incoming(0);
-    expect(anySwingWouldReach(near, "B")).toBe(false);
+    expect(pressWouldConnect(near, "B")).toBe(false);
     let everLit = false;
     for (let t = 0; t < 6 && far.phase === "rally"; t += DT) {
       stepWorld(far, idle);
-      everLit ||= anySwingWouldReach(far, "A") || ACTIONS.some((a) => swingWouldReach(far, "A", a));
+      everLit ||= pressWouldConnect(far, "A") || ACTIONS.some((a) => swingWouldReach(far, "A", a));
     }
     expect(everLit).toBe(false);
-    run(near, () => anySwingWouldReach(near, "A"));
-    expect(anySwingWouldReach(near, "A")).toBe(true);
+    run(near, () => pressWouldConnect(near, "A"));
+    expect(pressWouldConnect(near, "A")).toBe(true);
     stepWorld(near, { A: press("clear"), B: NO_INPUT });
-    expect(anySwingWouldReach(near, "A")).toBe(false);
+    expect(pressWouldConnect(near, "A")).toBe(false);
   });
 });

@@ -1,36 +1,79 @@
 import { describe, expect, it } from "vitest";
-import { createSfx, MAX_VOICES } from "../src/audio/sfx";
+import { createSfx, CROWD_VOICES, MAX_VOICES } from "../src/audio/sfx";
+import type { Reaction } from "../src/sim/reaction";
 
 /** Just enough of Web Audio to see what a sound is made of: which nodes, how loud, how bright. */
 class Param {
   value = 0;
   peak = 0;
+  /** Where the last ramp ends. */
+  end = 0;
   setValueAtTime(v: number) {
     this.value = v;
+    this.end = v;
     this.peak = Math.max(this.peak, v);
   }
   exponentialRampToValueAtTime(v: number) {
+    this.end = v;
     this.peak = Math.max(this.peak, v);
   }
+  linearRampToValueAtTime(v: number) {
+    this.exponentialRampToValueAtTime(v);
+  }
+  setTargetAtTime(v: number) {
+    this.setValueAtTime(v);
+  }
 }
+/** What a recording decodes to here: its address and how long it is. */
+type Recording = { url: string; duration: number; length: number };
 class Node {
   gain = new Param();
   frequency = new Param();
+  playbackRate = new Param();
   Q = new Param();
+  threshold = new Param();
+  knee = new Param();
+  ratio = new Param();
+  attack = new Param();
+  release = new Param();
   type = "";
-  buffer: unknown = null;
+  buffer: (Partial<Recording> & { length: number }) | null = null;
   loop = false;
   onended: (() => void) | null = null;
   started = false;
-  constructor(readonly kind: string) {}
-  connect(to: Node) {
+  stopped = false;
+  /** When it was asked to start, where in its buffer, and how much of the buffer it was given. */
+  at = 0;
+  offset = 0;
+  seconds = Infinity;
+  /** The nodes this one feeds. */
+  to: unknown[] = [];
+  constructor(readonly kind: string) {
+    this.playbackRate.value = 1;
+  }
+  connect<T>(to: T): T {
+    this.to.push(to);
     return to;
   }
-  start() {
+  start(when = 0, offset = 0, seconds = Infinity) {
     this.started = true;
+    this.at = when;
+    this.offset = offset;
+    this.seconds = seconds;
   }
-  stop() {}
+  stop() {
+    this.stopped = true;
+  }
 }
+/** Lengths close to those of the real files, so a test of "how long" means something. */
+const LENGTHS: Record<string, number> = {
+  "cheer-students": 9.94,
+  "cheer-small": 3.02,
+  "cheer-children": 7.59,
+  "claps-kids": 3.67,
+  groan: 5.02,
+  "music-loop": 72,
+};
 class FakeAudio {
   static made = 0;
   nodes: Node[] = [];
@@ -50,7 +93,16 @@ class FakeAudio {
   createOscillator = () => this.add("osc");
   createBiquadFilter = () => this.add("filter");
   createBufferSource = () => this.add("source");
-  createBuffer = (_c: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
+  createDynamicsCompressor = () => this.add("limiter");
+  createBuffer = (channels: number, length: number) => {
+    const data = Array.from({ length: channels }, () => new Float32Array(length));
+    return { length, getChannelData: (c: number) => data[c]! };
+  };
+  decodeAudioData = (data: { url: string }, ok: (buffer: Recording) => void) => {
+    const name = Object.keys(LENGTHS).find((n) => data.url.includes(n));
+    const duration = name ? LENGTHS[name]! : 1;
+    ok({ url: data.url, duration, length: Math.floor(duration * this.sampleRate) });
+  };
   resume = () => {
     this.state = "running";
     return Promise.resolve();
@@ -62,10 +114,15 @@ class FakeAudio {
   close = () => Promise.resolve();
 }
 
-function setup() {
+/** Lets the downloads the game has asked for arrive. */
+const arrive = () => new Promise<void>((done) => setTimeout(done, 0));
+
+function setup(opts: { network?: "up" | "down" | "missing"; muted?: boolean } = {}) {
   FakeAudio.made = 0;
   const store = new Map<string, string>();
+  if (opts.muted) store.set("sannha.muted", "1");
   let audio: FakeAudio | null = null;
+  const asked: string[] = [];
   const view = {
     AudioContext: class extends FakeAudio {
       constructor() {
@@ -74,12 +131,25 @@ function setup() {
         audio = this;
       }
     },
+    fetch: (url: string) => {
+      asked.push(url);
+      if (opts.network === "down") return Promise.reject(new Error("offline"));
+      return Promise.resolve({ ok: opts.network !== "missing", status: opts.network === "missing" ? 404 : 200, arrayBuffer: () => Promise.resolve({ url }) });
+    },
     localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) },
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   } as unknown as Window;
   const sfx = createSfx(view);
-  return { sfx, store, view, audio: () => audio!, mark: () => audio!.nodes.length, since: (from: number) => audio!.nodes.slice(from) };
+  return { sfx, store, view, asked, audio: () => audio!, mark: () => audio!.nodes.length, since: (from: number) => audio!.nodes.slice(from) };
+}
+
+/** A game whose sound is on and whose recordings have all arrived. */
+async function ready() {
+  const s = setup();
+  s.sfx.unlock();
+  await arrive();
+  return s;
 }
 
 /** The loudest and the brightest a sound gets. */
@@ -89,13 +159,24 @@ const shape = (nodes: Node[]) => ({
   voices: nodes.filter((n) => (n.kind === "source" || n.kind === "osc") && n.started).length,
 });
 
+const point = (heat: number, over: Partial<Reaction> = {}): Reaction => ({ to: "A", kind: "winner", heat, final: false, ...over });
+/** The recordings among these nodes that were set playing, by the name of their file. */
+const played = (nodes: Node[], name: string) => nodes.filter((n) => n.kind === "source" && n.started && n.buffer?.url?.includes(name));
+const recordings = (nodes: Node[]) => nodes.filter((n) => n.kind === "source" && n.started && n.buffer?.url !== undefined);
+/** How loud a recording was played: the level of the gain it feeds. */
+const level = (n: Node) => (n.to[0] as Node).gain.peak;
+/** How long a recording is heard for. */
+const heard = (n: Node) => Math.min(n.seconds, n.buffer!.duration! - n.offset) / n.playbackRate.value;
+
 describe("sound", () => {
   it("makes nothing until the visitor has touched the page", () => {
-    const { sfx } = setup();
+    const { sfx, asked } = setup();
     sfx.hit("smash", "perfect", 40);
     sfx.whistle();
     // Browsers refuse audio before a gesture; asking early leaves a dead context behind on iOS.
     expect(FakeAudio.made).toBe(0);
+    // And nobody pays for two megabytes of sound before they have shown they want to play.
+    expect(asked).toHaveLength(0);
     sfx.unlock();
     expect(FakeAudio.made).toBe(1);
     sfx.unlock();
@@ -126,22 +207,30 @@ describe("sound", () => {
     sfx.hit("clear", "late", 30);
     const late = since(from);
     // The ring of a clean hit is a high note; a late one is duller than the same shot struck well.
-    expect(perfect.some((n) => n.kind === "osc" && n.frequency.value > 1800)).toBe(true);
-    expect(late.some((n) => n.kind === "osc" && n.frequency.value > 1800)).toBe(false);
+    expect(perfect.some((n) => n.kind === "osc" && n.frequency.value > 1200)).toBe(true);
+    expect(late.some((n) => n.kind === "osc" && n.frequency.value > 1200)).toBe(false);
     expect(shape(late).bright).toBeLessThan(shape(perfect).bright);
+    // Measured in play, a mistimed lift used to come out 4.6 dB louder than a clean one.
+    expect(shape(late).loud).toBeLessThan(shape(perfect).loud);
+    // And the ring keeps clear of the whistle's pitch.
+    from = mark();
+    sfx.whistle();
+    const whistle = Math.min(...since(from).filter((n) => n.kind === "osc").map((n) => n.frequency.value));
+    const ring = Math.max(...perfect.filter((n) => n.kind === "osc").map((n) => n.frequency.value));
+    expect(ring).toBeLessThan(whistle * 0.8);
   });
 
-  it("muting silences everything at once and is remembered", () => {
-    const { sfx, store, view, audio } = setup();
-    sfx.unlock();
+  it("muting silences everything at once and is remembered", async () => {
+    const { sfx, store, view, audio } = await ready();
     const master = audio().nodes.find((n) => n.kind === "gain")!;
     expect(master.gain.value).toBeGreaterThan(0);
     sfx.setMuted(true);
-    // The ambience keeps running underneath, so it is the master level that must drop.
+    // The music keeps running underneath, so it is the master level that must drop.
     expect(master.gain.value).toBe(0);
     expect(store.get("sannha.muted")).toBe("1");
     const from = audio().nodes.length;
     sfx.hit("smash", "perfect", 40);
+    sfx.crowd(point(1));
     expect(audio().nodes.length).toBe(from);
 
     const again = createSfx(view);
@@ -150,26 +239,183 @@ describe("sound", () => {
     expect(master.gain.value).toBeGreaterThan(0);
   });
 
+  it("does not download the recordings for a visitor who has the sound off, until they turn it on", async () => {
+    const { sfx, asked } = setup({ muted: true });
+    sfx.unlock();
+    await arrive();
+    expect(asked).toHaveLength(0);
+    sfx.setMuted(false);
+    await arrive();
+    expect(asked).toHaveLength(6);
+    // Turning it off and on again does not fetch them twice.
+    sfx.setMuted(true);
+    sfx.setMuted(false);
+    expect(asked).toHaveLength(6);
+  });
+
   it("never plays more than its share of sounds at once", () => {
     const { sfx, mark, since } = setup();
     sfx.unlock();
     const from = mark();
     for (let i = 0; i < 40; i += 1) {
-      sfx.cheer(30);
       sfx.hit("smash", "perfect", 50);
       sfx.step();
     }
     expect(shape(since(from)).voices).toBe(MAX_VOICES);
   });
 
-  it("is silent while the page is in the background, and schedules nothing to go off on return", () => {
-    const { sfx, audio, mark, since } = setup();
+  it("is quiet between sounds: no cicadas, nothing that hums on its own", async () => {
+    const { sfx, audio } = setup();
     sfx.unlock();
+    // The owner heard the old yard ambience as a buzz behind the menus. Until the music arrives there is nothing.
+    expect(audio().nodes.filter((n) => n.started)).toHaveLength(0);
+    await arrive();
+    const running = audio().nodes.filter((n) => n.started);
+    expect(running).toHaveLength(1);
+    expect(running[0]!.buffer?.url).toContain("music-loop");
+  });
+
+  it("plays the music round and round, softly, and more softly during a match", async () => {
+    const { sfx, audio, mark, since } = await ready();
+    const music = played(audio().nodes, "music-loop")[0]!;
+    expect(music.loop).toBe(true);
+    const volume = (music.to[0] as Node).gain;
+    const menu = volume.value;
+    expect(menu).toBeGreaterThan(0);
+    // Well under a racket's crack: it is there to fill the silence, not to be listened to.
+    expect(menu).toBeLessThan(0.5);
+    sfx.setScene("match");
+    expect(volume.value).toBeLessThan(menu * 0.7);
+    expect(volume.value).toBeGreaterThan(0);
+    sfx.setScene("menu");
+    expect(volume.value).toBe(menu);
+    // The music is not one of the game's voices: a full house of rackets still sounds over it.
+    const from = mark();
+    for (let i = 0; i < 40; i += 1) sfx.click();
+    expect(shape(since(from)).voices).toBe(MAX_VOICES);
+  });
+
+  it("remembers that a match is on when the music arrives late", async () => {
+    const { sfx, audio } = setup();
+    sfx.unlock();
+    sfx.setScene("match");
+    await arrive();
+    const late = (played(audio().nodes, "music-loop")[0]!.to[0] as Node).gain.value;
+    const { audio: other } = await ready();
+    expect(late).toBeLessThan((played(other().nodes, "music-loop")[0]!.to[0] as Node).gain.value);
+  });
+
+  it("answers every point from the benches, a small one too", async () => {
+    const { sfx, audio, mark, since } = await ready();
+    const from = mark();
+    sfx.crowd(point(0.15, { kind: "error" }));
+    const out = since(from);
+    // Real voices and real hands: a point that passes in silence is what the owner asked to be rid of.
+    expect(played(out, "cheer-small")).toHaveLength(1);
+    expect(played(out, "claps-kids")).toHaveLength(1);
+    expect(played(out, "groan")).toHaveLength(1);
+    // Nobody reacts on the instant: it begins a moment after the shuttle is down.
+    for (const n of recordings(out)) expect(n.at).toBeGreaterThan(audio().currentTime + 0.1);
+  });
+
+  it("gives a great rally the whole school, louder and for longer", async () => {
+    const { sfx, mark, since } = await ready();
+    let from = mark();
+    sfx.crowd(point(0.2));
+    const small = since(from);
+    for (const n of small) n.onended?.();
+    from = mark();
+    sfx.crowd(point(0.55));
+    const good = since(from);
+    for (const n of good) n.onended?.();
+    from = mark();
+    sfx.crowd(point(1));
+    const great = since(from);
+
+    expect(played(small, "cheer-students")).toHaveLength(0);
+    const hall = played(good, "cheer-students")[0]!;
+    const full = played(great, "cheer-students")[0]!;
+    expect(level(full)).toBeGreaterThan(level(hall));
+    expect(heard(full)).toBeGreaterThan(heard(hall) + 0.8);
+    expect(heard(hall)).toBeGreaterThan(Math.max(...recordings(small).map(heard)));
+    // Only the best rallies bring the little ones to their feet as well.
+    expect(played(good, "cheer-children")).toHaveLength(0);
+    expect(played(great, "cheer-children")).toHaveLength(1);
+    // That recording is far louder than the others on the disc; it is laid under the cheer, not over it.
+    expect(level(played(great, "cheer-children")[0]!)).toBeLessThan(level(full) * 0.5);
+  });
+
+  it("groans louder at a mistake than at a winner", async () => {
+    const { sfx, mark, since } = await ready();
+    let from = mark();
+    sfx.crowd(point(0.5, { kind: "error" }));
+    const error = played(since(from), "groan")[0]!;
+    for (const n of since(from)) n.onended?.();
+    from = mark();
+    sfx.crowd(point(0.5, { kind: "winner" }));
+    const winner = played(since(from), "groan");
+    expect(winner.every((n) => level(n) < level(error) * 0.6)).toBe(true);
+    // The recording is five seconds long and only its first second and a half is the groan.
+    expect(heard(error)).toBeLessThan(2);
+  });
+
+  it("the match point is cheered longest", async () => {
+    const { sfx, mark, since } = await ready();
+    let from = mark();
+    sfx.crowd(point(1));
+    const great = Math.max(...recordings(since(from)).map(heard));
+    for (const n of since(from)) n.onended?.();
+    from = mark();
+    sfx.crowd(point(1, { final: true }));
+    expect(Math.max(...recordings(since(from)).map(heard))).toBeGreaterThan(great + 2);
+  });
+
+  it("never plays a recording past its end, and fades every one out", async () => {
+    const { sfx, mark, since } = await ready();
+    const from = mark();
+    for (const r of [point(0.15, { kind: "error" }), point(0.5), point(1), point(1, { final: true })]) {
+      sfx.crowd(r);
+      for (const n of since(from)) n.onended?.();
+    }
+    const all = recordings(since(from));
+    expect(all.length).toBeGreaterThan(8);
+    for (const n of all) {
+      expect(n.offset + n.seconds).toBeLessThanOrEqual(n.buffer!.duration! + 1e-9);
+      // A recording cut off at full level clicks.
+      expect((n.to[0] as Node).gain.end).toBeLessThan(0.001);
+    }
+  });
+
+  it("never lets the benches take a voice from the rackets", async () => {
+    const { sfx, mark, since } = await ready();
+    let from = mark();
+    for (let i = 0; i < 20; i += 1) sfx.crowd(point(1, { final: true }));
+    expect(recordings(since(from))).toHaveLength(CROWD_VOICES);
+    from = mark();
+    sfx.hit("smash", "perfect", 50);
+    expect(shape(since(from)).voices).toBe(3);
+  });
+
+  it.each(["down", "missing"] as const)("plays on without the recordings when the network is %s", async (network) => {
+    const { sfx, audio, mark, since } = setup({ network });
+    sfx.unlock();
+    await arrive();
+    const from = mark();
+    expect(() => sfx.crowd(point(1, { final: true }))).not.toThrow();
+    expect(recordings(since(from))).toHaveLength(0);
+    expect(audio().nodes.filter((n) => n.started)).toHaveLength(0);
+    // The game's own sounds are made on the spot and need nothing from the network.
+    sfx.hit("smash", "perfect", 50);
+    expect(shape(since(from)).voices).toBe(3);
+  });
+
+  it("is silent while the page is in the background, and schedules nothing to go off on return", async () => {
+    const { sfx, audio, mark, since } = await ready();
     sfx.setAway(true);
-    // The context is what carries the cicadas, so it is the context that must stop.
+    // The context is what carries the music, so it is the context that must stop.
     expect(audio().state).toBe("suspended");
     let from = mark();
-    sfx.cheer(30);
+    sfx.crowd(point(1));
     sfx.whistle();
     // A sound scheduled on a stopped context never ends: it would hold its voice and burst out on return.
     expect(since(from)).toHaveLength(0);
@@ -182,6 +428,44 @@ describe("sound", () => {
     from = mark();
     sfx.click();
     expect(shape(since(from)).voices).toBe(1);
+  });
+
+  it("comes back after a phone call or Siri has interrupted it", () => {
+    const { sfx, audio } = setup();
+    sfx.unlock();
+    // iPhones do not call this state "suspended", and a context left in it plays nothing until it is resumed.
+    audio().state = "interrupted";
+    sfx.unlock();
+    expect(audio().state).toBe("running");
+    audio().state = "interrupted";
+    sfx.setAway(false);
+    expect(audio().state).toBe("running");
+  });
+
+  it("connects its nodes one at a time, for browsers whose connect() hands nothing back", () => {
+    const { sfx, view, audio } = setup();
+    // Safari before 14.1: a chained a.connect(b).connect(c) throws there, inside the step of the match.
+    const Real = (view as unknown as { AudioContext: new () => FakeAudio }).AudioContext;
+    (view as unknown as { AudioContext: unknown }).AudioContext = class extends Real {
+      constructor() {
+        super();
+        for (const make of ["createGain", "createOscillator", "createBiquadFilter", "createBufferSource", "createDynamicsCompressor"] as const) {
+          const original = this[make];
+          this[make] = () => {
+            const node = original();
+            node.connect = (() => undefined) as never;
+            return node;
+          };
+        }
+      }
+    };
+    expect(() => sfx.unlock()).not.toThrow();
+    expect(() => {
+      sfx.hit("smash", "perfect", 50);
+      sfx.whistle();
+      sfx.click();
+    }).not.toThrow();
+    expect(audio().nodes.filter((n) => n.started).length).toBeGreaterThan(3);
   });
 
   it("plays on in silence when the browser will not give it an audio context", () => {
@@ -199,6 +483,13 @@ describe("sound", () => {
     // This runs inside the listener for every tap and key press: an error here would be thrown on each of them.
     expect(() => sfx.unlock()).not.toThrow();
     expect(() => sfx.hit("smash", "perfect", 40)).not.toThrow();
+  });
+
+  it("stops the music when the game is taken off the page", async () => {
+    const { sfx, audio } = await ready();
+    const music = played(audio().nodes, "music-loop")[0]!;
+    sfx.dispose();
+    expect(music.stopped).toBe(true);
   });
 
   it("frees a voice when its sound has ended", () => {

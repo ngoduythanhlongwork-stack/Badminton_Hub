@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { End, Side } from "../sim/court";
+import { reactionTo } from "../sim/reaction";
 import type { Vec3 } from "../sim/vec";
-import { anySwingWouldReach, courtEnd, shuttleAt, type World, type WorldEvent } from "../sim/world";
+import { courtEnd, pressWouldConnect, shuttleAt, type World, type WorldEvent } from "../sim/world";
 import { createFollow, fitCamera, lifted, liftFor, stepFollow, type CameraPose } from "./camera";
 import { LOOKS, type CharacterId } from "./character/looks";
 import { paint } from "./look";
@@ -128,7 +129,7 @@ export function createRenderer(mount: HTMLElement): Renderer {
   marker.position.y = 0.016;
   scene.add(marker);
 
-  // Fills the ring while a swing started now would reach the shuttle: "press now".
+  // Fills the ring while a press made now would meet the shuttle: "press now".
   const cue = new THREE.Mesh(
     new THREE.CircleGeometry(0.24, 32),
     new THREE.MeshBasicMaterial({ color: 0xfff6c9, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }),
@@ -136,6 +137,16 @@ export function createRenderer(mount: HTMLElement): Renderer {
   cue.rotation.x = -Math.PI / 2;
   cue.position.y = 0.018;
   scene.add(cue);
+
+  // The same message around the shuttle itself, which is where the player is looking: the ring on the floor can be
+  // a third of the screen away from a high shuttle.
+  const halo = new THREE.Mesh(
+    new THREE.RingGeometry(0.21, 0.27, 32),
+    new THREE.MeshBasicMaterial({ color: 0xfff6c9, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+  );
+  halo.renderOrder = 2;
+  halo.visible = false;
+  scene.add(halo);
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
   let aspect = 1;
@@ -191,7 +202,9 @@ export function createRenderer(mount: HTMLElement): Renderer {
       camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
       camera.updateProjectionMatrix();
       stage.chalk(w.score.points.A, w.score.points.B);
-      stage.update(now / 1000, w.shuttle.pos, view.reducedMotion === true);
+      // From the sixth hit of a rally the benches start to lean in.
+      const tension = w.phase === "rally" ? Math.min(1, Math.max(0, (w.rallyHits - 5) / 8)) : 0;
+      stage.update(now / 1000, w.shuttle.pos, view.reducedMotion === true, tension);
 
       // The characters live on the match clock: a paused match holds its pose, a fast-forwarded one keeps up.
       const fresh = !drawn || drawn.world !== w || w.time < drawn.time;
@@ -259,9 +272,16 @@ export function createRenderer(mount: HTMLElement): Renderer {
       // Where the incoming shuttle will come down, so the player knows where to run.
       const incoming = w.phase === "rally" && s.state === "flying" && w.lastHitter !== null && w.lastHitter !== view.human && w.flight !== null;
       // The ring widens as it fills, so the change still shows when the player is standing on it.
-      const lit = incoming && anySwingWouldReach(w, view.human);
+      const lit = incoming && pressWouldConnect(w, view.human);
       marker.visible = incoming;
       cue.visible = lit;
+      halo.visible = lit;
+      if (lit) {
+        halo.position.set(s.pos.x, s.pos.y, s.pos.z);
+        // Flat to the screen, whatever the camera is doing.
+        halo.quaternion.copy(camera.quaternion);
+        halo.scale.setScalar((aspect < 1 ? 1.5 : 1.1) * (view.reducedMotion ? 1 : 1 + 0.1 * Math.sin(w.time * 18)));
+      }
       if (incoming && w.flight) {
         marker.position.x = cue.position.x = w.flight.landing.x;
         marker.position.z = cue.position.z = w.flight.landing.z;
@@ -292,7 +312,7 @@ export function createRenderer(mount: HTMLElement): Renderer {
     },
     onEvent(e, w) {
       if (e.type !== "point") return;
-      stage.cheer(e.to);
+      stage.react(reactionTo(w, e));
       for (const side of ["A", "B"] as const) {
         const a = actors[side];
         if (a) setMood(a.animator, side === e.to ? "won" : "lost", w.time);
@@ -302,7 +322,7 @@ export function createRenderer(mount: HTMLElement): Renderer {
       for (const a of Object.values(actors)) a.character.dispose();
       stage.dispose();
       // What this file made itself: the shuttle, its trail and shadow, and the two rings on the floor.
-      for (const made of [shuttle, trail, shuttleShadow, marker, cue]) {
+      for (const made of [shuttle, trail, shuttleShadow, marker, cue, halo]) {
         made.traverse((o) => {
           const part = o as THREE.Mesh;
           part.geometry?.dispose();

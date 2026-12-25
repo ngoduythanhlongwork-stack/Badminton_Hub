@@ -167,7 +167,7 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
         if (w.players[side].stroke) return { right: serveAim, forward: 0, action: null };
         if (seenPhaseSince !== w.phaseSince) {
           seenPhaseSince = w.phaseSince;
-          serveAt = w.time + 1.1 + rng() * 0.6;
+          serveAt = w.time + 0.7 + rng() * 0.4;
         }
         if (w.time < serveAt) return NO_INPUT;
         serveAim = [-1, 0, 1][Math.floor(rng() * 3)]!;

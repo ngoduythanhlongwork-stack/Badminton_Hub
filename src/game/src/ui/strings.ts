@@ -35,6 +35,8 @@ export const TEXT = {
   title: "SÂN NHÀ",
   tagline: "Một cây vợt, một khoảng sân, một trận không nhường.",
   quickPlay: "Đánh nhanh",
+  exit: "Thoát",
+  exitTo: "Thoát về trang chủ Badminton Hub",
   enter: "Vào trận",
   back: "Quay lại",
   character: "Nhân vật",

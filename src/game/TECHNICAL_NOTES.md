@@ -34,7 +34,28 @@ Cú vung có một thời điểm vợt đi qua (`hitAt`, sau khi bấm 0,10–0
 2. Cầu phải nằm trong tầm với quanh "điểm đẹp" của kiểu vung (trên đầu, ngang người, dưới thấp). Ngoài tầm là hụt, quả cầu không bị đụng tới.
 3. Nhịp đánh = `hitAt` trừ thời điểm cầu đi gần điểm đẹp nhất. Chuẩn: lệch ≤ 0,05 giây và cầu qua cách điểm đẹp ≤ 0,35 m. Tốt: ≤ 0,12 giây và ≤ 0,7 m. Còn lại là Sớm hoặc Trễ.
 
-Vòng vàng trên sân đầy lên và nở rộng khi `anySwingWouldReach` trả lời "có", tức là khi **cả bốn nút** đều sẽ chạm cầu. `swingWouldReach` tính cho từng nút: nút bấm lúc này được nhận ở bước kế, vợt đi qua sau đúng thời gian vung của nút đó, và phép thử tầm với là phép thử ở bước 2. Kiểm thử so từng bước của một đường cầu với kết quả thật của cú bấm. Hàm coi như người chơi đứng yên trong lúc vung; người còn đang chạy có thể trượt ra khỏi tầm.
+`swingWouldReach` trả lời cho từng nút: nút bấm lúc này được nhận ở bước kế, vợt đi qua sau đúng thời gian vung của nút đó, và phép thử tầm với là phép thử ở bước 2. Kiểm thử so từng bước của một đường cầu với kết quả thật của cú bấm. Hàm coi như người chơi đứng yên trong lúc vung; người còn đang chạy có thể trượt ra khỏi tầm.
+
+### Bấm sớm vẫn trúng
+
+Người thật cần khoảng 0,2 giây từ lúc thấy tín hiệu tới lúc ngón tay chạm phím. Lần chơi thử ngày 2026-12-25 đo được: khi vòng báo chỉ sáng lúc vợt *đã* với tới, bấm trễ 0,2 giây sau vòng báo thì hụt 3 lần trong 10 và chỉ 36% là cú sạch. Nên:
+
+- `pressPlan(w, side, action)` (`sim/world.ts`) trả lời: một cú bấm **lúc này** nên được đưa vào trận sau bao lâu, trong giới hạn `EARLY_PRESS` = 0,2 giây. Đó là thời điểm đầu tiên cú đánh đạt "Tốt". Nếu không thời điểm nào đạt, lấy thời điểm lệch nhịp ít nhất; nếu vợt không thể tới cầu trong 0,2 giây, trả về "không".
+- `app/assist.ts` giữ cú bấm của **người chơi** đúng chừng đó rồi mới đưa cho trận đấu. Máy không đi qua đây, và mô phỏng không đổi: chỉ có thời điểm trận đấu được báo về cú bấm là dời đi. Bấm quá sớm (ngoài 0,2 giây) vẫn là vung hụt ngay lập tức như trước.
+- Cú bấm được giữ dừng ở mép sớm của "Tốt", không nhắm tới "Chuẩn" (bấm ngay lúc vòng sáng thì 16% thành "Chuẩn" do chân còn đang chạy; tự canh nhịp, bấm muộn hơn 0,2 giây, thì 58%).
+- Cùng cơ chế đó nhớ giúp một cú bấm ngay trước lúc được giao cầu, hoặc lúc vợt chưa kịp thu về sau cú hụt (tối đa 0,2 giây), thay vì nuốt mất.
+- Vòng vàng trên sân đầy lên, và một vòng sáng hiện quanh **chính quả cầu**, khi `pressWouldConnect` trả lời "có": cả bốn nút, bấm lúc này, đều sẽ chạm cầu. Vòng sáng liền một mạch tới khi cầu chạm đất, sớm hơn trước 0,2 giây.
+
+Đo bằng kiểm thử (`tests/assist.test.ts`: chân do máy "Vừa" điều khiển, nút bấm một lần cho mỗi quả, trễ một khoảng cố định sau khi vòng sáng; đối thủ là máy "Dễ"):
+
+| Bấm sau khi vòng sáng | Cú sạch (Chuẩn + Tốt), nút Phông | Hụt, nút Phông | Cú sạch, nút Đập | Hụt, nút Đập |
+|---|---|---|---|---|
+| ngay lập tức | 98% (96–100) | 0% (0–1) | 98% (94–100) | 0% (0–2) |
+| 0,1 giây | 98% (97–100) | 1% (0–1) | 97% (90–100) | 2% (0–5) |
+| 0,2 giây | 89% (84–94) | 9% (5–14) | 85% (76–94) | 12% (5–18) |
+| 0,3 giây | 69% (62–77) | 26% (19–33) | 60% (48–69) | 30% (22–38) |
+
+Mỗi ô là gộp 12 trận với 12 hạt giống; trong ngoặc là trận thấp nhất và cao nhất. Trước khi sửa, bấm trễ 0,2 giây sau vòng báo cũ chỉ sạch 36–39% và hụt 30–36%. Phần hụt còn lại ở 0,2–0,3 giây là các cú nhanh và thấp: từ lúc vòng sáng tới lúc cầu chạm đất chỉ có khoảng 0,4 giây, không cách giữ nút nào cứu được. Bấm đúp ngay sau khi chính mình đánh trúng thì cú thứ hai bị bỏ qua như trước, không thành vung hụt. **Đây là số đo với "người chơi" giả lập; chưa có người thật thử lại sau khi sửa.**
 
 Cú Chuẩn và Tốt được ngắm cách vạch ít nhất 0,4 m và không gần hơn khoảng 2,2 lần độ tản của chính nó, nên một cú game gọi là "Tốt" chỉ ra ngoài vài lần trong một trăm. Cú giao còn có thêm vạch giao cầu ngắn phía trước.
 
@@ -64,9 +85,41 @@ Máy quay đứng sau người chơi và tự lùi, ngửa lên khi cầu sắp 
 
 Sau màn hình chính và màn hình chọn là một trận hai máy tự đánh; nó không phát tiếng và không ghi gì.
 
+### Khán giả
+
+Mười lăm học sinh ngồi ghế đá và đứng quanh sân (`scene/crowd.ts`), chia đôi cổ vũ cho hai bên. Mỗi em là ba lưới (thân, đầu, hai tay); chỉ thân đổ bóng để đỡ lệnh vẽ. Đầu luôn quay theo quả cầu, và từ cú đánh thứ sáu của một loạt đánh các em chồm người tới.
+
+Sau mỗi điểm, `sim/reaction.ts` đọc trận đấu và cho ra một `Reaction`: điểm của ai, là cú ăn điểm hay lỗi của đối thủ, và **độ nóng** từ 0 đến 1. Độ nóng tăng theo độ dài loạt đánh, cú đập ăn điểm, tỉ số sát nút cuối ván; điểm kết ván là 0,85 trở lên, điểm kết trận là 1; giao cầu hỏng là thấp nhất (0,15) nhưng không bao giờ bằng 0. Cả hình và tiếng đều lấy từ một `Reaction` này nên luôn khớp nhau.
+
+- Bên thắng điểm: mỗi em một kiểu (nhảy giơ hai tay, vỗ tay, vẫy, đấm tay lên trời), bắt đầu lệch nhau 0,1 đến 0,45 giây, kéo dài 1 đến 2,8 giây tùy độ nóng, 4,6 giây ở điểm kết trận.
+- Bên thua điểm: ôm đầu, cúi mặt 1,2 giây; nếu đó là cú ăn điểm sau loạt đánh hay (độ nóng từ 0,6) thì sau đó vỗ tay cho đối thủ.
+- Người chọn giảm chuyển động: tay vẫn giơ lên và hạ xuống, nhưng không nhún, không lắc.
+
 ## Âm thanh
 
-Tất cả tổng hợp bằng Web Audio (`audio/sfx.ts`), không có tệp tiếng. Tiếng vợt đổi theo loại cú đánh (`SHOT_SOUND`) và theo độ chuẩn: cú chuẩn có tiếng ngân, cú lệch nghe đục. Ngoài ra: bước chân, giày rít khi phanh gấp, cầu chạm lưới, cầu rơi, còi, tiếng reo và vỗ tay của học sinh (dài hơn sau loạt đánh dài), ve và gió nền. Tối đa 24 tiếng cùng lúc. Khi trang bị ẩn (đổi tab, khóa màn hình), toàn bộ âm thanh dừng và không tiếng nào được xếp hàng chờ. Chưa có tiếng người nói xa xa: tổng hợp ra nghe giả.
+Hai nguồn (`audio/sfx.ts`):
+
+- **Tổng hợp tại chỗ bằng Web Audio**: tiếng vợt (đổi theo loại cú đánh trong `SHOT_SOUND` và theo độ chuẩn: cú chuẩn có tiếng ngân, cú lệch nghe đục), bước chân, giày rít khi phanh gấp, cầu chạm lưới, cầu rơi, còi, tiếng bấm nút.
+- **Bản thu thật, giấy phép CC0** (`audio/samples/`, nguồn ghi trong `licences.txt`): năm đoạn khán giả và một bản nhạc nền. Lần đầu khán giả và tiếng ve được tổng hợp; chủ dự án nghe thử (2026-12-25) thấy tiếng reo "rất kỳ" và tiếng ve vo ve khó chịu, nên cả hai đã bị bỏ. **Không còn tiếng nền nào tự kêu** ngoài nhạc.
+
+Các bản thu (tổng 2,4 MB) chỉ được tải sau lần chạm hoặc bấm phím đầu tiên, và không tải khi người chơi đang tắt tiếng (bật lại mới tải). Tải hoặc giải mã hỏng thì game chạy tiếp, chỉ thiếu đúng tiếng đó. Tệp được Vite đưa vào `assets/` với đường dẫn tương đối, nên chạy được cả ở `/san-nha`.
+
+**Khán giả** lên tiếng sau **mọi** điểm (`sfx.crowd`), chậm hơn tiếng cầu rơi 0,14–0,24 giây, chọn bản thu và độ to theo độ nóng của `Reaction`:
+
+| Độ nóng | Phát gì |
+|---|---|
+| dưới 0,4 (lỗi, điểm thường) | nhóm nhỏ reo và vỗ tay (3 giây) + trẻ con vỗ tay |
+| 0,4 đến dưới 0,75 | cả hội trường học sinh reo, 3,4–4,4 giây + vỗ tay |
+| từ 0,75 (loạt đánh hay, điểm kết ván) | hội trường reo to nhất, 4,5–5,2 giây + vỗ tay + lớp trẻ nhỏ reo ở dưới |
+| điểm kết trận | hội trường 8,4 giây + trẻ nhỏ 4,5 giây + vỗ tay |
+
+Mọi điểm đều có tiếng "ồ" tiếc nuối của bên thua: to khi là lỗi, nhỏ khi là cú ăn điểm. Mỗi lần phát lệch nhau một chút (bắt đầu ở chỗ khác trong bản thu, nhanh chậm ±4%) để hai điểm liên tiếp không nghe y hệt, và luôn mờ dần ở cuối. Khán giả có 8 tiếng riêng, tách khỏi 24 tiếng của trận đấu, nên tiếng reo không bao giờ cướp mất tiếng vợt.
+
+**Nhạc nền** là một bản piano 72 giây tự nối đầu đuôi, phát vòng suốt từ lúc tải xong. Sau các màn hình chọn nó ở mức 0,26; trong trận hạ xuống 0,10 (`sfx.setScene`) để nằm dưới tiếng vợt và tiếng reo. Nó không tính vào số tiếng của trận đấu. Nút tắt tiếng tắt tất cả, kể cả nhạc; chưa có nút tắt riêng nhạc.
+
+Trước loa có một bộ hạn mức (`DynamicsCompressor`) để cú đập, còi và tiếng reo trùng nhau không bị vỡ tiếng. Khi trang bị ẩn (đổi tab, khóa màn hình), toàn bộ âm thanh dừng, kể cả nhạc, và không tiếng nào được xếp hàng chờ.
+
+Đo bằng cách thu lại đầu ra trong Chromium (2026-12-25, nhạc đang phát ở mức trong trận): nhạc trung bình −30 dB trong trận và −25 dB ở màn hình chọn; cú đập chuẩn đạt đỉnh −2 dB; tiếng reo trung bình từ −22,5 dB (giao cầu hỏng) lên −17,4 dB (loạt đánh hay) và −17,3 dB kéo dài 8 giây (điểm kết trận); trường hợp nặng nhất (đập + cầu rơi + còi + reo cùng lúc) đỉnh −1,9 dB, không mẫu nào chạm trần. **Đây là số đo, không phải nghe thử**: bản thu là tiếng người thật nên không còn "giả", nhưng nhạc có hợp không, tiếng reo có to quá hay lặp lại gây chán không thì phải người nghe mới biết. Chỉnh ở `MUSIC_LEVEL`, `CROWD_LEVEL` và các hệ số trong `crowd()`.
 
 ## Hiệu năng
 
@@ -98,7 +151,10 @@ Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo
 ## Giới hạn đã biết ở Đợt 1b
 
 - Cảm giác điều khiển chưa có người thật thử. Chưa chạy trên điện thoại thật và trình duyệt trong ứng dụng (Zalo, Facebook).
-- Âm thanh chưa có ai nghe: các mức to nhỏ đặt theo tính toán, kiểm thử chỉ xác nhận cấu trúc tiếng (to hơn, sáng hơn), không xác nhận nghe có hay không. Sửa lỗi tiếng trên iOS mới dựa trên đọc tài liệu.
+- Âm thanh mới (bản thu khán giả, nhạc nền) chưa được chủ dự án nghe lại: các mức to nhỏ đặt theo số đo, kiểm thử chỉ xác nhận phát đúng bản thu, đúng độ dài và mức, không xác nhận nghe có hay không. Sửa lỗi tiếng trên iOS mới dựa trên đọc tài liệu.
+- Bản nhạc sau khi giải mã chiếm khoảng 25 MB bộ nhớ (72 giây, hai kênh). Chưa đo trên điện thoại yếu; nếu nặng, đổi sang phát bằng thẻ `<audio>` hoặc bản một kênh.
+- Các bản thu là bản nghe thử MP3 của Freesound (bản gốc cần tài khoản để tải), nên chất lượng ở mức 128–190 kb/s.
+- Chưa làm trong số các phát hiện của lần chơi thử 2026-12-25: một nút duy nhất (chỉ bỏ nhỏ hoặc chỉ đập) vẫn thắng máy "Vừa"; cú hất gần lưới đánh sạch vẫn có lúc vướng lưới; biển báo điểm che người chơi phía xa và che chữ "HỤT"; cầu bay cao có lúc ra khỏi khung hình dọc; trên điện thoại cầm dọc không thấy khán giả nào trong khung; máy quay màn hình kết quả thấy người thắng từ bên hông.
 - Sau mỗi điểm, người chơi hiện ngay ở vị trí giao cầu, chưa có đoạn đi bộ về chỗ.
 - Nhân vật ghép từ khối hình, không có ngón tay, và mặt là ảnh vẽ đổi theo bốn trạng thái.
 - Hai nhân vật tốn khoảng 300 lệnh vẽ; chưa gộp lại vì máy đo được vẫn dư sức, nhưng đây là chỗ đầu tiên cần làm nếu điện thoại yếu bị chậm.

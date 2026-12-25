@@ -577,6 +577,31 @@ body {
   font-size: 30px;
 }
 
+.sn-title-actions {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+a.sn-btn {
+  /* A link sizes itself by its content unless told otherwise; a button already counts its border and padding. */
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+/* Over the yard, not on paper: its own dark ground, so the label reads whatever is behind it. */
+.sn-panel-title .sn-btn-exit {
+  border-color: var(--sn-paper);
+  background: rgb(15 26 22 / 0.6);
+}
+
+.sn-panel-title .sn-btn-exit:hover {
+  background: rgb(15 26 22 / 0.85);
+}
+
 .sn-choice {
   margin: 0 0 14px;
   padding: 0;

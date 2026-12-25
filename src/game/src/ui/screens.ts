@@ -85,7 +85,13 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
     panel.classList.add("sn-panel-title");
     panel.append(h(doc, "h1", "sn-logo", TEXT.title), h(doc, "p", "sn-tagline", TEXT.tagline));
     focus = button(doc, TEXT.quickPlay, ctx.on.quickPlay, true);
-    panel.append(focus);
+    // The way out, back to the site the game is part of. A link, because it leaves the page.
+    const exit = h(doc, "a", "sn-btn sn-btn-exit", TEXT.exit);
+    exit.href = "/";
+    exit.setAttribute("aria-label", TEXT.exitTo);
+    const actions = h(doc, "div", "sn-title-actions");
+    actions.append(focus, exit);
+    panel.append(actions);
   }
 
   if (name === "setup") {

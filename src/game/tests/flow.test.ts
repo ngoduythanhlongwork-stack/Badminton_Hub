@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGame } from "../src/app/game";
 import type { Renderer } from "../src/render";
 import type { CameraPose } from "../src/render/camera";
+import { CROWN_RADIUS, TREES } from "../src/render/scene";
 
 let root: HTMLElement;
 let game: ReturnType<typeof createGame>;
@@ -217,6 +218,36 @@ describe("game flow", () => {
     click("Về màn hình chính");
     expect(game.screen()).toBe("title");
     expect(game.world()).toBeNull();
+  });
+
+  it("offers a way out from the title screen, back to the site's home page, under the button that starts a game", () => {
+    make();
+    const exit = [...root.querySelectorAll("a")].find((a) => a.textContent === "Thoát");
+    expect(exit?.getAttribute("href")).toBe("/");
+    // "Thoát" alone does not say where to; a screen reader is told.
+    expect(exit?.getAttribute("aria-label")).toContain("trang chủ");
+    const play = [...root.querySelectorAll("button")].find((b) => b.textContent === "Đánh nhanh")!;
+    expect(play.compareDocumentPosition(exit!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Starting a game stays the thing Enter does.
+    expect(document.activeElement).toBe(play);
+  });
+
+  it.each([
+    ["wide", 16 / 9],
+    ["tall", 9 / 16],
+  ])("keeps the camera behind the menus out of the trees on a %s screen", (_name, aspect) => {
+    const { renderer, frames } = fakeRenderer(aspect);
+    make({ makeRenderer: () => renderer });
+    // Long enough for the slow drift to reach both ends of its swing.
+    for (let t = 0; t < 100; t += 0.25) game.advance(0.25);
+    expect(frames.length).toBeGreaterThan(100);
+    for (const f of frames) {
+      const at = f.camera!.position;
+      for (const tree of TREES) {
+        // A crown the camera is inside of, or right up against, fills the screen with leaves.
+        expect(Math.hypot(at.x - tree.x, at.z - tree.z)).toBeGreaterThan(CROWN_RADIUS * tree.size + 2);
+      }
+    }
   });
 
   it("plays a match behind the title, so the first thing a visitor sees is the game", () => {

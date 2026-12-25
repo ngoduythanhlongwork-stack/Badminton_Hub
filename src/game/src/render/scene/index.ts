@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Side } from "../../sim/court";
+import type { Reaction } from "../../sim/reaction";
 import { hex, paint, PALETTE } from "../look";
 import { buildCrowd } from "./crowd";
 import { createKit } from "./kit";
@@ -10,16 +10,21 @@ import { buildYard } from "./yard";
 export interface Stage {
   /** Shows the score on the chalk board by the net. */
   chalk: (a: number, b: number) => void;
-  /** A point was won: the pupils backing that side cheer. */
-  cheer: (side: Side) => void;
-  /** `time` is wall-clock seconds, so the yard lives on while the match is paused. `still` stops all idle motion. */
-  update: (time: number, shuttle: { x: number; z: number }, still: boolean) => void;
+  /** A point was won: the pupils on the benches take it each in their own way. */
+  react: (r: Reaction) => void;
+  /**
+   * `time` is wall-clock seconds, so the yard lives on while the match is paused. `still` stops all idle motion.
+   * `tension` is 0 to 1: how far into a long rally the match is.
+   */
+  update: (time: number, shuttle: { x: number; z: number }, still: boolean, tension: number) => void;
   /** Turns the sun's shadows on or off; off is the fallback for a slow device. */
   setShadows: (on: boolean) => void;
   dispose: () => void;
 }
 
-const TREES: Array<{ x: number; z: number; size: number; seed: number }> = [
+/** The flame trees. A crown is about `CROWN_RADIUS * size` metres across its half-width. */
+export const CROWN_RADIUS = 4.2;
+export const TREES: Array<{ x: number; z: number; size: number; seed: number }> = [
   { x: -10.2, z: -8.4, size: 1.15, seed: 3 },
   { x: 11.4, z: 7.6, size: 1.0, seed: 8 },
   { x: -12.4, z: 10.2, size: 0.9, seed: 15 },
@@ -61,7 +66,7 @@ export function buildStage(scene: THREE.Scene, anisotropy: number): Stage {
   root.add(fill, sun, sun.target);
 
   const kit = createKit();
-  const yard = buildYard(kit, TREES.map((t) => ({ x: t.x + 1.4, z: t.z - 1.0, r: 4.2 * t.size })), anisotropy);
+  const yard = buildYard(kit, TREES.map((t) => ({ x: t.x + 1.4, z: t.z - 1.0, r: CROWN_RADIUS * t.size })), anisotropy);
   const school = buildSchool(kit);
   const trees = TREES.map((t) => buildTree(kit, t.x, t.z, t.seed, t.size));
   const solid = kit.build({ castShadow: true, receiveShadow: true });
@@ -70,10 +75,10 @@ export function buildStage(scene: THREE.Scene, anisotropy: number): Stage {
 
   return {
     chalk: school.chalk,
-    cheer: (side) => crowd.cheer(side, 0),
-    update(time, shuttle, still) {
+    react: (r) => crowd.react(r),
+    update(time, shuttle, still, tension) {
       school.update(time, still);
-      crowd.update(time, shuttle, still);
+      crowd.update(time, shuttle, still, tension);
       if (!still) for (const t of trees) t.update(time);
     },
     setShadows(on) {

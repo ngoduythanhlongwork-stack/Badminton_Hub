@@ -6,11 +6,13 @@ import { DT } from "../sim/shuttle";
 import { createAi, type AiController } from "../sim/ai";
 import type { Side } from "../sim/court";
 import { NO_INPUT } from "../sim/player";
+import { reactionTo } from "../sim/reaction";
 import { FORMATS } from "../sim/rules";
 import { createWorld, stepWorld, type World, type WorldEvent } from "../sim/world";
 import { createHud } from "../ui/hud";
 import { showScreen, type ScreenContext, type ScreenName, type Settings } from "../ui/screens";
 import { CHARACTERS, type CharacterId } from "../ui/strings";
+import { createAssist } from "./assist";
 import { createStepper } from "./loop";
 
 export type Screen = "title" | "setup" | "match" | "paused" | "result" | "unsupported";
@@ -32,6 +34,8 @@ const HUMAN: Side = "A";
 const GUIDE_KEY = "sannha.guideSeen";
 /** Metres above the floor where the timing call-out sits: just over the player's head. */
 const HEAD_ROOM = 2.15;
+/** How far to either side the camera behind the menus drifts, in radians about the middle of the court. */
+const MENU_SWING = 0.45;
 /** How long the match stands still on a perfect smash. */
 const HIT_STOP = 0.05;
 // A first-time visitor should get rallies going; "Vừa" rarely makes a mistake.
@@ -98,6 +102,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
   const log: WorldEvent[] = [];
 
   const sfx = createSfx(view);
+  const assist = createAssist(HUMAN);
   const hud = createHud(hudRoot, HUMAN);
   const input = createInput(touchRoot, (mode) => applyMode(mode), () => screen === "match");
 
@@ -154,6 +159,9 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     root.dataset.screen = next;
     const menu: ScreenName | null = next === "match" ? null : next;
     showScreen(overlay, menu, ctx);
+    sfx.setScene(next === "match" ? "match" : "menu");
+    // A press held from before a pause must not be played on the way back in.
+    assist.reset();
     if (next === "match") input.sample();
     if (next === "title" || next === "setup") {
       world = null;
@@ -209,7 +217,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     if (e.type === "landed") sfx.land();
     if (e.type === "point") {
       sfx.whistle();
-      sfx.cheer(w.rallyHits);
+      sfx.crowd(reactionTo(w, e));
     }
   }
 
@@ -217,7 +225,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     () => {
       const w = world;
       if (!w || screen !== "match") return;
-      const mine = autoAi ? autoAi.update(w) : input.sample();
+      const mine = autoAi ? autoAi.update(w) : assist.apply(w, input.sample());
       for (const e of stepWorld(w, { A: mine, B: ai ? ai.update(w) : NO_INPUT })) onEvent(e, w);
       // Shoes squeak when a run is stopped short.
       for (const side of ["A", "B"] as const) {
@@ -246,7 +254,8 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
 
   /** The view behind the title and setup menus: from the street end, drifting slowly from side to side. */
   function menuCamera(): CameraPose {
-    const a = still() ? 0.45 : Math.sin(clock * 0.07) * 0.75;
+    // No further round than this: beyond it the camera is inside the crown of a flame tree, and half the screen is leaves.
+    const a = still() ? MENU_SWING : Math.sin(clock * 0.07) * MENU_SWING;
     const wide = isWide();
     const r = wide ? 13.5 : 19;
     return { position: { x: Math.sin(a) * r, y: wide ? 4.6 : 8, z: Math.cos(a) * r }, target: { x: 0, y: 1.2, z: -1 }, fovDeg: wide ? 42 : 52 };
@@ -308,7 +317,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
 
   const onHidden = () => {
     if (doc.hidden && screen === "match") go("paused");
-    // The cicadas must not sing on from a tab nobody is looking at.
+    // The music must not play on from a tab nobody is looking at.
     sfx.setAway(doc.hidden);
   };
   // Another window took the keyboard: the keys have been let go, so the rally must not carry on without the player.
