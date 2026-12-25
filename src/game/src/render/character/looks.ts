@@ -1,0 +1,59 @@
+import type { Build } from "./pose";
+
+export type CharacterId = "ti-lua" | "anh-hai";
+
+/** Colours and shapes that tell the two characters apart; the rig turns these into meshes. */
+export interface Look {
+  build: Build;
+  skin: number;
+  hair: number;
+  hairStyle: "spiky" | "crew";
+  shirt: number;
+  shirtTrim: number;
+  collar: boolean;
+  shorts: number;
+  shoes: number;
+  socks: number;
+  racket: number;
+  wristband: number | null;
+  /** How thick the limbs and trunk are drawn, relative to a slim adult. */
+  bulk: number;
+  headRadius: number;
+}
+
+export const LOOKS: Record<CharacterId, Look> = {
+  // Tí Lửa: young, small and wiry; orange-red T-shirt, black shorts, white shoes, orange racket.
+  "ti-lua": {
+    build: { thigh: 0.39, shin: 0.4, hipHalf: 0.085, torso: 0.43, shoulderHalf: 0.165, upperArm: 0.25, forearm: 0.24, neck: 0.2, racket: 0.56, stance: 0.2, cheer: "jump" },
+    skin: 0xe9b98a,
+    hair: 0x1c1512,
+    hairStyle: "spiky",
+    shirt: 0xe8512a,
+    shirtTrim: 0xffd36b,
+    collar: false,
+    shorts: 0x1b1b1f,
+    shoes: 0xf5f2ea,
+    socks: 0xf5f2ea,
+    racket: 0xf08a24,
+    wristband: null,
+    bulk: 0.86,
+    headRadius: 0.125,
+  },
+  // Anh Hai: about forty, broad and a little heavy; indigo polo, grey shorts, wristband, blue racket.
+  "anh-hai": {
+    build: { thigh: 0.44, shin: 0.45, hipHalf: 0.105, torso: 0.5, shoulderHalf: 0.215, upperArm: 0.29, forearm: 0.27, neck: 0.22, racket: 0.56, stance: 0.24, cheer: "nod" },
+    skin: 0xd9a273,
+    hair: 0x17120f,
+    hairStyle: "crew",
+    shirt: 0x27357e,
+    shirtTrim: 0xf4ecd6,
+    collar: true,
+    shorts: 0x7b8087,
+    shoes: 0x2b3a67,
+    socks: 0xf5f2ea,
+    racket: 0x2f6fd0,
+    wristband: 0xf4ecd6,
+    bulk: 1.12,
+    headRadius: 0.13,
+  },
+};
