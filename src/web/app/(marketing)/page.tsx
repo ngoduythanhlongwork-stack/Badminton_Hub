@@ -2,6 +2,7 @@ import { ArrowRight, Check, Clock, X } from "lucide-react";
 import Link from "next/link";
 import { CourtLines, Net } from "@/components/landing/court-lines";
 import { demoRoster, featuredMatch, otherMatches, type DemoRosterEntry } from "@/components/landing/demo-matches";
+import { GameClip } from "@/components/landing/game-clip";
 import styles from "@/components/landing/landing.module.css";
 import { ExplainedMatchTile, MatchTile } from "@/components/landing/match-tile";
 import { ShuttleMark, Wordmark } from "@/components/landing/shuttle-mark";
@@ -293,6 +294,40 @@ function Closing() {
   );
 }
 
+/**
+ * SÂN NHÀ is an aside after the pitch has ended (D-30), so its link is outlined and "Tìm kèo" stays
+ * the page's one yellow action. The link is a plain anchor: the game is a static file behind a
+ * rewrite, and `Link` would fetch it ahead of the click.
+ */
+function GameAside() {
+  return (
+    <section aria-labelledby="game-title" className="mx-auto grid max-w-[84rem] items-start gap-10 px-4 py-20 sm:px-8 lg:grid-cols-[7fr_4fr] lg:gap-16 lg:py-28">
+      <div className="lg:order-last">
+        <h2 id="game-title" className="font-display text-4xl leading-none font-bold text-ink sm:text-5xl">
+          Chưa tới giờ ra sân? Đánh thử một ván.
+        </h2>
+        <p className="mt-5 max-w-[40ch] text-lg leading-relaxed text-ink-muted">
+          SÂN NHÀ là game cầu lông sân trường, chạy ngay trên trình duyệt. Không cần tài khoản, chơi bằng bàn phím hoặc cảm ứng.
+        </p>
+      </div>
+      <figure className={cn("relative bg-court p-5 text-court-ink sm:p-10", onCourt)}>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-2.5 border-2 border-line sm:inset-4" />
+        <div className="relative">
+          <GameClip>
+            <a
+              href="/san-nha"
+              className="inline-flex h-12 items-center border-2 border-line px-5 font-display text-xl font-bold text-court-ink transition-[background-color,transform] duration-150 hover:bg-court-ink/12 active:translate-y-px"
+            >
+              Chơi nhanh
+            </a>
+          </GameClip>
+        </div>
+        <figcaption className="relative mt-4 text-center text-[0.8125rem] font-medium text-court-muted">Quay từ game SÂN NHÀ, không có tiếng</figcaption>
+      </figure>
+    </section>
+  );
+}
+
 export default function HomePage() {
   return (
     <>
@@ -302,6 +337,7 @@ export default function HomePage() {
         <Terms />
         <ForHosts />
         <Closing />
+        <GameAside />
       </main>
       <footer className="mx-auto flex max-w-[84rem] flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-ink-muted sm:px-8">
         <Wordmark className="text-xl text-ink" />

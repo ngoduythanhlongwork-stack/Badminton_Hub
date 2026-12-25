@@ -3,8 +3,8 @@ import { defineConfig } from "@playwright/test";
 const PORT = 4173;
 
 // The screenshot runs are for looking at, not for passing or failing: they only run when asked for by name
-// (`npx playwright test shots`, `npx playwright test closeups`, `npx playwright test perf`).
-const LOOK_AT = ["shots", "closeups", "perf"];
+// (`npx playwright test shots`, `closeups`, `perf`, `record`).
+const LOOK_AT = ["shots", "closeups", "perf", "record"];
 const wanted = LOOK_AT.filter((name) => process.argv.some((arg) => arg.includes(name)));
 
 export default defineConfig({

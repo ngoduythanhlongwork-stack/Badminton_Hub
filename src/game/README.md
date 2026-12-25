@@ -44,6 +44,7 @@ Ba lượt chạy để xem và đo, không tính đạt hay trượt, chỉ ch�
 | `npx playwright test shots --workers=1` | Ảnh các màn hình, ở `test-results/shots/` |
 | `npx playwright test closeups` | Ảnh cận cảnh hai nhân vật ở từng thời điểm của cú đánh, ở `test-results/closeups/` |
 | `npx playwright test perf --workers=1` | Thời gian mỗi khung hình trên card đồ họa của máy đang chạy, in ra màn hình |
+| `npx playwright test record` | Quay lại đoạn phim 12 giây và ảnh bìa cho trang chủ, ghi vào `src/web/public/media/`. Cần Microsoft Edge trên máy (để mã hóa MP4) |
 
 Các kiểm tra trình duyệt vẽ bằng phần mềm (không cần card đồ họa), nên chậm hơn máy thật nhiều lần; vì thế chỉ chạy hai trình duyệt cùng lúc.
 
