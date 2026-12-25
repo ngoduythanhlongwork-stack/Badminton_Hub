@@ -22,8 +22,8 @@
  *     Then their character moves to the right
  *
  *   Scenario: A whole match can be finished
- *     Given a match where an AI plays both sides at 8× speed
- *     Then the result screen appears with a winner within 90 seconds
+ *     Given a match where an AI plays both sides at 32× speed
+ *     Then the result screen appears with a winner
  *
  *   Scenario: Rotating the phone during a match
  *     Given a match on a phone held upright
@@ -132,16 +132,21 @@ test("playing by touch: serve with Phông, move with the left thumb", async ({ p
   const before = await playerX(page);
   await zone.dispatchEvent("pointerdown", { pointerId: 5, pointerType: "touch", clientX: 90, clientY: 740 });
   await zone.dispatchEvent("pointermove", { pointerId: 5, pointerType: "touch", clientX: 140, clientY: 740 });
-  await page.waitForTimeout(500);
+  // Judged by where the player gets to, not by the clock, as with the keyboard: on the CI runner half a second of
+  // wall time was 0.4 m of running, not the 2 m it is on a machine that keeps its frame rate.
+  await expect.poll(() => playerX(page), { timeout: 20_000 }).toBeGreaterThan(before + 0.5);
   await zone.dispatchEvent("pointerup", { pointerId: 5, pointerType: "touch", clientX: 140, clientY: 740 });
-  expect(await playerX(page)).toBeGreaterThan(before + 0.5);
 });
 
 test("a whole match can be finished", async ({ page }) => {
+  // A slow frame slows the match down instead of skipping ahead, so on a runner that draws in software the length
+  // of this test is the number of frames a match takes. At 32× a frame carries up to two seconds of play; at 8× the
+  // CI runner needed more than the 90 seconds it was given at 1920×1080.
+  test.setTimeout(240_000);
   const errors = watchErrors(page);
-  await page.goto("/?auto=1&speed=8&seed=7");
+  await page.goto("/?auto=1&speed=32&seed=7");
   await page.evaluate(() => window.__sanNha.start());
-  await expect.poll(() => page.evaluate(() => window.__sanNha.screen()), { timeout: 90_000 }).toBe("result");
+  await expect.poll(() => page.evaluate(() => window.__sanNha.screen()), { timeout: 180_000 }).toBe("result");
   await expect(page.getByRole("heading", { name: /Bạn thắng!|Bạn thua/ })).toBeVisible();
   expect(await page.evaluate(() => window.__sanNha.world()?.score.winner)).not.toBeNull();
   await expect(page.getByRole("link", { name: /Tìm kèo trên Badminton Hub/ })).toHaveAttribute("href", "/matches");

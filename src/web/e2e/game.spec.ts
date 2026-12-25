@@ -14,9 +14,14 @@ import { expect, test } from "@playwright/test";
 import { GamePage } from "./pages/GamePage";
 
 // Headless Chromium has no GPU; without this flag WebGL is refused and the game shows its "not supported" screen.
-test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
+// The scene is then drawn on the processor. These checks are about reach and isolation, not about the picture, so
+// the window is kept small: a quarter of the pixels to draw, and less taken from the specs running beside this one.
+test.use({ launchOptions: { args: ["--enable-unsafe-swiftshader"] }, viewport: { width: 640, height: 360 } });
 
 test.describe("SÂN NHÀ game", () => {
+  // Two presses of a game drawn in software took more than the default 30 seconds on the CI runner.
+  test.beforeEach(() => test.setTimeout(120_000));
+
   test("TC1 — Positive: a signed-out visitor reaches the title screen", async ({ page }) => {
     const game = new GamePage(page);
     const response = await game.goto();
