@@ -23,6 +23,9 @@ class Param {
   setTargetAtTime(v: number) {
     this.setValueAtTime(v);
   }
+  cancelScheduledValues() {
+    this.end = this.value;
+  }
 }
 /** What a recording decodes to here: its address and how long it is. */
 type Recording = { url: string; duration: number; length: number };
@@ -73,6 +76,12 @@ const LENGTHS: Record<string, number> = {
   "claps-kids": 3.67,
   groan: 5.02,
   "music-loop": 72,
+  "arena-cheer": 8.39,
+  "arena-applause": 6.32,
+  "arena-ooh": 3.98,
+  "arena-roar": 20.41,
+  "arena-murmur": 11.44,
+  "arena-music": 61.71,
 };
 class FakeAudio {
   static made = 0;
@@ -165,6 +174,8 @@ const played = (nodes: Node[], name: string) => nodes.filter((n) => n.kind === "
 const recordings = (nodes: Node[]) => nodes.filter((n) => n.kind === "source" && n.started && n.buffer?.url !== undefined);
 /** How loud a recording was played: the level of the gain it feeds. */
 const level = (n: Node) => (n.to[0] as Node).gain.peak;
+/** The volume the music is played at: its own fade feeds the one level that the menus and the match set. */
+const musicVolume = (n: Node) => ((n.to[0] as Node).to[0] as Node).gain;
 /** How long a recording is heard for. */
 const heard = (n: Node) => Math.min(n.seconds, n.buffer!.duration! - n.offset) / n.playbackRate.value;
 
@@ -279,7 +290,7 @@ describe("sound", () => {
     const { sfx, audio, mark, since } = await ready();
     const music = played(audio().nodes, "music-loop")[0]!;
     expect(music.loop).toBe(true);
-    const volume = (music.to[0] as Node).gain;
+    const volume = musicVolume(music);
     const menu = volume.value;
     expect(menu).toBeGreaterThan(0);
     // Well under a racket's crack: it is there to fill the silence, not to be listened to.
@@ -300,9 +311,9 @@ describe("sound", () => {
     sfx.unlock();
     sfx.setScene("match");
     await arrive();
-    const late = (played(audio().nodes, "music-loop")[0]!.to[0] as Node).gain.value;
+    const late = musicVolume(played(audio().nodes, "music-loop")[0]!).value;
     const { audio: other } = await ready();
-    expect(late).toBeLessThan((played(other().nodes, "music-loop")[0]!.to[0] as Node).gain.value);
+    expect(late).toBeLessThan(musicVolume(played(other().nodes, "music-loop")[0]!).value);
   });
 
   it("answers every point from the benches, a small one too", async () => {
@@ -490,6 +501,175 @@ describe("sound", () => {
     const music = played(audio().nodes, "music-loop")[0]!;
     sfx.dispose();
     expect(music.stopped).toBe(true);
+  });
+
+  describe("in the tournament hall", () => {
+    /** A game that has moved to the hall, with the hall's recordings arrived. */
+    async function inHall() {
+      const s = await ready();
+      s.sfx.setVenue("arena");
+      await arrive();
+      return s;
+    }
+
+    it("fetches the hall's recordings only when the hall is first looked at, and once", async () => {
+      const { sfx, asked } = await ready();
+      expect(asked).toHaveLength(6);
+      expect(asked.filter((url) => url.includes("arena-"))).toHaveLength(0);
+      sfx.setVenue("arena");
+      await arrive();
+      expect(asked.filter((url) => url.includes("arena-"))).toHaveLength(6);
+      sfx.setVenue("yard");
+      sfx.setVenue("arena");
+      await arrive();
+      expect(asked).toHaveLength(12);
+    });
+
+    it("does not fetch them for a visitor who has the sound off", async () => {
+      const { sfx, asked } = setup({ muted: true });
+      sfx.unlock();
+      sfx.setVenue("arena");
+      await arrive();
+      expect(asked).toHaveLength(0);
+      sfx.setMuted(false);
+      await arrive();
+      // Only the court in view: the yard's set is not paid for by somebody standing in the hall.
+      expect(asked).toHaveLength(6);
+      expect(asked.every((url) => url.includes("arena-"))).toBe(true);
+    });
+
+    it("changes the music: the yard's tune dies away and the hall's takes over, round and round", async () => {
+      const { sfx, audio } = await ready();
+      const tune = played(audio().nodes, "music-loop")[0]!;
+      sfx.setVenue("arena");
+      // Until the hall's music has arrived the yard's plays on: no hole in the sound.
+      expect(tune.stopped).toBe(false);
+      await arrive();
+      expect(tune.stopped).toBe(true);
+      expect((tune.to[0] as Node).gain.value).toBeLessThan(0.01);
+      const match = played(audio().nodes, "arena-music");
+      expect(match).toHaveLength(1);
+      expect(match[0]!.loop).toBe(true);
+      expect(match[0]!.stopped).toBe(false);
+      expect(musicVolume(match[0]!).value).toBeGreaterThan(0);
+      expect(musicVolume(match[0]!).value).toBeLessThan(0.5);
+      // And back again.
+      sfx.setVenue("yard");
+      expect(match[0]!.stopped).toBe(true);
+      expect(played(audio().nodes, "music-loop").filter((n) => !n.stopped)).toHaveLength(1);
+    });
+
+    it("murmurs under the match, lower behind the menus, and only while the hall is in view", async () => {
+      const { sfx, audio } = await inHall();
+      const murmur = played(audio().nodes, "arena-murmur");
+      expect(murmur).toHaveLength(1);
+      expect(murmur[0]!.loop).toBe(true);
+      const menu = level(murmur[0]!);
+      sfx.setScene("match");
+      const match = (murmur[0]!.to[0] as Node).gain.value;
+      expect(match).toBeGreaterThan(menu);
+      sfx.setVenue("yard");
+      expect(murmur[0]!.stopped).toBe(true);
+      // The yard has no such thing: the owner heard a constant sound there as a buzz.
+      await arrive();
+      expect(audio().nodes.filter((n) => n.kind === "source" && n.started && !n.stopped && n.loop)).toHaveLength(1);
+    });
+
+    it("answers every point with the hall's own crowd, never the schoolchildren", async () => {
+      const { sfx, mark, since } = await inHall();
+      for (const r of [point(0.15, { kind: "error" }), point(0.5), point(0.9), point(1, { final: true })]) {
+        const from = mark();
+        sfx.crowd(r);
+        const heardNow = recordings(since(from));
+        expect(heardNow.length).toBeGreaterThanOrEqual(2);
+        for (const n of heardNow) expect(n.buffer!.url).toContain("arena-");
+        // Each has died away before the next point is played.
+        for (const n of heardNow) n.onended?.();
+      }
+    });
+
+    it("sighs at a mistake and cheers a winner", async () => {
+      const { sfx, mark, since } = await inHall();
+      let from = mark();
+      sfx.crowd(point(0.4, { kind: "error" }));
+      expect(played(since(from), "arena-ooh")).toHaveLength(1);
+      expect(played(since(from), "arena-cheer")).toHaveLength(0);
+      from = mark();
+      sfx.crowd(point(0.4));
+      expect(played(since(from), "arena-cheer")).toHaveLength(1);
+      expect(played(since(from), "arena-ooh")).toHaveLength(0);
+    });
+
+    it("cheers a great rally louder and longer than a short one, and the match point longest of all", async () => {
+      const { sfx, mark, since } = await inHall();
+      const cheer = (r: Reaction) => {
+        const from = mark();
+        sfx.crowd(r);
+        const all = recordings(since(from));
+        return { loud: Math.max(...all.map(level)), seconds: Math.max(...all.map(heard)) };
+      };
+      const short = cheer(point(0.3));
+      const great = cheer(point(0.9));
+      const last = cheer(point(1, { final: true }));
+      expect(great.loud).toBeGreaterThan(short.loud * 1.3);
+      expect(great.seconds).toBeGreaterThan(short.seconds + 1.5);
+      expect(last.seconds).toBeGreaterThan(great.seconds);
+      expect(last.loud).toBeGreaterThanOrEqual(great.loud);
+    });
+
+    it("starts nothing of the hall's when its recordings arrive after the visitor has gone back to the yard", async () => {
+      const { sfx, audio } = await ready();
+      sfx.setVenue("arena");
+      sfx.setVenue("yard");
+      await arrive();
+      expect(played(audio().nodes, "arena-")).toHaveLength(0);
+      expect(played(audio().nodes, "music-loop").filter((n) => !n.stopped)).toHaveLength(1);
+    });
+
+    it("is quiet when its music will not load, instead of playing the yard's tune, and asks again at the next change of scene", async () => {
+      const net: { network: "up" | "down" } = { network: "up" };
+      const { sfx, audio, asked } = setup(net);
+      sfx.unlock();
+      await arrive();
+      const tune = played(audio().nodes, "music-loop")[0]!;
+      net.network = "down";
+      sfx.setVenue("arena");
+      await arrive();
+      expect(tune.stopped).toBe(true);
+      expect(played(audio().nodes, "arena-")).toHaveLength(0);
+      // Not on every tap: a file that is not there would be fetched all match long.
+      const before = asked.length;
+      sfx.unlock();
+      sfx.click();
+      await arrive();
+      expect(asked).toHaveLength(before);
+      net.network = "up";
+      sfx.setScene("match");
+      await arrive();
+      expect(asked).toHaveLength(before + 6);
+      expect(played(audio().nodes, "arena-music").filter((n) => !n.stopped)).toHaveLength(1);
+      expect(played(audio().nodes, "arena-murmur").filter((n) => !n.stopped)).toHaveLength(1);
+    });
+
+    it("does not let the hall's roar follow the visitor into the yard", async () => {
+      const { sfx, mark, since } = await inHall();
+      const from = mark();
+      sfx.crowd(point(1, { final: true }));
+      const roar = recordings(since(from));
+      expect(roar.length).toBeGreaterThanOrEqual(2);
+      sfx.setVenue("yard");
+      for (const n of roar) {
+        expect(n.stopped).toBe(true);
+        expect((n.to[0] as Node).gain.value).toBeLessThan(0.01);
+      }
+    });
+
+    it("never plays a hall recording past its end", async () => {
+      const { sfx, mark, since } = await inHall();
+      const from = mark();
+      for (const r of [point(0.15, { kind: "error" }), point(0.5), point(0.9), point(1, { final: true })]) sfx.crowd(r);
+      for (const n of recordings(since(from))) expect(n.offset + Math.min(n.seconds, 1e9)).toBeLessThanOrEqual(n.buffer!.duration! + 1e-6);
+    });
   });
 
   it("frees a voice when its sound has ended", () => {

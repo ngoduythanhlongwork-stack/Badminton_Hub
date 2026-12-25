@@ -7,7 +7,7 @@ import { test } from "@playwright/test";
 // The other checks run on the software renderer so that they work anywhere; this one asks for the real card.
 test.use({ launchOptions: { args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] } });
 
-test("@perf frame times over a 30 second match", async ({ page }, info) => {
+for (const venue of ["yard", "arena"] as const) test(`@perf frame times over a 30 second match, ${venue}`, async ({ page }, info) => {
   test.setTimeout(120_000);
   await page.goto("/?auto=1&seed=5");
   const card = await page.evaluate(() => {
@@ -15,7 +15,7 @@ test("@perf frame times over a 30 second match", async ({ page }, info) => {
     const ext = gl?.getExtension("WEBGL_debug_renderer_info");
     return gl && ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "unknown";
   });
-  await page.evaluate(() => (window as unknown as { __sanNha: { start: () => void } }).__sanNha.start());
+  await page.evaluate((v) => (window as unknown as { __sanNha: { start: (s: { venue: string }) => void } }).__sanNha.start({ venue: v }), venue);
   const result = await page.evaluate(
     () =>
       new Promise<{ frames: number; mean: number; p50: number; p99: number; worst: number; stats: unknown; screen: string }>((done) => {
@@ -39,5 +39,5 @@ test("@perf frame times over a 30 second match", async ({ page }, info) => {
       }),
   );
   const size = page.viewportSize();
-  console.log(`PERF ${info.project.name} ${size?.width}x${size?.height} card="${card}" ${JSON.stringify(result)}`);
+  console.log(`PERF ${venue} ${info.project.name} ${size?.width}x${size?.height} card="${card}" ${JSON.stringify(result)}`);
 });

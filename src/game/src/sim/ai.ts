@@ -4,7 +4,7 @@ import { COURT, other, type End, type ServiceCourt, type Side } from "./court";
 import { MOVE, NO_INPUT, type Action, type Family, type PlayerInput } from "./player";
 import { gauss, makeRng, type Rng } from "./rng";
 import { serviceCourt } from "./rules";
-import { courtEnd, WINDUP, windupFor, type World } from "./world";
+import { courtEnd, pressWouldDive, WINDUP, windupFor, type World } from "./world";
 import type { Vec3 } from "./vec";
 
 export type Difficulty = "easy" | "normal";
@@ -22,11 +22,13 @@ export interface AiParams {
   blunder: number;
   /** Share of its top speed it actually uses. */
   hustle: number;
+  /** Chance that it throws itself at a low shuttle it can reach no other way. */
+  dive: number;
 }
 
 export const AI: Record<Difficulty, AiParams> = {
-  easy: { reaction: 0.42, readError: 0.6, timingError: 0.075, aimError: 0.5, blunder: 0.22, hustle: 0.8 },
-  normal: { reaction: 0.27, readError: 0.25, timingError: 0.04, aimError: 0.2, blunder: 0.08, hustle: 0.95 },
+  easy: { reaction: 0.42, readError: 0.6, timingError: 0.075, aimError: 0.5, blunder: 0.22, hustle: 0.8, dive: 0.35 },
+  normal: { reaction: 0.27, readError: 0.25, timingError: 0.04, aimError: 0.2, blunder: 0.08, hustle: 0.95, dive: 0.9 },
 };
 
 export interface AiController {
@@ -202,6 +204,8 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
       const pressAt = plan.contactAt - windupFor(WINDUP[choice.action]) + timingNoise;
       if (!pressed && w.time >= pressAt && !w.players[side].stroke) {
         pressed = true;
+        // Not everybody goes to the floor for every shuttle: sometimes it is let go.
+        if (pressWouldDive(w, side, choice.action) && rng() >= params.dive) return input;
         return { right: choice.right, forward: choice.forward, action: choice.action };
       }
       // Once the swing has started, hold the aim: the direction is read at contact.

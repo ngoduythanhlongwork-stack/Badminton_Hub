@@ -1,5 +1,5 @@
 import { predictFlight, sampleFlight, solveLaunch, type Flight, type LaunchSpec } from "./ballistics";
-import { familyFor, handFor, idealPoint, judgeContact, MAX_CONTACT_HEIGHT, REACH, resolveShot, shotTarget, type Judgement } from "./contact";
+import { DIVE, diveTo, familyFor, handFor, idealPoint, judgeContact, MAX_CONTACT_HEIGHT, REACH, resolveShot, shotTarget, type Judgement } from "./contact";
 import { COURT, inServiceCourt, inSinglesCourt, other, type End, type Side } from "./court";
 import { newPlayer, NO_INPUT, stepPlayer, type Action, type Grade, type Player, type PlayerInput, type Stroke } from "./player";
 import { makeRng, type Rng } from "./rng";
@@ -51,7 +51,7 @@ export const WINDUP: Record<Action, number> = { clear: 0.15, drop: 0.13, smash: 
 export const windupFor = (seconds: number): number => Math.ceil(seconds / DT - 1e-6) * DT;
 export const SERVE_WINDUP = 0.35;
 const MISS_RECOVERY = 0.3;
-const POINT_PAUSE = 1.6;
+export const POINT_PAUSE = 1.6;
 /** A full-stretch reach costs a moment before the feet can move again. */
 const LUNGE_FROM = 1.1;
 const LUNGE_LOCK = 0.22;
@@ -66,8 +66,8 @@ export const shuttleAt = (w: World, t: number): Vec3 => (w.flight ? sampleFlight
 /**
  * Would a press of `action` given now meet the shuttle? "Now" is the view a player has between steps, so the press
  * is taken up on the next step and the racket comes through one wind-up after that. The test is the one the stroke
- * itself will make at that moment. It assumes the player stands still through the wind-up; one still running can
- * drift out of reach.
+ * itself will make at that moment, a dive at a low shuttle included. It assumes the player stands still through
+ * the wind-up; one still running can drift out of reach.
  */
 export function swingWouldReach(w: World, side: Side, action: Action, dt: number = DT): boolean {
   const p = w.players[side];
@@ -76,8 +76,20 @@ export function swingWouldReach(w: World, side: Side, action: Action, dt: number
   const meet = shuttleAt(w, w.time + dt + windupFor(WINDUP[action]));
   if (meet.z * end <= 0 || meet.y > MAX_CONTACT_HEIGHT || meet.y < 0.05) return false;
   const family = familyFor(meet.y);
-  return dist(meet, idealPoint(p.pos, end, family, handFor(p.pos, end, meet))) <= REACH[family];
+  return dist(meet, idealPoint(p.pos, end, family, handFor(p.pos, end, meet))) <= REACH[family] || diveTo(p.pos, end, meet) !== null;
 }
+
+/** Would a press of `action` given now be a dive: a low shuttle that only a throw of the body can get to? */
+export function pressWouldDive(w: World, side: Side, action: Action, dt: number = DT): boolean {
+  const p = w.players[side];
+  if (w.phase !== "rally" || !w.flight || w.shuttle.state !== "flying" || w.lastHitter === side || p.stroke) return false;
+  const end = courtEnd(w, side);
+  const meet = shuttleAt(w, w.time + dt + windupFor(WINDUP[action]));
+  return meet.z * end > 0 && diveTo(p.pos, end, meet) !== null;
+}
+
+/** A dive is a save, not a winner: however well it is timed it is never better than "Tốt". */
+const saved = (judged: Judgement): Judgement => (judged.grade === "perfect" ? { ...judged, grade: "good" } : judged);
 
 const ACTIONS: Action[] = ["clear", "drop", "smash", "drive"];
 
@@ -104,8 +116,12 @@ function contactAfter(w: World, side: Side, action: Action, wait: number): Judge
   const meet = shuttleAt(w, hitAt);
   if (meet.z * end <= 0) return null;
   const family = familyFor(meet.y);
-  const ideal = idealPoint(p.pos, end, family, handFor(p.pos, end, meet));
-  return judgeContact(ideal, REACH[family], meet, hitAt, (t) => shuttleAt(w, t));
+  const hand = handFor(p.pos, end, meet);
+  // Out of reach but low: the player will throw themselves at it, and the racket comes through from where they land.
+  const dive = diveTo(p.pos, end, meet);
+  const ideal = idealPoint(dive ? { x: dive.x, y: 0, z: dive.z } : p.pos, end, family, hand);
+  const judged = judgeContact(ideal, REACH[family], meet, hitAt, (t) => shuttleAt(w, t));
+  return dive ? saved(judged) : judged;
 }
 
 /**
@@ -228,13 +244,30 @@ function startStroke(w: World, side: Side, action: Action, input: PlayerInput, e
     aim: { right: input.right, forward: input.forward },
     reachFor: { ...meet },
     grade: null,
+    dive: null,
   };
+  if (!serve && w.shuttle.state === "flying" && w.lastHitter !== side && meet.z * end > 0) {
+    const to = diveTo(p.pos, end, meet);
+    // Thrown so as to arrive as the racket comes through.
+    if (to) stroke.dive = { vx: (to.x - p.pos.x) / (hitAt - w.time), vz: (to.z - p.pos.z) / (hitAt - w.time), far: to.far };
+  }
   p.stroke = stroke;
   events.push({ type: "swing", side, action });
 
   // The opponent reads the swing: if they are settled, their split step lands as the shuttle is struck.
   const opp = w.players[other(side)];
   if (!serve && Math.hypot(opp.vel.x, opp.vel.z) < 1.5) opp.splitUntil = hitAt + 0.35;
+}
+
+/** A dive comes down: the body slides a little, and the player is on the floor for a moment, racket and feet both. */
+function land(p: Player, stroke: Stroke, now: number): void {
+  const v = Math.hypot(p.vel.x, p.vel.z);
+  if (v > DIVE.slide) {
+    p.vel.x *= DIVE.slide / v;
+    p.vel.z *= DIVE.slide / v;
+  }
+  p.lockedUntil = now + DIVE.lock;
+  stroke.endsAt = Math.max(stroke.endsAt, p.lockedUntil);
 }
 
 function resolveStroke(w: World, side: Side, events: WorldEvent[]): void {
@@ -264,7 +297,8 @@ function resolveStroke(w: World, side: Side, events: WorldEvent[]): void {
     stroke.family = familyFor(s.pos.y);
     stroke.hand = handFor(p.pos, end, s.pos);
     const ideal = idealPoint(p.pos, end, stroke.family, stroke.hand);
-    const judged = judgeContact(ideal, REACH[stroke.family], s.pos, w.time, (t) => shuttleAt(w, t));
+    const reached = judgeContact(ideal, REACH[stroke.family], s.pos, w.time, (t) => shuttleAt(w, t));
+    const judged = stroke.dive ? saved(reached) : reached;
     if (judged.grade !== "miss") {
       const at = { ...s.pos };
       const shot = resolveShot(stroke.action, at.y, Math.abs(p.pos.z));
@@ -273,12 +307,14 @@ function resolveStroke(w: World, side: Side, events: WorldEvent[]): void {
       stroke.grade = judged.grade;
       stroke.reachFor = at;
       stroke.endsAt = stroke.hitAt + SHOTS[shot].recovery;
-      if (distXZ(at, p.pos) > LUNGE_FROM) p.lockedUntil = w.time + LUNGE_LOCK;
+      if (stroke.dive) land(p, stroke, w.time);
+      else if (distXZ(at, p.pos) > LUNGE_FROM) p.lockedUntil = w.time + LUNGE_LOCK;
       events.push({ type: "hit", side, shot, grade: judged.grade, speed: Math.hypot(s.vel.x, s.vel.y, s.vel.z), at });
       return;
     }
   }
   stroke.grade = "miss";
+  if (stroke.dive) land(p, stroke, w.time);
   events.push({ type: "miss", side });
 }
 
@@ -299,6 +335,7 @@ function settlePoint(w: World, events: WorldEvent[]): void {
     if (stroke && !stroke.resolved) {
       stroke.resolved = true;
       stroke.grade = "miss";
+      if (stroke.dive) land(w.players[side], stroke, w.time);
       events.push({ type: "miss", side });
     }
   }

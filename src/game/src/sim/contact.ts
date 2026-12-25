@@ -1,5 +1,5 @@
 import { COURT, type End, type ServiceCourt } from "./court";
-import type { Action, Family, Grade, Hand } from "./player";
+import { BOUNDS, type Action, type Family, type Grade, type Hand } from "./player";
 import { gauss, type Rng } from "./rng";
 import { SHOTS, type ShotType } from "./shots";
 import { DT } from "./shuttle";
@@ -37,6 +37,37 @@ export function idealPoint(pos: Vec3, end: End, family: Family, hand: Hand): Vec
   const o = SWEET[family];
   const right = hand === "fore" ? o.right : -o.right * 0.8;
   return { x: pos.x + right * end, y: o.height, z: pos.z - o.forward * end };
+}
+
+/**
+ * A low shuttle that is out of reach can still be saved by throwing the body at it. `far` is the most the feet
+ * travel. The racket then meets the shuttle `meetAt` from the stroke's best point: near enough for "Tốt", too far for
+ * "Chuẩn", which stays the reward for getting there on one's feet. `lock` is how long the player is down afterwards
+ * before the feet can move, and `slide` the speed the body is still carrying as it lands.
+ */
+export const DIVE = { far: 1.5, meetAt: 0.6, lock: 0.6, slide: 2.2 } as const;
+
+/**
+ * Where the feet must get to for a dive from `pos` to reach the shuttle at `meet`, and how far that is. Null when
+ * there is no dive to make: the shuttle is not a low one, an ordinary stroke reaches it, or it is too far even so.
+ */
+export function diveTo(pos: Vec3, end: End, meet: Vec3): { x: number; z: number; far: number } | null {
+  if (familyFor(meet.y) !== "under" || meet.y < 0.05) return null;
+  const hand = handFor(pos, end, meet);
+  const ideal = idealPoint(pos, end, "under", hand);
+  if (dist(meet, ideal) <= REACH.under) return null;
+  const dx = meet.x - ideal.x;
+  const dz = meet.z - ideal.z;
+  // Out of reach, and never more than half a metre above or below the best point: the gap is mostly along the floor.
+  const flat = Math.hypot(dx, dz);
+  const dy = meet.y - ideal.y;
+  const far = flat - Math.sqrt(Math.max(0, DIVE.meetAt * DIVE.meetAt - dy * dy));
+  if (far > DIVE.far) return null;
+  // Nobody dives under the net or into the next court.
+  const x = clamp(pos.x + (dx / flat) * far, -BOUNDS.maxAcross, BOUNDS.maxAcross);
+  const z = clamp((pos.z + (dz / flat) * far) * end, BOUNDS.minDepth, BOUNDS.maxDepth) * end;
+  if (dist(meet, idealPoint({ x, y: 0, z }, end, "under", hand)) > REACH.under) return null;
+  return { x, z, far: Math.hypot(x - pos.x, z - pos.z) };
 }
 
 export interface Judgement {

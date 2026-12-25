@@ -60,13 +60,50 @@
 - Web: no source change. `e2e/game.spec.ts` could not be run (its global setup needs the API, which was down); the TC3 question (only requests under `/san-nha`, none failing) was checked by hand against the dev server: 15 requests, 6 of them mp3, none foreign, none failed.
 - Sound levels were measured by capturing output in headless Chromium (no clipping; figures in `TECHNICAL_NOTES.md`), not heard by me.
 
+- Second CI run on PR #18 (head `8881d8f`): `backend`, `game` (7m14s) and `web` (5m48s) all passed, so the clock-dependent e2e checks and `onboarding.spec.ts` TC12 held on the runner this time. TC12's one failure in the first run was never explained.
+- The owner merged PR #18 into `main` on 2026-12-25 08:46 UTC (merge commit `88b1f79`). The game, the landing section and these memories are on `main`. New work starts from a fresh branch off `main`.
+- Background servers from this session (web dev on :3210, game preview on :4188) may still be running on the owner's machine.
+
 ## Next steps
 - Owner listens to the new recordings and music and tries the early-press feel; adjust `MUSIC_LEVEL`, `CROWD_LEVEL`, the gains in `crowd()`, `EARLY_PRESS`.
 - Remaining play-test findings (balance of one-button play, lift into the net, point banner over the far player, portrait framing, result camera).
 - Re-record the landing clip if the owner wants it to show the new crowd.
 - Push / PR only on the owner's word (`BADMINTON_HUB_GITHUB_TOKEN`).
+- This last checkpoint edit and any later edit to `mem:services/game` are uncommitted in the working tree (the branch is already merged); they go in with the next branch.
 
 ## Blockers / Risks
 - The recordings are Freesound's MP3 previews (originals need a login); CC0 was read on each sound's page on 2026-12-25.
 - Decoded music takes about 25 MB of memory; not measured on a weak phone.
 - Old-Safari and iOS-interruption fixes are reasoned from documentation, not tried on a device.
+
+
+---
+
+# Third session, same day: tournament hall, two more players, dive save
+
+## What was done
+- Owner asked for a second court (a professional hall with an umpire at the net, a bigger and louder crowd, tenser music) and two more characters. Built on branch `game/pro-arena` from `main` (`88b1f79`). Plan and Outcome: `docs/superpowers/plans/2026-12-25-san-nha-2a-hall.md`.
+- I first gave the two characters made-up names and explained the risk of real ones; the owner then decided they carry the real names Lý Tông Vỹ and Lâm Đan. Only the names are real. Permission is not obtained; recorded in `licences.txt`, the notes and `mem:services/game`.
+- Reviewer agent on the hall commit: no blocker; fixed with tests: stands behind the camera always drawn, shadow map leaked on each change of court, failed hall download never retried, hall roar following into the yard, umpire's arm outlasting the point pause.
+- Owner played the hall on desktop and on a phone (served on the LAN) and said it was fine, then asked for a dive: shuttles dropping near the net were too easy to miss. Built the dive save (first sim rule change since Đợt 1); a second reviewer agent was dispatched on that commit.
+
+## Files changed
+- New: `src/game/src/venue.ts`, `render/scene/{arena,stands}.ts`, `audio/samples/arena-*.mp3`, `tests/{arena,stands,dive}.test.ts`, the plan.
+- Changed: `src/game/src/{app/game.ts,audio/sfx.ts,render/index.ts,render/scene/{index,crowd,yard}.ts,render/character/{looks,rig,pose}.ts,sim/{world,contact,player,ai}.ts,ui/{screens,strings,hud}.ts}`, tests, e2e specs, `TECHNICAL_NOTES.md`, `README.md`, `licences.txt`.
+
+## Current state
+- Branch `game/pro-arena`, three commits: `c07c322` (hall + players), `de8e33b` (review fixes), `619cb66` (dive). NOT pushed, no PR: waits for the owner's word (`BADMINTON_HUB_GITHUB_TOKEN`).
+- Checks at `619cb66`: game `tsc`, `eslint` clean; 320 unit tests; build ok; Playwright 12 passed / 6 skipped by design. Web app's copy refreshed; `e2e/game.spec.ts` 4 passed against the dev server. Web lint, typecheck, 355 unit tests, build and `game` + `landing` e2e (23) passed at `c07c322`; nothing in `src/web` changed since.
+- One full unit run failed one test while the machine was busy; not captured, not reproduced in six later full runs.
+- Uncommitted on purpose (not from this work): `.serena/project.yml`, root `README.md`, `src/web/AGENTS.md`, checkpoints of 12-04 and 12-24.
+
+## Next steps
+- Read the dive reviewer's report and fix what it finds (if this section is all there is, that was not done).
+- Owner plays the dive: tune `DIVE.far`, `DIVE.lock`, `AI[...].dive`.
+- Push and PR only when the owner says so. Never merge.
+- Servers I left running on the owner's machine: static on :4173 and LAN static on :4190 (both serve `src/game/dist`), game preview on :4188, web dev on :3210.
+
+## Blockers / Risks
+- Real names used without permission (owner's decision; owner's to clear).
+- Nobody has commented on the hall's sound; no frame rate measured on a phone.
+- The dive changes balance for both sides; measured only AI against AI.
