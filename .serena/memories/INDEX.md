@@ -1,7 +1,7 @@
 # Memory Index
 
 ## Services
-(none yet — add `services/<svc>.md` and link here as services emerge)
+- `mem:services/game` — SÂN NHÀ browser game (`src/game`): limits from D-30, layout, commands, state and next slices.
 
 ## Decisions
 - `mem:decisions/agent-tooling` — scaffold profiles, MCP servers, project plugins, design skills (impeccable only; taste-skill rejected).
@@ -15,4 +15,4 @@
 - `mem:backlog/web-video-analysis-followups` — experimental video analysis (D-28, D-29): owner decisions pending, shot recall, known weak spots.
 
 ## Checkpoints
-- Latest: `mem:checkpoint/team-lead-2026-12-24`.
+- Latest: `mem:checkpoint/main-session-2026-12-25` (before it: `mem:checkpoint/team-lead-2026-12-24`).
