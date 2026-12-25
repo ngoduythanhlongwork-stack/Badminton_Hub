@@ -56,3 +56,13 @@ Done on 2026-12-25, branch `game/pro-arena`. Not pushed: that waits for the owne
 - One unit-test run of the whole suite failed one test while the machine was busy with a build and browser checks; the failing test was not captured, and four full runs after it passed. Unexplained.
 
 **Not verified by anyone.** The owner played the hall on a desktop and on a phone and said it was fine; nobody has commented on the hall's sound specifically, and no frame rate was measured on a phone. The two real names are used without the players' permission; clearing that is the owner's to do before a public launch.
+
+## Addendum: the dive save (same day)
+
+After playing the hall on a phone the owner found shuttles dropping near the net too easy to miss and suggested giving the character more glide, like a diving save. This goes against the constraint above that `src/sim` stays unchanged; it is a deliberate change to the rules, asked for by the owner, and is its own commit.
+
+- Rule: `DIVE` and `diveTo` in `sim/contact.ts`, used by `sim/world.ts` (`startStroke`, `resolveStroke`, `swingWouldReach`, `contactAfter`, `pressWouldDive`) and `sim/player.ts` (`Stroke.dive`, `stepPlayer`). A press at a low shuttle out of ordinary reach throws the body up to 1.5 m in the wind-up; never "Chuẩn"; 0.6 s on the floor afterwards, hit or miss.
+- The computer player dives by the same rule; `AI[...].dive` keeps "Dễ" easy.
+- Drawn in `render/character/pose.ts`; "Cứu cầu!" in the HUD.
+- Tests: `tests/dive.test.ts` (where a dive goes, what it saves, what it costs, what it is not, the ring's promise, the net, the computer player, the pose).
+- Measured over 20 computer-versus-computer matches (table in `TECHNICAL_NOTES.md`). Not played by a person when this was written; the numbers are for the owner to tune by feel.
