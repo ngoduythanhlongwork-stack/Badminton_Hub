@@ -6,9 +6,10 @@
     "node": ">=22"
   },
   "scripts": {
-    "predev": "node scripts/copy-game.mjs --soft",
+    "analysis:assets": "node scripts/analysis-assets.mjs",
+    "predev": "node scripts/analysis-assets.mjs && node scripts/copy-game.mjs --soft",
     "dev": "next dev",
-    "prebuild": "node scripts/copy-game.mjs",
+    "prebuild": "node scripts/analysis-assets.mjs && node scripts/copy-game.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
@@ -25,6 +26,7 @@
     "iron-session": "^9.1.1",
     "lucide-react": "^1.87.0",
     "next": "^16.5.0",
+    "onnxruntime-web": "^1.31.1",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
