@@ -7,9 +7,9 @@
   },
   "scripts": {
     "analysis:assets": "node scripts/analysis-assets.mjs",
-    "predev": "node scripts/analysis-assets.mjs",
+    "predev": "node scripts/analysis-assets.mjs && node scripts/copy-game.mjs --soft",
     "dev": "next dev",
-    "prebuild": "node scripts/analysis-assets.mjs",
+    "prebuild": "node scripts/analysis-assets.mjs && node scripts/copy-game.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",

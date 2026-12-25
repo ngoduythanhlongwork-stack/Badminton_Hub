@@ -42,3 +42,6 @@ Thumbs.db
 # Video analysis runtime and model: copied or downloaded by src/web/scripts/analysis-assets.mjs
 /src/web/public/ort/
 /src/web/public/models/
+
+# The built game, copied in by scripts/copy-game.mjs
+/src/web/public/san-nha/

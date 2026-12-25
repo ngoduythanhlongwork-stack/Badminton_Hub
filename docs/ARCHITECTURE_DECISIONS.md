@@ -461,6 +461,31 @@ What this costs:
 
 Revisit when: a tracker that runs on WebGPU in real time is available, or two cameras are supported.
 
+## ADR-024 — SÂN NHÀ as a separate static game package
+
+Status: **Accepted — 2026-12-25**
+
+The browser game SÂN NHÀ (D-30) lives in `src/game`: TypeScript strict, Vite, Three.js
+(`WebGLRenderer`). It builds to static files and is served on the web origin under `/san-nha/`.
+It shares no code with `src/web` or `src/backend`, calls no API, needs no session and loads nothing
+from another origin at run time.
+
+Why:
+- The landing page stays server-rendered and light; neither the game nor Three.js is in its bundle.
+- A game loop, a physics step and WebGL have nothing in common with the BFF (ADR-021), and keeping
+  them apart keeps tokens and session code out of reach of game code.
+- `WebGLRenderer` is still the Three.js project's recommended renderer for WebGL 2 applications;
+  device coverage matters more here than WebGPU features.
+
+Constraints:
+- The simulation (shuttle flight, movement, racket contact, rules, AI) is plain TypeScript with no
+  Three.js import, stepped at a fixed rate, so it runs in unit tests without a browser.
+- The player and the AI drive their characters through the same action interface.
+- Art, animation and sound are generated in code; fonts and libraries are bundled and listed in
+  `src/game/licences.txt`. No asset of unclear licence.
+- The web build copies the game's build into `src/web/public/san-nha/` (not committed), so a
+  production build must run from the repository root.
+
 ## Open decisions
 
 1. Production email relay/provider (the SMTP adapter and production guard are decided in ADR-020).

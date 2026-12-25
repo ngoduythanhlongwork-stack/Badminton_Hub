@@ -51,6 +51,29 @@ jobs:
       - run: go build ./...
       - run: docker build -t badminton-hub-api:ci .
 
+  game:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/game/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
+      # The browser checks draw with WebGL on Chromium's software renderer (see playwright.config.ts).
+      - run: npx playwright install --only-shell chromium
+        timeout-minutes: 5
+      - run: npm run e2e
+        timeout-minutes: 10
+
   web:
     runs-on: ubuntu-latest
     # The E2E specs drive the real API (plan F3; moved forward from F11), so the job runs the same
@@ -103,8 +126,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: src/web/package-lock.json
+          cache-dependency-path: |
+            src/web/package-lock.json
+            src/game/package-lock.json
       - run: npm ci
+      # `npm run build` builds the SÂN NHÀ game first and copies it to public/san-nha (scripts/copy-game.mjs).
+      - run: npm ci
+        working-directory: src/game
       # lib/api/schema.d.ts must match docs/api/openapi.json.
       - run: npm run api:types && git diff --exit-code lib/api/schema.d.ts
       - run: npm run lint
