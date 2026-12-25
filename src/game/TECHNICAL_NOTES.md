@@ -61,9 +61,35 @@ Cú Chuẩn và Tốt được ngắm cách vạch ít nhất 0,4 m và không g
 
 Vợt gặp cầu ở đúng chỗ cầu đang ở, và hình vẽ đặt đầu vợt tại điểm đó. Nhịp đánh quyết định độ tản của điểm rơi và lực; cú Sớm/Trễ không được kiểm tra có qua lưới hay không.
 
+### Lao người cứu cầu
+
+Thêm ngày 2026-12-25 sau khi chủ dự án chơi thử trên điện thoại và thấy cầu rơi gần lưới rất dễ hụt; chủ dự án đề xuất cho nhân vật "lướt" thêm, như một cú bay người cứu cầu. Đây là thay đổi đầu tiên vào luật mô phỏng kể từ Đợt 1.
+
+Luật (`diveTo` và `DIVE` trong `sim/contact.ts`, dùng trong `sim/world.ts`): lúc bấm đánh, nếu quả cầu sẽ gặp vợt là **cầu thấp** (dưới 0,95 m, tức loại đánh dưới tay) nằm **ngoài tầm với thường** nhưng thân người chỉ cần lao tối đa `DIVE.far` = 1,5 m là tới, thì cú đánh thành cú lao người:
+
+- Trong đúng quãng vung vợt (0,10 đến 0,19 giây), thân người bị ném thẳng tới chỗ mà từ đó quả cầu cách điểm đánh đẹp `DIVE.meetAt` = 0,6 m. Người chơi không điều khiển được trong lúc đó. Tầm cứu cầu thấp tăng khoảng 0,95 m so với trước.
+- Cú lao người không bao giờ được "Chuẩn": bấm đúng nhịp thì là "Tốt" (màn hình báo "Cứu cầu!"), lệch nhịp vẫn là "Sớm" hoặc "Trễ". "Chuẩn" vẫn dành cho người chạy tới nơi bằng chân.
+- Giá phải trả: sau khi vợt đi qua, dù trúng hay hụt, nhân vật nằm sân `DIVE.lock` = 0,6 giây, không chạy và không vung vợt được (cú với hết tầm thường chỉ khoá chân 0,22 giây). Đối thủ đánh ngay về cuối sân là ăn điểm.
+- Không lao qua lưới và không ra khỏi vùng đứng (`BOUNDS`); cầu cao ngang vai trở lên, cầu đã chạm đất và cầu quá xa thì không có cú lao nào, vẫn hụt như cũ.
+- Vòng vàng "bấm được" và phần giữ phím bấm sớm (`pressPlan`) tính cả cú lao người, nên vòng sáng lên là bấm sẽ tới cầu. Người chơi không cần phím riêng.
+
+Hình: `render/character/pose.ts` hạ hông xuống thấp, ngả thân ra phía quả cầu, duỗi hai chân ra sau và đưa tay còn lại ra trước; giữ nguyên nửa đầu quãng nằm sân rồi đứng dậy. Cú lao ngắn (dưới 0,9 m) chỉ là một bước xoạc sâu. Tiếng giày rít phát ra từ luật có sẵn (dừng gấp).
+
+Máy cũng lao người theo đúng luật đó, vì nó chơi qua cùng một cổng điều khiển. Để mức "Dễ" vẫn dễ, máy có thêm một tham số `dive`: xác suất nó chịu lao người khi không còn cách nào khác (Dễ 0,35, Vừa 0,9); không chịu thì nó bỏ quả đó.
+
+Số đo trên 20 trận máy đấu máy, đánh nhanh 11 điểm, trước và sau:
+
+| Cặp đấu | Số lần chạm cầu mỗi điểm, trước | Sau | Số cú lao người | Mất điểm ngay sau cú lao |
+|---|---|---|---|---|
+| Vừa với Vừa | 11,45 | 12,19 | 86 trong 371 điểm | 8 |
+| Dễ với Dễ | 2,98 | 3,20 | 46 trong 358 điểm | 11 |
+| Vừa với Dễ | 3,70 | 4,12 | 30 trong 255 điểm | 8 (Vừa vẫn thắng 20/20) |
+
+Mọi cú lao người của máy đều trúng cầu và đều được "Tốt": máy bấm rất đúng nhịp. **Chưa đo với người chơi thật**: người chơi được lợi bao nhiêu, có thành quá dễ không, là điều chủ dự án cần chơi thử. Chỉnh bằng `DIVE.far` (tầm), `DIVE.lock` (giá phải trả) và `AI[...].dive`.
+
 ## Máy
 
-Máy chỉ đọc một cú đánh sau độ trễ phản xạ, đoán điểm rơi có sai số (sai số nhỏ dần khi cầu tới gần), chọn điểm đón sớm nhất nó chạy kịp, và bấm nút với sai số thời gian. Dễ và Vừa khác nhau ở sáu con số trong `AI` (`sim/ai.ts`).
+Máy chỉ đọc một cú đánh sau độ trễ phản xạ, đoán điểm rơi có sai số (sai số nhỏ dần khi cầu tới gần), chọn điểm đón sớm nhất nó chạy kịp, và bấm nút với sai số thời gian. Dễ và Vừa khác nhau ở bảy con số trong `AI` (`sim/ai.ts`); con số thứ bảy là `dive`, xem "Lao người cứu cầu".
 
 ## Nhân vật và chuyển động
 
@@ -197,6 +223,8 @@ Hai khóa `localStorage`, đều là tùy chọn, không phải điểm số: `s
 Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo cung vung và chỉ tính chạm khi cung đó cắt đường cầu. Mã làm gọn hơn: tới thời điểm vợt đi qua, cầu nằm trong tầm với quanh "điểm đẹp" thì là chạm, và đường vung (`sim/swing.ts`) được dựng đi qua đúng điểm đó. Vì game vốn tự chọn cung vung đi qua quả cầu khi người chơi đứng trong tầm, hai cách cho cùng kết quả với người chơi; cách này ít chỗ sai hơn.
 
 ## Giới hạn đã biết ở Đợt 2a (nhà thi đấu)
+
+- Cú lao người cứu cầu chưa có ai chơi thử; các con số (1,5 m, 0,6 giây) đặt theo số đo máy đấu máy. Nó áp dụng cho mọi quả cầu thấp, không riêng gần lưới, nên đỡ cú đập ở xa thân cũng dễ hơn trước. Không có tiếng riêng cho cú ngã, và khán đài không phản ứng riêng với một pha cứu cầu.
 
 - Tên hai tay vợt chuyên nghiệp là tên người thật, dùng theo quyết định của chủ dự án; chưa xin phép ai. Xem "Bốn nhân vật".
 - Âm thanh nhà thi đấu chưa ai nghe: nhạc có đủ "gay cấn" không, tiếng rì rầm có gây khó chịu không, chỗ nối vòng của nhạc và của tiếng rì rầm có nghe ra không. Hai bản dự phòng cho nhạc đã kiểm giấy phép CC0: Freesound 331878 (furbyguy, guitar synth, 48 giây) và 877282 (harrisonlace, trống dồn, 51 giây; dựng bằng một thư viện trống thương mại nên tôi không chọn).

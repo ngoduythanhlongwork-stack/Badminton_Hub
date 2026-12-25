@@ -36,6 +36,9 @@ export const GRADE_TEXT: Record<Grade, string> = {
   miss: "Hụt",
 };
 
+/** Shown in place of the grade when the shuttle was reached by a dive. */
+export const SAVE_TEXT = "Cứu cầu!";
+
 export const REASON_TEXT: Record<PointReason, string> = {
   in: "Cầu trong sân",
   out: "Cầu ra ngoài",
@@ -97,5 +100,9 @@ export const GUIDE = {
     ["Ngón trái", "Kéo để di chuyển"],
     ["Ngón phải", "Bốn nút đánh cầu"],
   ],
-  tips: ["Chạy vào vòng vàng. Khi vòng sáng lên là bấm được.", "Giữ hướng lúc vợt chạm cầu để chọn điểm rơi."],
+  tips: [
+    "Chạy vào vòng vàng. Khi vòng sáng lên là bấm được.",
+    "Giữ hướng lúc vợt chạm cầu để chọn điểm rơi.",
+    "Cầu thấp hơi xa tầm: cứ bấm, nhân vật tự lao người cứu cầu.",
+  ],
 } as const;

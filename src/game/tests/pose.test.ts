@@ -217,7 +217,8 @@ describe("a whole rally", () => {
           expect(p.y).toBeGreaterThan(-0.001);
         }
         for (const [name, got, want] of bones(pose, build)) expect(Math.abs(got - want), name).toBeLessThan(0.002);
-        expect(pose.pelvis.y).toBeGreaterThan(0.3);
+        // The hips stay up off the floor, except in a dive, which is the one time a player is meant to be down.
+        expect(pose.pelvis.y).toBeGreaterThan(w.players[side].stroke?.dive ? 0.22 : 0.3);
         // Knees point at the net side, never backwards.
         for (const f of ["L", "R"] as const) {
           const mid = (pose.hip[f].z + pose.foot[f].z) / 2;

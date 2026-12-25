@@ -1,7 +1,7 @@
 import type { Side } from "../sim/court";
 import type { World, WorldEvent } from "../sim/world";
 import type { InputMode } from "../input";
-import { GRADE_TEXT, GUIDE, REASON_TEXT, TEXT } from "./strings";
+import { GRADE_TEXT, GUIDE, REASON_TEXT, SAVE_TEXT, TEXT } from "./strings";
 
 const el = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className: string, text?: string) => {
   const node = doc.createElement(tag);
@@ -10,14 +10,15 @@ const el = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, classN
   return node;
 };
 
-export function guideTable(doc: Document, mode: InputMode): HTMLElement {
+/** The controls and a few tips. `tips` is how many of them there is room for. */
+export function guideTable(doc: Document, mode: InputMode, tips: number = GUIDE.tips.length): HTMLElement {
   const box = el(doc, "div", "sn-guide");
   const list = el(doc, "dl", "sn-guide-keys");
   for (const [key, what] of GUIDE[mode]) {
     list.append(el(doc, "dt", "", key), el(doc, "dd", "", what));
   }
   box.append(list);
-  for (const tip of GUIDE.tips) box.append(el(doc, "p", "sn-guide-tip", tip));
+  for (const tip of GUIDE.tips.slice(0, tips)) box.append(el(doc, "p", "sn-guide-tip", tip));
   return box;
 }
 
@@ -78,7 +79,8 @@ export function createHud(root: HTMLElement, human: Side) {
       if (!guide.hidden) this.showGuide();
     },
     showGuide() {
-      guide.replaceChildren(guideTable(doc, mode));
+      // Over the court at the first serve, the box must not hide the opponent: the two tips needed to start.
+      guide.replaceChildren(guideTable(doc, mode, 2));
       guide.hidden = false;
     },
     hideGuide() {
@@ -131,7 +133,9 @@ export function createHud(root: HTMLElement, human: Side) {
     onEvent(e: WorldEvent, w: World) {
       if ((e.type === "hit" || e.type === "miss") && e.side === human && !(e.type === "hit" && e.shot.startsWith("serve"))) {
         const grade = e.type === "miss" ? "miss" : e.grade;
-        callout.textContent = GRADE_TEXT[grade];
+        // A dive that got there is named for what it was: the grade under it is always "Tốt" or worse.
+        const dived = e.type === "hit" && w.players[e.side].stroke?.dive != null;
+        callout.textContent = dived && grade === "good" ? SAVE_TEXT : GRADE_TEXT[grade];
         callout.className = `sn-callout is-${grade}${callout.classList.contains("is-anchored") ? " is-anchored" : ""}`;
         calloutUntil = w.time + 0.7;
       }
