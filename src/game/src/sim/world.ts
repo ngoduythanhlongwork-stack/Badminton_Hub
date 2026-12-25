@@ -57,19 +57,27 @@ export const courtEnd = (w: World, side: Side): End => w.ends[side];
 export const shuttleAt = (w: World, t: number): Vec3 => (w.flight ? sampleFlight(w.flight, t - w.flightStart) : w.shuttle.pos);
 
 /**
- * Would a swing begun now meet the shuttle? It reads the shuttle a wind-up ahead and applies the reach test the
- * stroke itself will apply, so the on-court "press now" cue never promises a hit the match would refuse.
- * It assumes the player stays put during the wind-up; a player still running can drift out of it.
+ * Would a press of `action` given now meet the shuttle? "Now" is the view a player has between steps, so the press
+ * is taken up on the next step and the racket comes through one wind-up after that. The test is the one the stroke
+ * itself will make at that moment. It assumes the player stands still through the wind-up; one still running can
+ * drift out of reach.
  */
-export function swingWouldReach(w: World, side: Side, action: Action = "clear"): boolean {
+export function swingWouldReach(w: World, side: Side, action: Action, dt: number = DT): boolean {
   const p = w.players[side];
   if (w.phase !== "rally" || !w.flight || w.shuttle.state !== "flying" || w.lastHitter === side || p.stroke) return false;
   const end = courtEnd(w, side);
-  const meet = shuttleAt(w, w.time + WINDUP[action]);
+  const meet = shuttleAt(w, w.time + dt + WINDUP[action]);
   if (meet.z * end <= 0 || meet.y > MAX_CONTACT_HEIGHT || meet.y < 0.05) return false;
   const family = familyFor(meet.y);
   return dist(meet, idealPoint(p.pos, end, family, handFor(p.pos, end, meet))) <= REACH[family];
 }
+
+const ACTIONS: Action[] = ["clear", "drop", "smash", "drive"];
+/**
+ * True while every button would connect. This is what the on-court "press now" cue shows: it must not light for a
+ * moment at which one of the four strokes, with its own wind-up, would still miss.
+ */
+export const anySwingWouldReach = (w: World, side: Side): boolean => ACTIONS.every((action) => swingWouldReach(w, side, action));
 
 export function createWorld(opts: { format: MatchFormat; seed: number; firstServer?: Side }): World {
   const w: World = {
@@ -224,6 +232,15 @@ function settlePoint(w: World, events: WorldEvent[]): void {
   const to = inCourt ? hitter : other(hitter);
   const reason: PointReason = inCourt ? "in" : w.shuttle.touchedNet ? "net" : isServe ? "serviceFault" : "out";
   events.push({ type: "landed", at, inCourt });
+  // A swing still on its way when the shuttle comes down has hit nothing.
+  for (const side of SIDES) {
+    const stroke = w.players[side].stroke;
+    if (stroke && !stroke.resolved) {
+      stroke.resolved = true;
+      stroke.grade = "miss";
+      events.push({ type: "miss", side });
+    }
+  }
   const res = awardPoint(w.score, to);
   w.score = res.score;
   events.push({ type: "point", to, reason });
@@ -255,25 +272,8 @@ export function stepWorld(w: World, inputs: Record<Side, PlayerInput>, dt: numbe
     return events;
   }
 
-  const serving = w.phase === "serve";
-  for (const side of SIDES) {
-    const p = w.players[side];
-    const input = inputs[side];
-    const end = courtEnd(w, side);
-    stepPlayer(p, input, end, w.time, dt, serving);
-
-    if (p.stroke && w.time >= p.stroke.endsAt) p.stroke = null;
-    const mayStart = !p.stroke && (!serving || side === w.score.server);
-    if (input.action && mayStart) startStroke(w, side, input.action, input, events);
-
-    const stroke = p.stroke;
-    if (stroke && !stroke.resolved) {
-      stroke.aim.right = input.right;
-      stroke.aim.forward = input.forward;
-      if (w.time >= stroke.hitAt) resolveStroke(w, side, events);
-    }
-  }
-
+  // The shuttle moves first, so that when a racket comes through, `shuttle.pos` and `shuttleAt(w, w.time)` are the
+  // same point. Strokes are judged against where the shuttle is now, not where it was a step ago.
   if (w.phase === "rally") {
     const result = stepShuttle(w.shuttle, dt);
     if (result === "net") {
@@ -282,6 +282,28 @@ export function stepWorld(w: World, inputs: Record<Side, PlayerInput>, dt: numbe
       w.flightStart = w.time;
     }
     if (w.shuttle.state === "down") settlePoint(w, events);
+  }
+
+  const live = w.phase === "serve" || w.phase === "rally";
+  const serving = w.phase === "serve";
+  for (const side of SIDES) {
+    const p = w.players[side];
+    const input = live ? inputs[side] : NO_INPUT;
+    const end = courtEnd(w, side);
+    stepPlayer(p, input, end, w.time, dt, serving);
+
+    if (p.stroke && w.time >= p.stroke.endsAt) p.stroke = null;
+    if (!live) continue;
+    const mayStart = !p.stroke && (!serving || side === w.score.server);
+    if (input.action && mayStart) startStroke(w, side, input.action, input, events);
+
+    const stroke = p.stroke;
+    if (stroke && !stroke.resolved) {
+      stroke.aim.right = input.right;
+      stroke.aim.forward = input.forward;
+      // Time is a running sum of steps; without the allowance a stroke could come through a step late.
+      if (w.time >= stroke.hitAt - 1e-9) resolveStroke(w, side, events);
+    }
   }
   return events;
 }

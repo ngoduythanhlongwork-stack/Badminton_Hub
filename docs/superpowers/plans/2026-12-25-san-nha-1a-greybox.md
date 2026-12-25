@@ -283,6 +283,10 @@ All nine tasks are done on `game/san-nha-vertical-slice`. Tasks 6 to 9 went in a
 - Added beyond the plan: `swingWouldReach` and the on-court "press now" cue; the timing call-out is pinned above the player's head through `Renderer.screenPoint`.
 - The camera fits key points up to 3.2 m high, so a high clear leaves the top of the frame for a moment; its shadow, landing ring and trail stay in view.
 
+Contact is judged by reach around the stroke's ideal point at the moment the racket comes through, not by sweeping a sphere along an arc as spec 5.5 words it; `src/game/TECHNICAL_NOTES.md` ("Khác với bản thiết kế") says why the two agree for the player.
+
+Review (one fresh reviewer over the three 1a commits, 2026-12-25) found no scoring or service bug and 34 points, fixed in the follow-up commit: arrow keys were swallowed on the setup screen; the AI's serve aim was dropped; a call-out survived into the next match; the scoreboard covered the opponent in phone landscape; touch controls could not come back after a key press; audio was never resumed; the board jumped to 0–0 when a game ended; the cue used one wind-up for all four buttons and the predicted path ran one step behind the shuttle. Nine tests that could not fail for the reason in their name were rewritten. Left as they are: the stick in the browser check is driven with synthetic pointer events, and focus on the setup screen starts on "Vào trận" so that Enter still starts a match in two presses.
+
 Not verified by anyone: control feel with a person at the keyboard or on a phone, frame rate on a real device, in-app browsers.
 
 ## Not in this plan

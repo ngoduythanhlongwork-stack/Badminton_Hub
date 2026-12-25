@@ -26,7 +26,8 @@ export const netHeightAt = (x: number): number =>
 
 export const inSinglesCourt = (x: number, z: number, end: End): boolean => {
   const depth = z * end;
-  return depth >= -LINE && depth <= COURT.halfLength + LINE && Math.abs(x) <= COURT.singlesHalfWidth + LINE;
+  // There is no line under the net: a shuttle that drops on the hitter's own side of it is not in.
+  return depth > 0 && depth <= COURT.halfLength + LINE && Math.abs(x) <= COURT.singlesHalfWidth + LINE;
 };
 
 /** "right" is the receiver's own right when facing the net. In singles the long service line is the back line. */

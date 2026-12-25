@@ -23,7 +23,7 @@ Chơi được cả khi cầm dọc lẫn cầm ngang.
 
 ## Cách đánh
 
-- **Giao cầu:** Phông là giao cao, Bỏ nhỏ là giao ngắn. Giữ trái hoặc phải để chọn hướng.
+- **Giao cầu:** Phông là giao cao, Bỏ nhỏ là giao ngắn. Giữ trái hoặc phải để chọn hướng, lên hoặc xuống để giao sâu hơn hoặc ngắn hơn một chút.
 - **Đứng đúng chỗ:** vòng vàng trên sân là nơi cầu sẽ rơi. Chạy vào đó.
 - **Bấm đúng lúc:** vòng sáng lên khi cầu vào tầm vợt. Bấm sớm hoặc trễ quá thì cầu yếu và lệch; ngoài tầm thì hụt.
 - **Chọn điểm rơi:** giữ hướng lúc vợt chạm cầu. Trái/phải là hai bên sân; lên là sâu hơn, xuống là ngắn hơn.

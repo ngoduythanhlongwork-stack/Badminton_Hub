@@ -2,13 +2,15 @@ import * as THREE from "three";
 import { COURT, type End, type Side } from "../sim/court";
 import type { Player } from "../sim/player";
 import { lerp3, type Vec3 } from "../sim/vec";
-import { courtEnd, shuttleAt, swingWouldReach, type World } from "../sim/world";
+import { anySwingWouldReach, courtEnd, shuttleAt, type World } from "../sim/world";
 import { fitCamera } from "./camera";
 
 export interface View {
   /** The side the camera stands behind. */
   human: Side;
   colors: Record<Side, string>;
+  /** The visitor asked their system for less motion: nothing pulses. */
+  reducedMotion?: boolean;
 }
 
 export interface Renderer {
@@ -308,13 +310,13 @@ export function createRenderer(mount: HTMLElement): Renderer {
       // Where the incoming shuttle will come down, so the player knows where to run.
       const incoming = w.phase === "rally" && s.state === "flying" && w.lastHitter !== null && w.lastHitter !== view.human && w.flight !== null;
       // The ring widens as it fills, so the change still shows when the player is standing on it.
-      const lit = incoming && swingWouldReach(w, view.human);
+      const lit = incoming && anySwingWouldReach(w, view.human);
       marker.visible = incoming;
       cue.visible = lit;
       if (incoming && w.flight) {
         marker.position.x = cue.position.x = w.flight.landing.x;
         marker.position.z = cue.position.z = w.flight.landing.z;
-        const pulse = (1 + 0.08 * Math.sin(w.time * 9)) * (lit ? 1.6 : 1);
+        const pulse = (view.reducedMotion ? 1 : 1 + 0.08 * Math.sin(w.time * 9)) * (lit ? 1.6 : 1);
         marker.scale.set(pulse, pulse, 1);
         cue.scale.set(pulse, pulse, 1);
       }

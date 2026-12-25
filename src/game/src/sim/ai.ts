@@ -1,8 +1,9 @@
 import { PATH_DT } from "./ballistics";
 import { familyFor, idealPoint } from "./contact";
-import { COURT, inSinglesCourt, other, type End, type Side } from "./court";
+import { COURT, other, type End, type ServiceCourt, type Side } from "./court";
 import { MOVE, NO_INPUT, type Action, type Family, type PlayerInput } from "./player";
 import { gauss, makeRng, type Rng } from "./rng";
+import { serviceCourt } from "./rules";
 import { courtEnd, WINDUP, type World } from "./world";
 import type { Vec3 } from "./vec";
 
@@ -62,6 +63,7 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
   let pressed = false;
   let leave = false;
   let serveAt = -1;
+  let serveAim = 0;
   let seenPhaseSince = -1;
 
   const moveTo = (w: World, end: End, target: { x: number; z: number }): PlayerInput => {
@@ -120,7 +122,12 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
     const oz = readOffset.z * blur;
 
     const landing = flight.landing;
-    leave = !inSinglesCourt(landing.x + ox, landing.z + oz, end) && outBy(landing.x + ox, landing.z + oz, end) > 0.25;
+    // A serve has to land in the service court; anything after it, anywhere in the singles court.
+    const lx = landing.x + ox;
+    const lz = landing.z + oz;
+    // Only a shuttle that looks clearly out is left alone; a close one is played.
+    const out = w.rallyHits === 1 ? serveOutBy(lx, lz, end, serviceCourt(w.score)) : outBy(lx, lz, end);
+    leave = out > 0.25;
     if (leave) return null;
 
     const first = Math.max(0, Math.ceil((w.time - w.flightStart) / PATH_DT));
@@ -155,13 +162,16 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
       const base = { x: 0, z: end * BASE_DEPTH };
 
       if (w.phase === "serve") {
-        if (w.score.server !== side || w.players[side].stroke) return NO_INPUT;
+        if (w.score.server !== side) return NO_INPUT;
+        // The direction is read when the racket comes through, so it has to be held through the wind-up.
+        if (w.players[side].stroke) return { right: serveAim, forward: 0, action: null };
         if (seenPhaseSince !== w.phaseSince) {
           seenPhaseSince = w.phaseSince;
           serveAt = w.time + 1.1 + rng() * 0.6;
         }
         if (w.time < serveAt) return NO_INPUT;
-        return { right: [-1, 0, 1][Math.floor(rng() * 3)]!, forward: 0, action: rng() < 0.7 ? "clear" : "drop" };
+        serveAim = [-1, 0, 1][Math.floor(rng() * 3)]!;
+        return { right: serveAim, forward: 0, action: rng() < 0.7 ? "clear" : "drop" };
       }
       if (w.phase !== "rally") return NO_INPUT;
       if (w.lastHitter === side) return moveTo(w, end, base);
@@ -201,6 +211,12 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
       return input;
     },
   };
+}
+
+/** How far outside the receiver's service court a serve is; 0 when it is in. */
+function serveOutBy(x: number, z: number, end: End, court: ServiceCourt): number {
+  const across = x * end * (court === "right" ? 1 : -1);
+  return Math.max(outBy(x, z, end), COURT.shortService - z * end, -across);
 }
 
 /** How far outside the singles court a point on this end is; 0 when it is in. */

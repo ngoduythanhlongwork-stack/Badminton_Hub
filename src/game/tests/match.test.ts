@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createAi, type Difficulty } from "../src/sim/ai";
+import { predictFlight } from "../src/sim/ballistics";
 import { MOVE } from "../src/sim/player";
 import { FORMATS, gameWon, type MatchFormat } from "../src/sim/rules";
 import { courtEnd, createWorld, stepWorld, type WorldEvent } from "../src/sim/world";
@@ -65,9 +66,59 @@ describe("a whole match between two AIs", () => {
     expect(m.world.score.history.length).toBeGreaterThanOrEqual(2);
     expect(m.events.filter((e) => e.type === "gameOver").length).toBe(m.world.score.history.length);
     expect(m.crossedNet).toBe(false);
-    // After the first game the players are on the other halves.
-    const firstGameOver = m.events.findIndex((e) => e.type === "gameOver");
-    expect(firstGameOver).toBeGreaterThan(0);
+    // Ends change before every game after the first, so the second and any later even game is played swapped.
+    const games = m.world.score.history.length;
+    expect(m.world.ends).toEqual(games % 2 === 0 ? { A: -1, B: 1 } : { A: 1, B: -1 });
+    expect(Math.sign(m.world.players.A.pos.z)).toBe(m.world.ends.A);
+    expect(Math.sign(m.world.players.B.pos.z)).toBe(m.world.ends.B);
+  });
+
+  it("the AI places its serves: the direction it picks is still held when the racket comes through", () => {
+    // The world reads the aim at contact. An AI that lets go of the stick after pressing serves to one spot for ever.
+    const aims = new Set<number>();
+    const landings: number[] = [];
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const w = createWorld({ format: FORMATS.quick, seed, firstServer: "B" });
+      const ai = createAi("B", "normal", seed);
+      for (let i = 0; i < 600; i += 1) {
+        const events = stepWorld(w, { A: { right: 0, forward: 0, action: null }, B: ai.update(w) });
+        if (events.some((e) => e.type === "hit")) break;
+      }
+      aims.add(w.players.B.stroke!.aim.right);
+      landings.push(w.flight!.landing.x);
+    }
+    expect([...aims].sort()).toEqual([-1, 0, 1]);
+    expect(Math.max(...landings) - Math.min(...landings)).toBeGreaterThan(0.8);
+  });
+
+  it("the AI leaves a serve that is going to fall short of the service line", () => {
+    // Short of the line is a fault even though it is inside the singles court; returning it gives the point away.
+    const w = createWorld({ format: FORMATS.quick, seed: 4, firstServer: "A" });
+    const ai = createAi("B", "normal", 4);
+    const quiet = { right: 0, forward: 0, action: null };
+    stepWorld(w, { A: { ...quiet, action: "drop" }, B: ai.update(w) });
+    let landing: number | null = null;
+    for (let i = 0; i < 900 && w.phase !== "point"; i += 1) {
+      const events = stepWorld(w, { A: quiet, B: ai.update(w) });
+      if (events.some((e) => e.type === "hit" && e.side === "A")) {
+        // Lob it gently instead, to come down over the net but a metre short of the line.
+        const from = w.shuttle.pos;
+        for (let speed = 9; speed > 4 && landing === null; speed -= 0.1) {
+          const vel = { x: 0, y: speed * 0.8, z: -speed * 0.6 };
+          const flight = predictFlight(from, vel);
+          if (flight.landing.z < -0.7 && flight.landing.z > -1.5 && !flight.path.some((p) => Math.abs(p.z) < 0.05 && p.y < 1.7)) {
+            w.shuttle.vel = vel;
+            w.flight = flight;
+            w.flightStart = w.time;
+            landing = flight.landing.z;
+          }
+        }
+      }
+      if (events.some((e) => e.type === "swing" && e.side === "B")) throw new Error("the AI swung at a fault");
+    }
+    expect(landing).not.toBeNull();
+    expect(w.shuttle.pos.z).toBeCloseTo(landing!, 1);
+    expect(w.score.points).toEqual({ A: 0, B: 1 });
   });
 
   it("changes ends at the next serve, not while the point is still being shown", () => {

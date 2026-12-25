@@ -126,9 +126,9 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
     focus = button(doc, TEXT.resume, ctx.on.resume, true);
     const sound = button(doc, ctx.muted ? TEXT.soundOff : TEXT.soundOn, () => {
       ctx.on.toggleSound();
+      // The label carries the state ("bật" / "tắt"), so there is no pressed state to keep in step with it.
       sound.textContent = ctx.muted ? TEXT.soundOff : TEXT.soundOn;
     });
-    sound.setAttribute("aria-pressed", String(!ctx.muted));
     const details = h(doc, "details", "sn-details");
     details.append(h(doc, "summary", "", TEXT.controls), guideTable(doc, ctx.mode));
     const actions = h(doc, "div", "sn-actions sn-actions-stack");
@@ -143,7 +143,9 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
     const table = h(doc, "table", "sn-score");
     for (const side of [human, foe]) {
       const tr = h(doc, "tr", side === score.winner ? "is-winner" : "");
-      tr.append(h(doc, "th", "", names[side]));
+      const who = h(doc, "th", "", names[side]);
+      who.scope = "row";
+      tr.append(who);
       for (const g of score.history) tr.append(h(doc, "td", "", String(g[side])));
       table.append(tr);
     }

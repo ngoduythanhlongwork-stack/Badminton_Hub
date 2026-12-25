@@ -110,6 +110,44 @@ describe("where a shot is aimed", () => {
     expect(spread("late")).toBeGreaterThan(spread("perfect") * 4);
   });
 
+  it("keeps a shot graded Tốt inside the lines nearly every time, however it is aimed", () => {
+    // "Tốt" on screen and the shuttle out is the game contradicting itself. A few in a hundred is bad luck; one in ten is a bug.
+    const rng = makeRng(11);
+    for (const shot of ["clear", "drive", "smash", "drop", "lift"] as const) {
+      for (const aim of [{ right: 1, forward: 1 }, { right: 0, forward: 1 }, { right: -1, forward: 0 }, { right: 1, forward: -1 }]) {
+        let out = 0;
+        for (let i = 0; i < 2000; i += 1) {
+          const t = shotTarget(shot, 1, v3(0.5, 2, 4), aim, "good", rng);
+          if (!inSinglesCourt(t.x, t.z, -1)) out += 1;
+        }
+        expect(out / 2000, `${shot} ${JSON.stringify(aim)}`).toBeLessThan(0.035);
+      }
+    }
+  });
+
+  it("keeps a serve in the service court whichever way the stick is held", () => {
+    // The match serves with grade "good", and a nervous thumb may be pulling back or pushing forward.
+    const rng = makeRng(5);
+    for (const shot of ["serveHigh", "serveShort"] as const) {
+      for (const forward of [-1, 0, 1]) {
+        for (const right of [-1, 0, 1]) {
+          let faults = 0;
+          for (let i = 0; i < 1000; i += 1) {
+            const t = shotTarget(shot, 1, v3(0.7, 1.1, 2.9), { right, forward }, "good", rng, "right");
+            if (!inServiceCourt(t.x, t.z, -1, "right")) faults += 1;
+          }
+          expect(faults / 1000, `${shot} forward ${forward} right ${right}`).toBeLessThan(0.02);
+        }
+      }
+    }
+  });
+
+  it("counts a shuttle that drops on the hitter's own side of the net as not in", () => {
+    expect(inSinglesCourt(0, 0.01, -1)).toBe(false);
+    expect(inSinglesCourt(0, -0.01, -1)).toBe(true);
+    expect(inSinglesCourt(0, 0, -1)).toBe(false);
+  });
+
   it("serves into the receiver's diagonal court from either end and either side", () => {
     for (const end of [1, -1] as const) {
       for (const court of ["right", "left"] as const) {

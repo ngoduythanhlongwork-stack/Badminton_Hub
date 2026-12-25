@@ -15,7 +15,7 @@ if (root) {
   const game = createGame(root, {
     auto: params.get("auto") === "1",
     speed: Number(params.get("speed")) || 1,
-    seed: seed === null ? undefined : Number(seed),
+    seed: seed !== null && Number.isFinite(Number(seed)) ? Number(seed) : undefined,
     makeRenderer: createRenderer,
   });
   // A handle for the browser checks and for recording; nothing in the game reads it.

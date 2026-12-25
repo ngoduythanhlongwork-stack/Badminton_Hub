@@ -90,6 +90,16 @@ body {
   font-weight: 700;
 }
 
+/* Read out, not shown. */
+.sn-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .sn-board-row {
   display: grid;
   grid-template-columns: 12px 1fr auto auto;
@@ -195,7 +205,8 @@ body {
 }
 
 .sn-prompt {
-  bottom: 6%;
+  bottom: calc(6% + env(safe-area-inset-bottom));
+  max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
   font-size: 16px;
 }
 
@@ -220,8 +231,74 @@ body {
 @media (min-width: 900px) and (orientation: landscape) {
   .sn-guide-wrap {
     top: 16px;
-    left: 16px;
+    left: max(16px, env(safe-area-inset-left));
     transform: none;
+  }
+}
+
+/*
+ * A phone on its side: the screen is so short that anything centred at the top sits on the far player.
+ * The scoreboard goes to the top-left corner, which the court never reaches, and the guide goes under it.
+ */
+@media (max-height: 520px) and (orientation: landscape) {
+  .sn-board {
+    left: max(10px, env(safe-area-inset-left));
+    transform: none;
+    min-width: 168px;
+    padding: 4px 10px 5px;
+  }
+
+  .sn-board-row {
+    font-size: 18px;
+  }
+
+  .sn-board-points {
+    font-size: 24px;
+  }
+
+  /* Messages take the strip between the scoreboard and the pause button; anywhere lower is on a player. */
+  .sn-banner,
+  .sn-prompt,
+  .sn-root[data-input="touch"] .sn-prompt {
+    top: max(8px, env(safe-area-inset-top));
+    bottom: auto;
+    left: calc(max(10px, env(safe-area-inset-left)) + 200px);
+    right: calc(max(10px, env(safe-area-inset-right)) + 60px);
+    transform: none;
+    max-width: none;
+    padding: 5px 10px;
+    font-size: 14px;
+    white-space: normal;
+  }
+
+  .sn-banner {
+    font-size: 18px;
+  }
+
+  .sn-guide-wrap {
+    top: calc(max(10px, env(safe-area-inset-top)) + 84px);
+    left: max(10px, env(safe-area-inset-left));
+    transform: none;
+    width: 300px;
+    padding: 8px 12px;
+  }
+
+  .sn-guide-keys dt {
+    font-size: 16px;
+  }
+
+  .sn-guide-keys dd,
+  .sn-guide-tip {
+    font-size: 13px;
+  }
+
+  .sn-guide-tip {
+    margin-top: 5px;
+  }
+
+  /* Room for one tip only: the one that says where to stand. */
+  .sn-guide-tip + .sn-guide-tip {
+    display: none;
   }
 }
 
@@ -360,7 +437,8 @@ body {
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
   overflow: auto;
   background: rgb(15 26 22 / 0.74);
   user-select: text;
@@ -392,6 +470,11 @@ body {
 .sn-panel :focus-visible,
 .sn-guide-wrap :focus-visible {
   outline-color: #1f4fbf;
+}
+
+/* The title panel is ink, not paper: the dark-blue ring would vanish on it. */
+.sn-panel-title :focus-visible {
+  outline-color: var(--sn-focus);
 }
 
 .sn-panel-title {

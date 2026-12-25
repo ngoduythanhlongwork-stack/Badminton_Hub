@@ -68,6 +68,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+      # The browser checks draw with WebGL on Chromium's software renderer (see playwright.config.ts).
+      - run: npx playwright install --only-shell chromium
+        timeout-minutes: 5
+      - run: npm run e2e
+        timeout-minutes: 10
 
   web:
     runs-on: ubuntu-latest

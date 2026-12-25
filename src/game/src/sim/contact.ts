@@ -21,8 +21,12 @@ export const GRADE_WINDOW = { perfect: 0.05, good: 0.12 } as const;
 export const GRADE_DISTANCE = { perfect: 0.35, good: 0.7 } as const;
 /** Standard deviation of the landing point in metres, before the shot's own factor. */
 export const SPREAD: Record<Grade, number> = { perfect: 0.08, good: 0.22, early: 0.7, late: 0.7, miss: 0 };
-/** Good and perfect shots are aimed at least this far inside the lines. */
+/**
+ * Good and perfect shots are aimed at least this far inside the lines, and never closer than about two standard
+ * deviations of their own spread: a shot the game called "Tốt" should land out only once in a long while.
+ */
 const LINE_MARGIN = 0.4;
+const MARGIN_IN_SIGMAS = 2.2;
 
 export const familyFor = (height: number): Family => (height >= 1.85 ? "overhead" : height >= 0.95 ? "side" : "under");
 
@@ -94,7 +98,9 @@ export function shotTarget(
 ): Vec3 {
   const p = SHOTS[shot];
   const clean = grade === "perfect" || grade === "good";
-  const maxX = COURT.singlesHalfWidth - LINE_MARGIN;
+  const sigma = SPREAD[grade] * p.spread;
+  const margin = clean ? Math.max(LINE_MARGIN, MARGIN_IN_SIGMAS * sigma) : LINE_MARGIN;
+  const maxX = COURT.singlesHalfWidth - margin;
   let depth = p.depth + clamp(aim.forward, -1, 1) * p.depthAim;
   let x: number;
   if (serveTo) {
@@ -102,13 +108,15 @@ export function shotTarget(
     const sign = -hitterEnd * (serveTo === "right" ? 1 : -1);
     const across = clamp(1.3 + clamp(aim.right, -1, 1) * hitterEnd * sign * 0.75, 0.45, maxX);
     x = sign * across;
+    // A serve has a front line as well as a back one.
+    depth = Math.max(depth, COURT.shortService + Math.max(0.25, MARGIN_IN_SIGMAS * sigma));
   } else if (Math.abs(aim.right) > 0.3) {
     x = clamp(aim.right, -1, 1) * hitterEnd * maxX;
   } else {
     x = clamp(contact.x * 0.6, -maxX, maxX);
   }
-  if (!clean) depth *= 0.8;
-  const sigma = SPREAD[grade] * p.spread;
+  if (clean) depth = Math.min(depth, COURT.halfLength - margin);
+  else depth *= 0.8;
   x += gauss(rng) * sigma;
   depth += gauss(rng) * sigma;
   if (clean) depth = Math.max(0.3, depth);

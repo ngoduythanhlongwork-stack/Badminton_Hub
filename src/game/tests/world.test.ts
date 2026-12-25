@@ -4,7 +4,7 @@ import { inServiceCourt } from "../src/sim/court";
 import { NO_INPUT, type Action, type PlayerInput } from "../src/sim/player";
 import { FORMATS } from "../src/sim/rules";
 import { DT } from "../src/sim/shuttle";
-import { createWorld, shuttleAt, stepWorld, swingWouldReach, WINDUP, type World, type WorldEvent } from "../src/sim/world";
+import { anySwingWouldReach, createWorld, shuttleAt, stepWorld, swingWouldReach, WINDUP, type World, type WorldEvent } from "../src/sim/world";
 
 const press = (action: Action, right = 0, forward = 0): PlayerInput => ({ right, forward, action });
 const idle = { A: NO_INPUT, B: NO_INPUT };
@@ -87,13 +87,20 @@ describe("serving", () => {
 
 describe("hitting", () => {
   it("cannot hit the shuttle twice in a row", () => {
-    const w = served();
-    run(w, () => w.players.A.stroke === null, 1);
-    const vel = { ...w.shuttle.vel };
-    const events = [...stepWorld(w, { A: press("smash"), B: NO_INPUT }), ...run(w, has("miss"), 1)];
+    // A shuttle that clips the tape can drop back on the hitter's own side, well within reach. It is still theirs
+    // to leave: one touch per side. Here B's serve is in A's reach, but the match is told A was the last to hit it.
+    const w = createWorld({ format: FORMATS.quick, seed: 3, firstServer: "B" });
+    stepWorld(w, { A: NO_INPUT, B: press("clear") });
+    run(w, has("hit"));
+    const land = w.flight!.landing;
+    w.players.A.pos = { x: land.x, y: 0, z: land.z };
+    run(w, () => swingWouldReach(w, "A", "clear"));
+    w.lastHitter = "A";
+    const before = { ...w.shuttle.vel };
+    const events = [...stepWorld(w, { A: press("clear"), B: NO_INPUT }), ...run(w, (e) => e.some((x) => x.type === "miss" || x.type === "hit"), 1)];
     expect(events.some((e) => e.type === "miss" && e.side === "A")).toBe(true);
     expect(events.some((e) => e.type === "hit")).toBe(false);
-    expect(Math.sign(w.shuttle.vel.z)).toBe(Math.sign(vel.z));
+    expect(Math.sign(w.shuttle.vel.z)).toBe(Math.sign(before.z));
   });
 
   it("cannot reach over the net: a swing at a shuttle on the other half is a miss and changes nothing", () => {
@@ -131,7 +138,49 @@ describe("hitting", () => {
     expect(w.score.server).toBe("B");
   });
 
-  it("gives the point to the other side when a shot lands out", () => {
+  it("gives the point to the receiver when a rally shot comes down past the lines", () => {
+    // The doubles alley and the strip behind the baseline are part of the painted court but out in singles.
+    for (const [x, z] of [[2.8, -3], [0, -6.9], [-2.75, -6]] as const) {
+      const w = served(2);
+      w.rallyHits = 2;
+      w.shuttle.pos = { x, y: 0.4, z };
+      w.shuttle.vel = { x: 0, y: -2, z: 0 };
+      const events = run(w, has("point"));
+      expect(events.find((e) => e.type === "point"), `${x}, ${z}`).toEqual({ type: "point", to: "B", reason: "out" });
+    }
+    const w = served(2);
+    w.rallyHits = 2;
+    w.shuttle.pos = { x: 2.55, y: 0.4, z: -6.65 };
+    w.shuttle.vel = { x: 0, y: -2, z: 0 };
+    expect(run(w, has("point")).find((e) => e.type === "point")).toEqual({ type: "point", to: "A", reason: "in" });
+  });
+
+  it("calls a swing a miss if the shuttle lands before the racket comes through", () => {
+    // Without this the player who swung too late would get no word about it, only the point against them.
+    const w = createWorld({ format: FORMATS.quick, seed: 3, firstServer: "B" });
+    stepWorld(w, { A: NO_INPUT, B: press("clear") });
+    run(w, has("hit"));
+    run(w, () => w.shuttle.pos.y < 0.12 && w.shuttle.vel.y < 0);
+    const events = [...stepWorld(w, { A: press("smash"), B: NO_INPUT }), ...run(w, has("point"), 1)];
+    const order = events.map((e) => e.type);
+    expect(order).toContain("miss");
+    expect(order.indexOf("miss")).toBeLessThan(order.indexOf("point"));
+    expect(w.players.A.stroke?.grade ?? "miss").toBe("miss");
+  });
+
+  it("knows exactly where the shuttle is: the predicted path and the shuttle never part", () => {
+    // Strokes, the AI and the cue all read the path. A path one step behind the shuttle skews every timing grade.
+    const w = served(4);
+    let worst = 0;
+    for (let i = 0; i < 400 && w.phase === "rally"; i += 1) {
+      stepWorld(w, idle);
+      if (w.shuttle.state === "flying") worst = Math.max(worst, Math.hypot(...(["x", "y", "z"] as const).map((k) => shuttleAt(w, w.time)[k] - w.shuttle.pos[k])));
+    }
+    // The path is stored as samples and read between them, which costs millimetres. A step behind would be 5 cm or more.
+    expect(worst).toBeLessThan(0.02);
+  });
+
+  it("gives the point to the other side when a serve lands outside the service court", () => {
     const w = served(2);
     w.shuttle.vel.x = 12; // push the serve wide of the court
     const events = run(w, has("point"));
@@ -170,41 +219,50 @@ describe("the press-now cue", () => {
     w.players.A.pos = { x: land.x + offset, y: 0, z: land.z };
     return w;
   };
+  const ACTIONS = ["clear", "drop", "smash", "drive"] as const;
 
-  it("is off while the shuttle is still far away, and never lights for the player who just hit", () => {
-    const w = incoming(0);
-    expect(swingWouldReach(w, "A")).toBe(false);
-    expect(swingWouldReach(w, "B")).toBe(false);
-  });
-
-  it("comes on before the shuttle lands, and a press at that first moment is a hit", () => {
-    // The cue is a promise: if it lit for swings the match then called a miss, players would learn to distrust it.
-    const w = incoming(0);
-    let lit = false;
-    for (let t = 0; t < 6 && w.phase === "rally" && !lit; t += DT) {
-      stepWorld(w, idle);
-      lit = swingWouldReach(w, "A");
+  it.each(ACTIONS)("says yes for %s on exactly the steps where a press would connect", (action) => {
+    // The cue is a promise. Each button has its own wind-up, so each is checked on every step of the flight
+    // against what the match does with a press on the very next step.
+    let lit = 0;
+    for (let k = 0; ; k += 1) {
+      const w = incoming(0);
+      for (let i = 0; i < k; i += 1) stepWorld(w, idle);
+      if (w.phase !== "rally") break;
+      const promised = swingWouldReach(w, "A", action);
+      const events = [...stepWorld(w, { A: press(action), B: NO_INPUT }), ...run(w, (e) => e.some((x) => x.type === "hit" || x.type === "miss" || x.type === "point"), 1)];
+      const connected = events.some((e) => e.type === "hit" && e.side === "A");
+      expect(promised, `step ${k}`).toBe(connected);
+      if (promised) lit += 1;
     }
-    expect(lit).toBe(true);
-    const events = [...stepWorld(w, { A: press("clear"), B: NO_INPUT }), ...run(w, (e) => e.some((x) => x.type === "hit" || x.type === "miss"))];
-    expect(events.some((e) => e.type === "hit" && e.side === "A")).toBe(true);
-    expect(events.some((e) => e.type === "miss")).toBe(false);
+    expect(lit).toBeGreaterThan(10);
   });
 
-  it("stays off for a shuttle the player cannot get a racket to", () => {
-    const w = incoming(3);
-    let lit = false;
+  it("lights only while every button would connect", () => {
+    const w = incoming(0);
+    let lit = 0;
     for (let t = 0; t < 6 && w.phase === "rally"; t += DT) {
       stepWorld(w, idle);
-      lit ||= swingWouldReach(w, "A");
+      const all = ACTIONS.every((a) => swingWouldReach(w, "A", a));
+      expect(anySwingWouldReach(w, "A")).toBe(all);
+      if (all) lit += 1;
     }
-    expect(lit).toBe(false);
+    expect(lit).toBeGreaterThan(10);
   });
 
-  it("goes off once the swing has started", () => {
-    const w = incoming(0);
-    for (let t = 0; t < 6 && !swingWouldReach(w, "A"); t += DT) stepWorld(w, idle);
-    stepWorld(w, { A: press("clear"), B: NO_INPUT });
-    expect(swingWouldReach(w, "A")).toBe(false);
+  it("stays off for the player who just hit, for a shuttle out of reach, and once a swing has started", () => {
+    const far = incoming(3);
+    const near = incoming(0);
+    expect(anySwingWouldReach(near, "B")).toBe(false);
+    let everLit = false;
+    for (let t = 0; t < 6 && far.phase === "rally"; t += DT) {
+      stepWorld(far, idle);
+      everLit ||= anySwingWouldReach(far, "A") || ACTIONS.some((a) => swingWouldReach(far, "A", a));
+    }
+    expect(everLit).toBe(false);
+    run(near, () => anySwingWouldReach(near, "A"));
+    expect(anySwingWouldReach(near, "A")).toBe(true);
+    stepWorld(near, { A: press("clear"), B: NO_INPUT });
+    expect(anySwingWouldReach(near, "A")).toBe(false);
   });
 });

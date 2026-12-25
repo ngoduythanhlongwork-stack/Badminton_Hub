@@ -22,8 +22,17 @@ export const KEYMAP: Record<string, Bound> = {
 
 const DIRS = new Set<Bound>(["forward", "back", "left", "right"]);
 
-export function createKeyboard(target: Window, onUse?: () => void): InputSource {
-  const held = new Set<Dir>();
+/**
+ * `capturing` says whether the game currently owns the arrow keys (a match is being played). Outside a match they
+ * are left alone, because the menus' radio groups are moved through with them.
+ */
+export function createKeyboard(target: Window, onUse?: () => void, capturing: () => boolean = () => true): InputSource {
+  // Keys, not directions: with W and ArrowUp both down, letting go of one must not stop the player.
+  const held = new Set<string>();
+  const going = (dir: Dir): boolean => {
+    for (const code of held) if (KEYMAP[code] === dir) return true;
+    return false;
+  };
   const queue = createActionQueue();
   let pause = false;
 
@@ -31,16 +40,16 @@ export function createKeyboard(target: Window, onUse?: () => void): InputSource 
     const bound = KEYMAP[e.code];
     if (!bound || e.ctrlKey || e.metaKey || e.altKey) return;
     // Arrow keys would scroll the page behind the game.
-    if (e.code.startsWith("Arrow")) e.preventDefault();
+    if (e.code.startsWith("Arrow") && capturing()) e.preventDefault();
     onUse?.();
-    if (DIRS.has(bound)) held.add(bound as Dir);
+    if (DIRS.has(bound)) held.add(e.code);
     else if (e.repeat) return;
     else if (bound === "pause") pause = true;
     else queue.push(bound as Action);
   };
   const up = (e: KeyboardEvent) => {
     const bound = KEYMAP[e.code];
-    if (bound && DIRS.has(bound)) held.delete(bound as Dir);
+    if (bound && DIRS.has(bound)) held.delete(e.code);
   };
   // A key released while the window is elsewhere never sends keyup; let go of everything.
   const release = () => held.clear();
@@ -55,8 +64,8 @@ export function createKeyboard(target: Window, onUse?: () => void): InputSource 
 
   return {
     read() {
-      let right = (held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0);
-      let forward = (held.has("forward") ? 1 : 0) - (held.has("back") ? 1 : 0);
+      let right = (going("right") ? 1 : 0) - (going("left") ? 1 : 0);
+      let forward = (going("forward") ? 1 : 0) - (going("back") ? 1 : 0);
       const m = Math.hypot(right, forward);
       if (m > 1) {
         right /= m;

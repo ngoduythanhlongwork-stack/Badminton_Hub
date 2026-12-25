@@ -1,6 +1,6 @@
 /**
- * Screenshots for looking at the game by eye. Not part of the pass/fail checks:
- * run with `npx playwright test shots --grep @shots`, output in test-results/shots.
+ * Screenshots for looking at the game by eye. Not part of the pass/fail checks (`npm run e2e` skips this file):
+ * run with `npx playwright test shots`, output in test-results/shots.
  */
 import { test } from "@playwright/test";
 
@@ -17,6 +17,13 @@ test("@shots capture the main screens", async ({ page }, info) => {
   await page.getByRole("button", { name: "Vào trận" }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${dir}/3-serve.png` });
+  if (info.project.name === "phone") {
+    // The phone on its side, where the screen is shortest.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${dir}/3-serve-landscape.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
 
   await page.goto("/?auto=1&seed=5");
   await page.evaluate(() => (window as unknown as { __sanNha: { start: () => void } }).__sanNha.start());

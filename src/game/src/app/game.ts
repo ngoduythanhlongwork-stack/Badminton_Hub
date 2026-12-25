@@ -53,7 +53,8 @@ const store = {
 export function createGame(root: HTMLElement, opts: GameOptions = {}) {
   const doc = root.ownerDocument;
   const view = doc.defaultView;
-  const speed = Math.max(1, opts.speed ?? 1);
+  // A test and recording aid. Bounded, because the loop runs this many times the usual steps per frame.
+  const speed = Math.min(16, Math.max(1, Number.isFinite(opts.speed) ? (opts.speed as number) : 1));
 
   root.classList.add("sn-root");
   const stage = doc.createElement("div");
@@ -79,7 +80,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
 
   const sfx = createSfx(view);
   const hud = createHud(hudRoot, HUMAN);
-  const input = createInput(touchRoot, (mode) => applyMode(mode));
+  const input = createInput(touchRoot, (mode) => applyMode(mode), () => screen === "match");
 
   let renderer: Renderer | null = null;
   if (opts.makeRenderer) {
@@ -131,7 +132,11 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     settings = { ...settings, ...partial };
     const foe: CharacterId = settings.character === "ti-lua" ? "anh-hai" : "ti-lua";
     names = { A: CHARACTERS[settings.character].name, B: CHARACTERS[foe].name };
-    viewOpts = { human: HUMAN, colors: { A: CHARACTERS[settings.character].color, B: CHARACTERS[foe].color } };
+    viewOpts = {
+      human: HUMAN,
+      colors: { A: CHARACTERS[settings.character].color, B: CHARACTERS[foe].color },
+      reducedMotion: view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+    };
     const seed = (opts.seed ?? Math.floor(Math.random() * 1e9)) + matches * 7919;
     matches += 1;
     world = createWorld({ format: FORMATS[settings.format], seed, firstServer: HUMAN });
@@ -139,6 +144,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     autoAi = opts.auto ? createAi("A", "normal", seed + 2) : null;
     log.length = 0;
     ctx.result = null;
+    hud.reset();
     hud.setNames(names);
     hud.update(world);
     guideOpen = !opts.auto && store.get(view, GUIDE_KEY) !== "1";
@@ -197,6 +203,11 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
   const onHidden = () => {
     if (doc.hidden && screen === "match") go("paused");
   };
+  // Another window took the keyboard: the keys have been let go, so the rally must not carry on without the player.
+  const onBlur = () => {
+    if (screen === "match" && !opts.auto) go("paused");
+  };
+  view?.addEventListener("blur", onBlur);
   const onResize = () => renderer?.resize();
   doc.addEventListener("visibilitychange", onHidden);
   view?.addEventListener("resize", onResize);
@@ -218,6 +229,8 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
   return {
     screen: (): Screen => screen,
     world: (): World | null => world,
+    /** Where a point of the court is on screen, in CSS pixels; null when nothing is being drawn. For the browser checks. */
+    project: (p: { x: number; y: number; z: number }) => (renderer ? renderer.screenPoint(p) : null),
     settings: (): Settings => settings,
     /** The most recent match events, newest last. For tests and debugging. */
     events: (): readonly WorldEvent[] => log,
@@ -226,6 +239,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     dispose() {
       if (frame && view) view.cancelAnimationFrame(frame);
       doc.removeEventListener("visibilitychange", onHidden);
+      view?.removeEventListener("blur", onBlur);
       view?.removeEventListener("resize", onResize);
       view?.removeEventListener("orientationchange", onResize);
       input.dispose();

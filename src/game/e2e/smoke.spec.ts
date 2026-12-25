@@ -29,6 +29,19 @@
  *     Given a match on a phone held upright
  *     When the phone is turned on its side
  *     Then the picture fills the screen and the controls are still on it
+ *     And the scoreboard does not cover the opponent
+ *
+ *   Scenario: Choosing options with the keyboard alone
+ *     Given the setup screen with "Dễ" selected
+ *     When the player presses the right arrow on that option
+ *     Then "Vừa" is selected
+ *
+ *   Scenario: A key press on a phone does not take the touch controls away for good
+ *     Given a match on a phone with the touch controls showing
+ *     When a key of a paired keyboard is pressed
+ *     Then the touch controls are hidden
+ *     When the player touches the screen
+ *     Then the touch controls are back
  *
  * The game keeps no state on a server and each test opens a fresh page, so there is nothing to undo.
  */
@@ -37,7 +50,13 @@ import { expect, test, type Page } from "@playwright/test";
 interface Handle {
   screen: () => string;
   start: () => void;
-  world: () => { phase: string; shuttle: { state: string }; players: { A: { pos: { x: number } } }; score: { winner: string | null } } | null;
+  world: () => {
+    phase: string;
+    shuttle: { state: string };
+    players: Record<"A" | "B", { pos: { x: number; y: number; z: number } }>;
+    score: { winner: string | null };
+  } | null;
+  project: (p: { x: number; y: number; z: number }) => { x: number; y: number } | null;
   events: () => Array<{ type: string; side?: string }>;
 }
 declare global {
@@ -146,4 +165,44 @@ test("rotating the phone during a match keeps the picture and the controls on sc
   const board = (await page.locator(".sn-board").boundingBox())!;
   const pads = (await page.locator(".sn-pads").boundingBox())!;
   expect(board.y + board.height).toBeLessThanOrEqual(pads.y);
+
+  // On a screen this short, a board centred at the top would sit on the far player. Wherever they stand along
+  // their baseline or at the net, head to feet must be clear of it.
+  const covered = await page.evaluate((box) => {
+    const hits: string[] = [];
+    for (const z of [-6.6, -4, -1]) {
+      for (const x of [-2.6, 0, 2.6]) {
+        for (const y of [0, 0.9, 1.75]) {
+          const at = window.__sanNha.project({ x, y, z });
+          if (at && at.x > box.x - 4 && at.x < box.x + box.width + 4 && at.y > box.y - 4 && at.y < box.y + box.height + 4) hits.push(`${x},${y},${z}`);
+        }
+      }
+    }
+    return hits;
+  }, board);
+  expect(covered).toEqual([]);
+});
+
+test("the setup options can be changed with the arrow keys", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "keyboard scenario");
+  await page.goto("/?debug=1&seed=7");
+  await page.getByRole("button", { name: "Đánh nhanh" }).click();
+  const easy = page.getByRole("radio", { name: "Dễ" });
+  const normal = page.getByRole("radio", { name: "Vừa" });
+  await expect(easy).toBeChecked();
+  await easy.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(normal).toBeChecked();
+  await page.keyboard.press("ArrowLeft");
+  await expect(easy).toBeChecked();
+});
+
+test("a key press on a phone hides the touch controls only until the next touch", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "touch scenario");
+  await enterMatch(page);
+  await expect(page.locator(".sn-pads")).toBeVisible();
+  await page.keyboard.press("KeyD");
+  await expect(page.locator(".sn-pads")).toBeHidden();
+  await page.touchscreen.tap(195, 300);
+  await expect(page.locator(".sn-pads")).toBeVisible();
 });

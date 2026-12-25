@@ -128,8 +128,61 @@ describe("game flow", () => {
     game.start();
     game.advance(1 / 60);
     expect(root.querySelector(".sn-prompt")!.textContent).toContain("Bấm I");
-    root.querySelector('[data-action="clear"]')!.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, bubbles: true }));
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", bubbles: true }));
+    game.advance(1 / 60);
     expect(root.dataset.input).toBe("touch");
+    expect(root.querySelector(".sn-prompt")!.textContent).toContain("Chạm Phông");
+  });
+
+  it("leaves the arrow keys to the setup screen and takes them in a match", () => {
+    make();
+    click("Đánh nhanh");
+    const press = () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "ArrowRight", bubbles: true, cancelable: true }));
+    expect(press()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "ArrowRight", bubbles: true }));
+    click("Vào trận");
+    expect(press()).toBe(false);
+  });
+
+  it("starts a new match with a clean board: no call-out left over from the one that was quit", () => {
+    // The call-out is timed on the match clock, and a new match starts that clock again from zero.
+    make();
+    game.start();
+    const callout = root.querySelector(".sn-callout")!;
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyI", bubbles: true }));
+    for (let i = 0; i < 240; i += 1) game.advance(1 / 60);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyL", bubbles: true }));
+    for (let i = 0; i < 40 && callout.textContent === ""; i += 1) game.advance(1 / 60);
+    expect(callout.textContent).not.toBe("");
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true }));
+    game.advance(1 / 60);
+    click("Về màn hình chính");
+    game.start();
+    game.advance(1 / 60);
+    expect(callout.textContent).toBe("");
+  });
+
+  it("keeps the final score of a game on the board until the next game starts", () => {
+    // The rules zero the points the instant a game is won; a board that jumped to 0–0 would hide how it ended.
+    make({ auto: true });
+    game.start({ format: "full" });
+    const points = () => [...root.querySelectorAll(".sn-board-points")].map((n) => Number(n.textContent));
+    let seen = false;
+    for (let t = 0; t < 1500 && game.screen() === "match" && !seen; t += 1 / 60) {
+      game.advance(1 / 60);
+      const w = game.world()!;
+      if (w.phase === "point" && w.score.history.length === 1 && w.score.points.A === 0 && w.score.points.B === 0) {
+        seen = true;
+        const last = w.score.history[0]!;
+        expect(points().sort()).toEqual([last.A, last.B].sort());
+        expect(root.querySelector(".sn-board-game")!.textContent).toBe("Game 1");
+        expect(root.querySelector(".sn-banner")!.textContent).toMatch(/thắng game 1 · \d+–\d+/);
+      }
+    }
+    expect(seen).toBe(true);
+    for (let i = 0; i < 200 && game.world()!.phase === "point"; i += 1) game.advance(1 / 60);
+    expect(points()).toEqual([0, 0]);
+    expect(root.querySelector(".sn-board-game")!.textContent).toBe("Game 2");
   });
 
   it("goes back to the title from pause, dropping the match", () => {

@@ -57,12 +57,28 @@ describe("player movement", () => {
     expect(p.pos.x).toBeCloseTo(BOUNDS.maxAcross, 6);
   });
 
-  it("is slowed by its own swing and rooted after a lunge", () => {
+  it("is rooted for a moment after a full-stretch lunge", () => {
     const p = newPlayer("A");
     p.pos.z = 4;
     p.lockedUntil = 1;
     for (let i = 0; i < 30; i += 1) stepPlayer(p, go(1, 0), 1, i * DT, DT, false);
     expect(p.pos.x).toBe(0);
+  });
+
+  it("cannot run at full speed while swinging", () => {
+    // Hitting on the move costs ground: otherwise there is no reason to get set before the shot.
+    const run = (swinging: boolean) => {
+      const p = newPlayer("A");
+      p.pos.z = 4;
+      if (swinging) {
+        p.stroke = { action: "clear", serve: false, family: "overhead", hand: "fore", startedAt: 0, hitAt: 5, endsAt: 10, resolved: false, aim: { right: 0, forward: 0 }, reachFor: { x: 0, y: 2, z: 4 }, grade: null };
+      }
+      // Long enough to reach top speed, short enough not to reach the side of the yard.
+      for (let i = 0; i < 40; i += 1) stepPlayer(p, go(1, 0), 1, i * DT, DT, false);
+      return Math.hypot(p.vel.x, p.vel.z);
+    };
+    expect(run(false)).toBeCloseTo(MOVE.maxSpeed, 3);
+    expect(run(true)).toBeCloseTo(MOVE.maxSpeed * MOVE.strokeSlow, 3);
   });
 
   it("stands still while frozen for the serve", () => {

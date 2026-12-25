@@ -110,7 +110,11 @@ export function createTouch(root: HTMLElement, onUse?: () => void): InputSource 
   zone.addEventListener("pointercancel", end);
   zone.addEventListener("lostpointercapture", end);
   const view = doc.defaultView;
+  const hidden = () => {
+    if (doc.hidden) letGo();
+  };
   view?.addEventListener("blur", letGo);
+  doc.addEventListener("visibilitychange", hidden);
 
   return {
     read: () => ({ ...value }),
@@ -122,6 +126,7 @@ export function createTouch(root: HTMLElement, onUse?: () => void): InputSource 
     },
     dispose() {
       view?.removeEventListener("blur", letGo);
+      doc.removeEventListener("visibilitychange", hidden);
       zone.remove();
       pads.remove();
       pauseBtn.remove();

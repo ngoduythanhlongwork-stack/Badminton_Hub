@@ -15,7 +15,13 @@ export function createSfx(view: Window | null) {
   }
 
   const unlock = () => {
-    if (!view || ctx) return;
+    if (!view) return;
+    if (ctx) {
+      // Safari starts a context suspended unless it was made in a "real" gesture, and suspends it again when the
+      // page goes to the background. Any later tap or key brings it back.
+      if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+      return;
+    }
     const w = view as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
     const Ctor = w.AudioContext ?? w.webkitAudioContext;
     if (!Ctor) return;
@@ -25,9 +31,11 @@ export function createSfx(view: Window | null) {
     for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
     ctx = audio;
     noise = buffer;
+    if (audio.state === "suspended") void audio.resume().catch(() => undefined);
   };
-  view?.addEventListener("pointerdown", unlock, { once: true });
-  view?.addEventListener("keydown", unlock, { once: true });
+  // pointerup and touchend count as gestures everywhere; pointerdown does not on iOS.
+  const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
+  for (const type of GESTURES) view?.addEventListener(type, unlock, { passive: true });
 
   const burst = (freq: number, q: number, gain: number, seconds: number) => {
     if (!ctx || !noise || muted) return;
@@ -91,8 +99,7 @@ export function createSfx(view: Window | null) {
       }
     },
     dispose() {
-      view?.removeEventListener("pointerdown", unlock);
-      view?.removeEventListener("keydown", unlock);
+      for (const type of GESTURES) view?.removeEventListener(type, unlock);
       void ctx?.close();
       ctx = null;
     },

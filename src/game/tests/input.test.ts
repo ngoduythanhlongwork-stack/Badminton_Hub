@@ -28,6 +28,30 @@ describe("action queue", () => {
 });
 
 describe("keyboard", () => {
+  it("keeps moving while one of two keys for the same direction is still down", () => {
+    // W and the up arrow are the same order. Letting go of one hand must not stop the player.
+    const k = createKeyboard(window);
+    key("keydown", "KeyW");
+    key("keydown", "ArrowUp");
+    key("keyup", "KeyW");
+    expect(k.read()).toEqual({ right: 0, forward: 1 });
+    key("keyup", "ArrowUp");
+    expect(k.read()).toEqual({ right: 0, forward: 0 });
+    k.dispose();
+  });
+
+  it("takes the arrow keys only during a match, so the menus keep theirs", () => {
+    // In the setup screen the arrows are how a keyboard user moves between the radio options.
+    let inMatch = false;
+    const k = createKeyboard(window, undefined, () => inMatch);
+    expect(key("keydown", "ArrowRight")).toBe(true);
+    key("keyup", "ArrowRight");
+    inMatch = true;
+    // dispatchEvent answers false when the event was cancelled.
+    expect(key("keydown", "ArrowRight")).toBe(false);
+    k.dispose();
+  });
+
   it("normalises a diagonal so it is no faster than a straight line", () => {
     const k = createKeyboard(window);
     key("keydown", "KeyW");
@@ -151,8 +175,12 @@ describe("combined input", () => {
     const modes: string[] = [];
     const input = createInput(root, (m) => modes.push(m));
     expect(input.mode()).toBe("keyboard");
-    pointer(root.querySelector('[data-action="clear"]')!, "pointerdown", 1);
+    // In keyboard mode the stick and pads are hidden, so the way back has to be a finger anywhere on the screen.
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse", bubbles: true }));
+    expect(input.mode()).toBe("keyboard");
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 2, pointerType: "touch", bubbles: true }));
     expect(input.mode()).toBe("touch");
+    pointer(root.querySelector('[data-action="clear"]')!, "pointerdown", 3);
     expect(input.sample().action).toBe("clear");
     key("keydown", "KeyD");
     expect(input.mode()).toBe("keyboard");
