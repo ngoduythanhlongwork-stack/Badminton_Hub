@@ -78,6 +78,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
         <p className="flex flex-wrap gap-x-6 gap-y-2 text-[0.9375rem] text-ink-muted sm:ml-4">
           <TextLink href={`/players/${profile.accountId}`}>Xem hồ sơ công khai</TextLink>
           <TextLink href="/profile/organizer">Tổ chức kèo</TextLink>
+          <TextLink href="/profile/analysis">Phân tích video</TextLink>
         </p>
       </div>
       <BadgeSection

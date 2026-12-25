@@ -66,6 +66,8 @@ Show badminton identity: level/rating, match count/history, reliability, preferr
 
 Revised 2026-12-08 (D-26, D-27): a player may pick one of eight drawn court avatars instead of initials (no photo upload), and earns four play badges (first match, present at 10 matches, played with 10 different people, Host who held 5 matches to completion). Badges reward behaviour that helps matches happen; there are no points, leaderboards, streaks or comparisons between players. Earned badges show on the public profile only when the player turns that on.
 
+Revised 2026-12-24 (D-28, experimental): the own profile links to "Phân tích video". A player picks a clip of a match filmed from behind the court, marks the court's four corners, and sees where each person moved on a drawn court, with per-person measurements (distance, speed, where they stood, court coverage, doubles formation) and rule-based remarks for the person they choose. The clip is read in the browser and is never uploaded; results stay in that browser, where the app shows them only to the account that made them. Extended the same day (D-29): it also reads shots, as "who hit to whom, when", and draws each as a line between the two players on the drawn court; these are estimates, more than half the shots are missed (nearly all of those played fast at the net), and the page says so. It does not recognise stroke types or read the score, does not rank or compare players, and feeds nothing into skill level, reliability or recommendations. It is outside the pilot's acceptance scope until the PO decides otherwise.
+
 ### E04 Venue discovery
 
 List and detail views include photos, address/map location, opening hours, amenities,
@@ -287,7 +289,7 @@ Home
 - Club management.
 - Coach marketplace and training courses.
 - Tournament platform.
-- Video analysis or livestream.
+- Livestream, and video analysis beyond the on-device movement and shot experiment of D-28 and D-29: no video upload or server-side processing, no stroke-type recognition, no scoring of players.
 - Advanced wallet.
 - Membership subscriptions.
 - Gamification beyond the four play badges of D-26: no points, leaderboards, streaks, levels-as-rewards or comparisons between players.

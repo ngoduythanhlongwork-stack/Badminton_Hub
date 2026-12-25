@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  */
 type Segment = [x1: number, y1: number, x2: number, y2: number];
 
-const FULL_COURT: Segment[] = [
+export const FULL_COURT: Segment[] = [
   [0, 0, 1340, 0],
   [0, 610, 1340, 610],
   [0, 0, 0, 610],

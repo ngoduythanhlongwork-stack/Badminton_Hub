@@ -140,7 +140,7 @@ Coach profiles and booking, training products, progress tracking, coach recommen
 
 Registration, brackets, court assignment, scoring, ranking, schedule optimization, and team balancing.
 
-Video analysis remains a later high-complexity capability, not an MVP dependency.
+Video analysis remains a later high-complexity capability, not an MVP dependency. An on-device movement experiment was added to the profile on 2026-12-24 (PRD D-28, ADR-022) and reads shots as "who hit to whom" since D-29 (ADR-023); the shuttle's real trajectory, stroke recognition and server-side processing are still later work.
 
 ## 10. Commercial hypotheses
 
