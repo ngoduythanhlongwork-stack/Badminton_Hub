@@ -49,6 +49,7 @@ Máy chỉ đọc một cú đánh sau độ trễ phản xạ, đoán điểm r
 Không có tệp mô hình hay tệp chuyển động nào. Mỗi khung hình, `character/pose.ts` tính vị trí từng khớp (toán thuần, có kiểm thử), rồi `character/rig.ts` đặt các khối hình vào giữa các khớp đó.
 
 - **Vợt đi trước, người theo sau.** Đầu vợt lấy từ `sim/swing.ts`, cũng là đường mà mô phỏng dùng để xét chạm cầu, nên vợt vẽ ra luôn ở đúng chỗ quả cầu lúc chạm. Tay không với tới thì cả người dịch đúng phần còn thiếu: bước dài, khuỵu gối hoặc bật nhảy.
+- **Tay cầm cách đầu vợt đúng một chiều dài vợt**, dù đầu vợt ở đâu. Cầu ở xa thì bàn tay nằm trên đường từ vai tới đầu vợt; cầu ở gần người (lúc giao cầu, lúc đứng chờ) thì bàn tay hạ xuống, lệch ra ngoài, và vợt chếch lên tới đầu vợt. Kiểm thử đo khoảng cách này ở mọi cú chạm của một trận máy đấu máy: dưới 5 cm.
 - **Chân không trượt.** `character/gait.ts` giữ bàn chân đã đặt xuống ở nguyên chỗ cho tới khi nhấc lên; chân nhấc khi tụt lại sau thân, và đáp xuống phía trước. Mỗi lần chân chạm đất là một tiếng bước chân.
 - **Đồng hồ của nhân vật là đồng hồ trận đấu**, nên tạm dừng thì đứng yên, chạy nhanh thì theo kịp.
 - Lúc cú đập "Chuẩn!" chạm cầu, trận đấu đứng lại 50 ms (`HIT_STOP` trong `app/game.ts`); tắt khi người dùng chọn giảm chuyển động.
@@ -65,7 +66,7 @@ Sau màn hình chính và màn hình chọn là một trận hai máy tự đán
 
 ## Âm thanh
 
-Tất cả tổng hợp bằng Web Audio (`audio/sfx.ts`), không có tệp tiếng. Tiếng vợt đổi theo loại cú đánh (`SHOT_SOUND`) và theo độ chuẩn: cú chuẩn có tiếng ngân, cú lệch nghe đục. Ngoài ra: bước chân, giày rít khi phanh gấp, cầu chạm lưới, cầu rơi, còi, tiếng reo và vỗ tay của học sinh (dài hơn sau loạt đánh dài), ve và gió nền. Tối đa 24 tiếng cùng lúc. Chưa có tiếng người nói xa xa: tổng hợp ra nghe giả.
+Tất cả tổng hợp bằng Web Audio (`audio/sfx.ts`), không có tệp tiếng. Tiếng vợt đổi theo loại cú đánh (`SHOT_SOUND`) và theo độ chuẩn: cú chuẩn có tiếng ngân, cú lệch nghe đục. Ngoài ra: bước chân, giày rít khi phanh gấp, cầu chạm lưới, cầu rơi, còi, tiếng reo và vỗ tay của học sinh (dài hơn sau loạt đánh dài), ve và gió nền. Tối đa 24 tiếng cùng lúc. Khi trang bị ẩn (đổi tab, khóa màn hình), toàn bộ âm thanh dừng và không tiếng nào được xếp hàng chờ. Chưa có tiếng người nói xa xa: tổng hợp ra nghe giả.
 
 ## Hiệu năng
 
@@ -76,7 +77,7 @@ Tất cả tổng hợp bằng Web Audio (`audio/sfx.ts`), không có tệp ti�
 | 1920×1080, tỉ lệ điểm ảnh 1 | 16,8 ms | 16,8 ms | 337 | 91 nghìn |
 | 390×844, tỉ lệ điểm ảnh 2 | 16,7 ms | 16,8 ms | 314 | 81 nghìn |
 
-Tức là giữ được 60 khung hình mỗi giây, bị chặn bởi tần số màn hình. Số lệnh vẽ và tam giác tính cả lượt vẽ bóng. Phần lớn lệnh vẽ là hai nhân vật (mỗi khối hình một lưới, cộng viền). **Chưa đo trên điện thoại thật nào.** Nếu khung hình chậm kéo dài, game tự giảm số điểm ảnh, rồi tắt bóng mặt trời.
+Tức là giữ được 60 khung hình mỗi giây, bị chặn bởi tần số màn hình. Số lệnh vẽ và tam giác tính cả lượt vẽ bóng. Phần lớn lệnh vẽ là hai nhân vật (mỗi khối hình một lưới, cộng viền). **Chưa đo trên điện thoại thật nào.** Nếu khung hình chậm kéo dài, game tự giảm số điểm ảnh, rồi tắt bóng mặt trời (`render/quality.ts`). Nếu giảm mà khung hình không nhanh hơn ít nhất 10% thì đó là màn hình tự chậm (điện thoại bật tiết kiệm pin chỉ vẽ 30 khung hình mỗi giây): game trả lại mức cũ và thôi không thử nữa.
 
 ## Điều chỉnh cảm giác
 
@@ -101,4 +102,8 @@ Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo
 - Sau mỗi điểm, người chơi hiện ngay ở vị trí giao cầu, chưa có đoạn đi bộ về chỗ.
 - Nhân vật ghép từ khối hình, không có ngón tay, và mặt là ảnh vẽ đổi theo bốn trạng thái.
 - Hai nhân vật tốn khoảng 300 lệnh vẽ; chưa gộp lại vì máy đo được vẫn dư sức, nhưng đây là chỗ đầu tiên cần làm nếu điện thoại yếu bị chậm.
-- Khoảng đứng lại 50 ms ở cú đập chuẩn chưa có kiểm thử tự động.
+- Khoảng đứng lại 50 ms ở cú đập chuẩn và tiếng giày rít chưa có kiểm thử tự động.
+- Trên màn hình kết quả, người thắng đứng yên một tư thế vì trận đấu đã dừng.
+- Máy bấm đánh trễ một bước mô phỏng (1/120 giây) so với vòng báo "bấm ngay"; nhỏ hơn nhiều so với độ lệch cố ý của máy nên chưa sửa.
+- Độ tương phản của chữ trên màn hình tiêu đề mới được tính từ CSS, chưa đo trong trình duyệt.
+- Với người chọn giảm chuyển động, sau màn hình tiêu đề là sân trường đứng yên, không có trận đấu nền.

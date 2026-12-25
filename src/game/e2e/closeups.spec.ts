@@ -47,7 +47,7 @@ async function capture(page: Page, path: string, side: "A" | "B", when: string, 
 test("@closeups characters at chosen moments", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "one size is enough for a close look");
   // Every step of the search is drawn, and the software renderer is slow.
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   await page.setViewportSize({ width: 1100, height: 900 });
   const dir = "test-results/closeups";
   const errors: string[] = [];

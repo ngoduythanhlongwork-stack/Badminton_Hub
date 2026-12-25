@@ -91,6 +91,8 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
   /** Behind the menus two computer players keep a match going, so the first thing a visitor sees is the game. */
   let backdrop: { world: World; a: AiController; b: AiController } | null = null;
   const still = (): boolean => view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  /** Wider than tall. A square screen is laid out as a tall one, here and in the style sheet. */
+  const isWide = (): boolean => (renderer?.aspect() ?? 1) > 1;
   const foeOf = (c: CharacterId): CharacterId => (c === "ti-lua" ? "anh-hai" : "ti-lua");
   let matches = 0;
   const log: WorldEvent[] = [];
@@ -174,6 +176,8 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     ai = createAi("B", settings.difficulty, seed + 1);
     autoAi = opts.auto ? createAi("A", "normal", seed + 2) : null;
     log.length = 0;
+    // The match clock starts again from nought, so a squeak late in the last match must not hold these back.
+    for (const side of ["A", "B"] as const) brake[side] = { peak: 0, at: -1 };
     ctx.result = null;
     hud.reset();
     hud.setNames(names);
@@ -243,7 +247,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
   /** The view behind the title and setup menus: from the street end, drifting slowly from side to side. */
   function menuCamera(): CameraPose {
     const a = still() ? 0.45 : Math.sin(clock * 0.07) * 0.75;
-    const wide = (renderer?.aspect() ?? 1) >= 1;
+    const wide = isWide();
     const r = wide ? 13.5 : 19;
     return { position: { x: Math.sin(a) * r, y: wide ? 4.6 : 8, z: Math.cos(a) * r }, target: { x: 0, y: 1.2, z: -1 }, fovDeg: wide ? 42 : 52 };
   }
@@ -254,7 +258,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     if (!winner) return null;
     const p = w.players[winner].pos;
     const toNet = p.z > 0 ? -1 : 1;
-    const wide = (renderer?.aspect() ?? 1) >= 1;
+    const wide = isWide();
     // From in front of the player, on their own side of the net, and from the middle of the court outwards.
     const reach = wide ? 4.2 : 5.2;
     const ahead = Math.min(reach * 0.86, Math.max(0.3, Math.abs(p.z) - 0.7));
@@ -287,7 +291,9 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
         const seed = (opts.seed ?? Math.floor(Math.random() * 1e9)) + 4099;
         backdrop = { world: createWorld({ format: FORMATS.quick, seed, firstServer: "A" }), a: createAi("A", "normal", seed + 1), b: createAi("B", "normal", seed + 2) };
       }
-      backdropStepper.advance(seconds);
+      // A visitor who asked for less motion gets the yard with the players standing ready, not an endless match
+      // that no button stops.
+      if (!still()) backdropStepper.advance(seconds);
       renderer.setCamera(menuCamera());
       renderer.render(backdrop.world, 0, { human: HUMAN, characters: { A: preview, B: foeOf(preview) }, reducedMotion: still() });
     }
@@ -302,6 +308,8 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
 
   const onHidden = () => {
     if (doc.hidden && screen === "match") go("paused");
+    // The cicadas must not sing on from a tab nobody is looking at.
+    sfx.setAway(doc.hidden);
   };
   // Another window took the keyboard: the keys have been let go, so the rally must not carry on without the player.
   const onBlur = () => {

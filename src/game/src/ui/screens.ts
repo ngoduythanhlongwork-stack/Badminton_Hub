@@ -172,7 +172,10 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
   // Tab stays inside the open menu: behind it is a match that must not be given the focus.
   host.onkeydown = (e) => {
     if (e.key !== "Tab") return;
-    const stops = Array.from(panel.querySelectorAll<HTMLElement>("button, a[href], input, summary")).filter((el) => !el.hasAttribute("disabled"));
+    // Of a group of radio buttons only the chosen one takes the Tab key; the arrows move between the rest.
+    const stops = Array.from(panel.querySelectorAll<HTMLElement>("button, a[href], input, summary")).filter(
+      (el) => !el.hasAttribute("disabled") && !((el as HTMLInputElement).type === "radio" && !(el as HTMLInputElement).checked),
+    );
     const first = stops[0];
     const last = stops[stops.length - 1];
     if (!first || !last) return;

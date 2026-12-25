@@ -88,10 +88,14 @@ describe("following a high shuttle", () => {
   });
 
   it("is steady when a frame takes a long time", () => {
+    // One quarter-second step taken whole would throw the camera far past where it is going and back again.
     const f = createFollow();
-    stepFollow(f, 1, 0.25);
-    expect(f.lift).toBeGreaterThan(0);
-    expect(f.lift).toBeLessThanOrEqual(1);
-    expect(Number.isFinite(f.vel)).toBe(true);
+    for (let i = 0; i < 8; i += 1) {
+      stepFollow(f, 0.5, 0.25);
+      expect(f.lift).toBeGreaterThan(0);
+      expect(f.lift).toBeLessThanOrEqual(0.5 + 1e-6);
+    }
+    expect(f.lift).toBeGreaterThan(0.49);
+    expect(Math.abs(f.vel)).toBeLessThan(0.05);
   });
 });

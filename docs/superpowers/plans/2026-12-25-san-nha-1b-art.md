@@ -138,9 +138,16 @@ Where the code differs from the tasks above:
 - **Stroke timing.** Wind-ups now run to a whole simulation step (`windupFor`). The cue test caught the press-now ring promising a hit one step too early for drop and smash once the serve position moved.
 - **Serve.** The held shuttle moved to in front of the body so the free hand can hold it.
 
-Review Focus: 1 and 2 are covered by `tests/pose.test.ts`; 3 was checked by eye in `8-other-end.png` from the screenshot run; 4 is covered only in that poses come from match time, no low-frame-rate run was made; 5 was covered for signed-out by `src/web/e2e/game.spec.ts` and `proxy.test.ts`, the signed-in and stale-cookie cases by the proxy unit tests only.
+Review Focus: 1 and 2 are covered by `tests/pose.test.ts` (1 only since the review below: before it, no test pressed during a recovery or struck a serve); 3 was checked by eye in `8-other-end.png` from the screenshot run; 4 is covered only in that poses come from match time, no low-frame-rate run was made; 5 was covered for signed-out by `src/web/e2e/game.spec.ts` and `proxy.test.ts`, the signed-in and stale-cookie cases by the proxy unit tests only.
 
-Not done from Task 8: a fresh review of the 1b commits is recorded separately below if it has run.
+### Review (2026-12-25)
+
+One fresh reviewer read `e658fe5` and `eb11af2`. What it found and what was done:
+
+- **Must-fix, fixed.** The drawn racket head missed the judged contact on every serve (about 0.28 m) and on about 4% of rally hits: the grip had no answer when the contact was nearer the shoulder than the racket is long. The grip now sits one racket's length from the head wherever the head is; close in, the hand drops off the shoulder-to-head line. `tests/pose.test.ts` checks every hit of an AI match, serves included, to 5 cm, and failed at 0.27 m before the fix. The ready position changed with it, because the racket at rest was also inside that range.
+- **Fixed.** Squeaks went silent after the first match (`brake` not reset). The backdrop match ignored reduced motion (it now stands still; test added). The slow-frame fallback only went down, and reset the camera follow: it moved to `render/quality.ts`, takes a step back when the step bought nothing and then stops, and no longer refits the camera (tests added). The ambience played on in a background tab (the context is suspended while the page is hidden; test added). Sounds scheduled on a suspended context; an audio context that fails to open; the Tab trap counting unchecked radio buttons (test added); a darker scrim behind the title on tall screens; wide and tall disagreeing on a square screen; resources the renderer made and did not dispose.
+- **Tests that could not fail, rewritten.** The long-frame camera test now fails without sub-stepping; the end-of-swing check compares the last step of the swing with rest; the serve and rally hit tolerance is 5 cm.
+- **Left.** The AI presses one step late (older than this slice, and smaller than its timing noise). The winner holds one pose on the result screen. Hit-stop and shoe squeaks still have no test of their own. The title scrim's contrast was computed, not measured in a browser.
 
 ## Not in this plan
 

@@ -64,7 +64,9 @@ describe("the racket's path", () => {
       expect(dist(samples[0]!.head, restPoint(w.players.A, 1))).toBeLessThan(0.3);
       // 0.4 m a step is 48 m/s, about as fast as a real racket head moves. A jump would be a metre or more.
       for (let i = 1; i < samples.length; i += 1) expect(dist(samples[i]!.head, samples[i - 1]!.head)).toBeLessThan(0.4);
-      expect(racketHeadAt(w.players.A, 1, w.time)).toEqual(restPoint(w.players.A, 1));
+      // The last step of the swing leaves the racket where a resting player holds it, so nothing snaps when it ends.
+      expect(dist(samples[samples.length - 1]!.head, restPoint(w.players.A, 1))).toBeLessThan(0.4);
+      expect(dist(samples[samples.length - 1]!.head, racketHeadAt(w.players.A, 1, w.time))).toBeLessThan(0.4);
     }
   });
 

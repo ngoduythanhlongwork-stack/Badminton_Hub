@@ -7,6 +7,7 @@ import { LOOKS, type CharacterId } from "./character/looks";
 import { paint } from "./look";
 import { createAnimator, setMood, stepAnimator, type Animator } from "./character/pose";
 import { createCharacter, type Character } from "./character/rig";
+import { createQuality } from "./quality";
 import { buildStage } from "./scene";
 
 export interface View {
@@ -146,10 +147,8 @@ export function createRenderer(mount: HTMLElement): Renderer {
   renderer.info.autoReset = false;
   let base: CameraPose | null = null;
   const follow = createFollow();
-  let shadows = true;
   const aim = new THREE.Quaternion();
-  let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-  let slowFrames = 0;
+  const quality = createQuality(Math.min(window.devicePixelRatio || 1, 2));
   let lastFrame = 0;
   const dir = new THREE.Vector3();
   const lie = new THREE.Vector3(0, 0, 1);
@@ -158,7 +157,7 @@ export function createRenderer(mount: HTMLElement): Renderer {
     const w = Math.max(1, mount.clientWidth);
     const h = Math.max(1, mount.clientHeight);
     aspect = w / h;
-    renderer.setPixelRatio(pixelRatio);
+    renderer.setPixelRatio(quality.now().pixelRatio);
     renderer.setSize(w, h, false);
     camera.aspect = aspect;
     fitted = null;
@@ -275,25 +274,16 @@ export function createRenderer(mount: HTMLElement): Renderer {
       renderer.render(scene, camera);
       last = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 
-      // If frames run slow for a while, render fewer pixels rather than drop the frame rate; then give up the
-      // sun's shadows, which cost a second pass over the scene.
-      if (lastFrame > 0) {
-        slowFrames = now - lastFrame > 24 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-        if (slowFrames > 90) {
-          slowFrames = 0;
-          if (pixelRatio > 0.75) {
-            pixelRatio = Math.max(0.75, pixelRatio - 0.25);
-            resize();
-          } else if (shadows) {
-            shadows = false;
-            stage.setShadows(false);
-          }
-        }
+      // If frames run slow for a while, draw fewer pixels or do without the sun's shadows rather than drop the
+      // frame rate. The canvas keeps its size on the page, so the camera is not refitted.
+      if (lastFrame > 0 && quality.frame(now - lastFrame)) {
+        renderer.setPixelRatio(quality.now().pixelRatio);
+        stage.setShadows(quality.now().shadows);
       }
       lastFrame = now;
     },
     aspect: () => aspect,
-    stats: () => ({ ...last, pixelRatio, shadows }),
+    stats: () => ({ ...last, ...quality.now() }),
     setFootstep(heard) {
       footstep = heard;
     },
@@ -311,6 +301,16 @@ export function createRenderer(mount: HTMLElement): Renderer {
     dispose() {
       for (const a of Object.values(actors)) a.character.dispose();
       stage.dispose();
+      // What this file made itself: the shuttle, its trail and shadow, and the two rings on the floor.
+      for (const made of [shuttle, trail, shuttleShadow, marker, cue]) {
+        made.traverse((o) => {
+          const part = o as THREE.Mesh;
+          part.geometry?.dispose();
+          const material = part.material as (THREE.Material & { map?: THREE.Texture | null }) | undefined;
+          material?.map?.dispose();
+          material?.dispose();
+        });
+      }
       renderer.dispose();
       canvas.remove();
     },

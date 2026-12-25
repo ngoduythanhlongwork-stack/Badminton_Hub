@@ -29,6 +29,8 @@ export function createSfx(view: Window | null) {
   let ambience: { stop: () => void } | null = null;
   let voices = 0;
   let muted = false;
+  /** The page is in the background. */
+  let away = false;
   try {
     muted = view?.localStorage.getItem(MUTE_KEY) === "1";
   } catch {
@@ -40,13 +42,19 @@ export function createSfx(view: Window | null) {
     if (ctx) {
       // Safari starts a context suspended unless it was made in a "real" gesture, and suspends it again when the
       // page goes to the background. Any later tap or key brings it back.
-      if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+      if (ctx.state === "suspended" && !away) void ctx.resume().catch(() => undefined);
       return;
     }
     const w = view as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
     const Ctor = w.AudioContext ?? w.webkitAudioContext;
     if (!Ctor) return;
-    const audio = new Ctor();
+    let audio: AudioContext;
+    try {
+      audio = new Ctor();
+    } catch {
+      // The browser has no audio device to give, or too many contexts are open. The game is played in silence.
+      return;
+    }
     const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * 2), audio.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
@@ -72,9 +80,12 @@ export function createSfx(view: Window | null) {
     return true;
   };
 
+  // A sound asked for while the context is stopped would never end: it would keep its voice, and all of them would
+  // go off together when the context woke. So nothing is scheduled unless the context is running.
+
   /** A short burst of filtered noise: every tick, tap, swish and crack is one of these. */
   const burst = (freq: number, q: number, gain: number, seconds: number, delay = 0, type: BiquadFilterType = "bandpass") => {
-    if (!ctx || !noise || !master || muted) return;
+    if (!ctx || !noise || !master || muted || ctx.state !== "running") return;
     const src = ctx.createBufferSource();
     if (!voice(src)) return;
     src.buffer = noise;
@@ -93,7 +104,7 @@ export function createSfx(view: Window | null) {
 
   /** A pitched note that may slide from `freq` to `to`. */
   const tone = (freq: number, gain: number, seconds: number, delay = 0, to = freq, type: OscillatorType = "sine") => {
-    if (!ctx || !master || muted) return;
+    if (!ctx || !master || muted || ctx.state !== "running") return;
     const osc = ctx.createOscillator();
     if (!voice(osc)) return;
     osc.type = type;
@@ -168,6 +179,13 @@ export function createSfx(view: Window | null) {
       burst(3000, 3, 0.12, 0.025);
     },
     isMuted: () => muted,
+    /** Called when the page goes to the background and when it comes back: nothing sounds while it is away. */
+    setAway(hidden: boolean) {
+      away = hidden;
+      if (!ctx) return;
+      if (hidden && ctx.state === "running") void ctx.suspend().catch(() => undefined);
+      if (!hidden && ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+    },
     setMuted(next: boolean) {
       muted = next;
       if (master && ctx) master.gain.setValueAtTime(next ? 0 : MASTER, ctx.currentTime);

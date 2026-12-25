@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGame } from "../src/app/game";
+import type { Renderer } from "../src/render";
+import type { CameraPose } from "../src/render/camera";
 
 let root: HTMLElement;
 let game: ReturnType<typeof createGame>;
@@ -18,6 +20,28 @@ const make = (opts: Parameters<typeof createGame>[1] = {}) => {
 const playOut = (limitSeconds = 1200) => {
   for (let t = 0; t < limitSeconds && game.screen() === "match"; t += 1 / 60) game.advance(1 / 60);
 };
+
+/** Stands in for the 3D picture: draws nothing, and remembers the match time and the camera of every frame. */
+function fakeRenderer(aspect = 16 / 9) {
+  const frames: { time: number; camera: CameraPose | null }[] = [];
+  let camera: CameraPose | null = null;
+  const renderer: Renderer = {
+    canvas: document.createElement("canvas"),
+    render: (w) => void frames.push({ time: w.time, camera }),
+    onEvent: () => undefined,
+    screenPoint: () => ({ x: 0, y: 0 }),
+    setCamera: (pose) => {
+      camera = pose;
+    },
+    setFootstep: () => undefined,
+    stats: () => ({ calls: 0, triangles: 0, pixelRatio: 1, shadows: true }),
+    aspect: () => aspect,
+    resize: () => undefined,
+    dispose: () => undefined,
+  };
+  return { renderer, frames };
+}
+const key = (el: Element, shiftKey = false) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -193,6 +217,67 @@ describe("game flow", () => {
     click("Về màn hình chính");
     expect(game.screen()).toBe("title");
     expect(game.world()).toBeNull();
+  });
+
+  it("plays a match behind the title, so the first thing a visitor sees is the game", () => {
+    const { renderer, frames } = fakeRenderer();
+    make({ makeRenderer: () => renderer });
+    for (let i = 0; i < 120; i += 1) game.advance(1 / 60);
+    expect(game.screen()).toBe("title");
+    expect(frames.at(-1)!.time).toBeGreaterThan(1.5);
+    // It is a backdrop, not the visitor's match.
+    expect(game.world()).toBeNull();
+  });
+
+  it("holds the backdrop still for a visitor who asked for less motion", () => {
+    // Nothing on the title screen stops that match, so for this visitor it must never start (WCAG 2.2.2).
+    const before = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("prefers-reduced-motion") })) as unknown as typeof window.matchMedia;
+    try {
+      const { renderer, frames } = fakeRenderer();
+      make({ makeRenderer: () => renderer });
+      for (let i = 0; i < 120; i += 1) game.advance(1 / 60);
+      expect(frames.length).toBeGreaterThan(100);
+      expect(frames.at(-1)!.time).toBe(0);
+      expect(frames.at(-1)!.camera).toEqual(frames[0]!.camera);
+    } finally {
+      window.matchMedia = before;
+    }
+  });
+
+  it.each([16 / 9, 9 / 16])("shows the winner from their own side of the net (screen %f wide)", (aspect) => {
+    // From across the net the tape would cut the winner in two.
+    const { renderer, frames } = fakeRenderer(aspect);
+    make({ makeRenderer: () => renderer, auto: true, speed: 16 });
+    game.start({ difficulty: "easy", format: "quick" });
+    playOut();
+    expect(game.screen()).toBe("result");
+    game.advance(1 / 60);
+    const w = game.world()!;
+    const at = w.players[w.score.winner!].pos;
+    const camera = frames.at(-1)!.camera!;
+    expect(camera.position.z * Math.sign(at.z)).toBeGreaterThanOrEqual(0.45);
+    // And it is the winner it looks at, give or take the room left for the score panel.
+    expect(Math.hypot(camera.target.x - at.x, camera.target.z - at.z)).toBeLessThan(1.5);
+  });
+
+  it("keeps Tab inside the setup menu, stopping only where Tab really stops", () => {
+    // Of each group of radio buttons the browser gives Tab only the chosen one. A trap that counted them all would
+    // send the focus to one that cannot take it, or let it out to the match behind.
+    make();
+    click("Đánh nhanh");
+    const radios = [...root.querySelectorAll<HTMLInputElement>('input[name="character"]')];
+    radios[1]!.click();
+    const stops = [...root.querySelectorAll<HTMLElement>(".sn-panel button, .sn-panel input")].filter((el) => !(el instanceof HTMLInputElement) || el.checked);
+    const first = stops[0]!;
+    const last = stops.at(-1)!;
+    expect(first).toBe(radios[1]);
+
+    last.focus();
+    key(last);
+    expect(document.activeElement).toBe(first);
+    key(first, true);
+    expect(document.activeElement).toBe(last);
   });
 
   it("says so plainly when 3D graphics cannot start", () => {

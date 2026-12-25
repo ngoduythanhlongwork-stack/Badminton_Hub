@@ -140,9 +140,36 @@ describe("racket arm", () => {
       }
       expect(dist(pose.racketHead, racketHeadAt(w.players.A, 1, w.time))).toBeLessThan(0.05);
       const hit = events.find((e) => e.type === "hit");
-      if (hit?.type === "hit") expect(dist(pose.racketHead, hit.at)).toBeLessThan(0.12);
+      if (hit?.type === "hit") expect(dist(pose.racketHead, hit.at)).toBeLessThan(0.05);
     },
   );
+
+  it.each(BUILDS)("the drawn racket is on the shuttle at every hit of a match, serves included", (build) => {
+    // A serve is struck close to the body, nearer the shoulder than the racket is long; a rally hit may come while
+    // the player is still recovering from the last one. Wherever it happens, the strings must be where the hit was.
+    const w = createWorld({ format: FORMATS.quick, seed: 11, firstServer: "A" });
+    const ai = { A: createAi("A", "normal", 11), B: createAi("B", "normal", 12) };
+    const anim = { A: createAnimator(build), B: createAnimator(build) };
+    let hits = 0;
+    let serves = 0;
+    let worst = 0;
+    for (let t = 0; t < 60 && w.phase !== "over"; t += DT) {
+      const serving = w.phase === "serve";
+      const events = stepWorld(w, { A: ai.A.update(w), B: ai.B.update(w) });
+      for (const side of ["A", "B"] as const) {
+        const pose = stepAnimator(anim[side], w.players[side], courtEnd(w, side), w, DT);
+        for (const e of events) {
+          if (e.type !== "hit" || e.side !== side) continue;
+          hits += 1;
+          if (serving) serves += 1;
+          worst = Math.max(worst, dist(pose.racketHead, e.at));
+        }
+      }
+    }
+    expect(serves).toBeGreaterThan(3);
+    expect(hits).toBeGreaterThan(20);
+    expect(worst).toBeLessThan(0.05);
+  });
 });
 
 describe("serving", () => {

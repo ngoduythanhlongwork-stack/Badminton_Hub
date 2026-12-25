@@ -93,6 +93,8 @@ const along = (a: Vec3, r: Vec3, kr: number, u: number, f: Vec3, kf: number): Ve
 const READY = 0.9;
 /** The arm is never asked to lock quite straight. */
 const ARM_USE = 0.96;
+/** Nor to fold right up: the racket hand stays at least this share of the arm's length from the shoulder. */
+const GRIP_ROOM = 0.6;
 
 /**
  * Advances a character by one frame and returns its pose.
@@ -205,11 +207,23 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   if (celebrating && a.mood === "lost") headGoal = lerp3(simHead, along(shoulder.R, right, 0.12, -b.upperArm - b.forearm * 0.5, forward, 0.45), smooth(since / 0.3));
   const reachDir = unit(sub(headGoal, shoulder.R), forward);
   const reachLen = len(sub(headGoal, shoulder.R));
-  const gripAt = Math.max(0.1, reachLen - b.racket);
-  const armR = solveLimb(shoulder.R, add(shoulder.R, scale(reachDir, gripAt)), b.upperArm, b.forearm, {
-    x: shoulderLine.x * 0.8 - forward.x * 0.5,
+  // The grip is one racket's length from the head, wherever the head is. Far out, that puts it on the line from the
+  // shoulder; close in (a serve, the ready position) the hand may not fold up against the shoulder, so it drops
+  // off that line, down and out to the side, and the racket angles back up to the head.
+  const gripLen = Math.max((b.upperArm + b.forearm) * GRIP_ROOM, Math.abs(reachLen - b.racket));
+  const gripAlong = reachLen > 1e-6 ? (gripLen * gripLen - b.racket * b.racket + reachLen * reachLen) / (2 * reachLen) : 0;
+  const gripOut = Math.sqrt(Math.max(0, gripLen * gripLen - gripAlong * gripAlong));
+  const drop: Vec3 = { x: shoulderLine.x * 0.5 - forward.x * 0.3, y: -1, z: shoulderLine.z * 0.5 - forward.z * 0.3 };
+  const dropAlong = drop.x * reachDir.x + drop.y * reachDir.y + drop.z * reachDir.z;
+  const gripSide = unit(sub(drop, scale(reachDir, dropAlong)), shoulderLine);
+  const grip = add(add(shoulder.R, scale(reachDir, gripAlong)), scale(gripSide, gripOut));
+  // With the hand dropped beside the body the elbow goes behind it, as when a racket is drawn back; pointing out
+  // sideways it would stick up like a wing.
+  const tucked = gripOut / gripLen;
+  const armR = solveLimb(shoulder.R, grip, b.upperArm, b.forearm, {
+    x: shoulderLine.x * (0.8 - 0.6 * tucked) - forward.x * (0.5 + 0.6 * tucked),
     y: -0.6,
-    z: shoulderLine.z * 0.8 - forward.z * 0.5,
+    z: shoulderLine.z * (0.8 - 0.6 * tucked) - forward.z * (0.5 + 0.6 * tucked),
   });
   const racketDir = unit(sub(headGoal, armR.end), reachDir);
   const racketHead = add(armR.end, scale(racketDir, b.racket));

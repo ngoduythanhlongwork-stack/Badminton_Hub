@@ -450,7 +450,14 @@ body {
 
 /* Behind the title and the setup menu a match is being played: the yard shows through, darkened enough to read on. */
 .sn-overlay[data-screen="title"] {
-  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgb(15 26 22 / 0.78), rgb(15 26 22 / 0.3));
+  background: radial-gradient(ellipse 80% 65% at 50% 50%, rgb(15 26 22 / 0.8), rgb(15 26 22 / 0.36));
+}
+
+/* On a tall screen the words run from edge to edge, so the dark must too: no less than two thirds behind any of them. */
+@media (max-aspect-ratio: 1 / 1) {
+  .sn-overlay[data-screen="title"] {
+    background: radial-gradient(ellipse 140% 60% at 50% 50%, rgb(15 26 22 / 0.8), rgb(15 26 22 / 0.5));
+  }
 }
 
 .sn-overlay[data-screen="setup"] {

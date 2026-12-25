@@ -51,7 +51,14 @@ class FakeAudio {
   createBiquadFilter = () => this.add("filter");
   createBufferSource = () => this.add("source");
   createBuffer = (_c: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
-  resume = () => Promise.resolve();
+  resume = () => {
+    this.state = "running";
+    return Promise.resolve();
+  };
+  suspend = () => {
+    this.state = "suspended";
+    return Promise.resolve();
+  };
   close = () => Promise.resolve();
 }
 
@@ -153,6 +160,45 @@ describe("sound", () => {
       sfx.step();
     }
     expect(shape(since(from)).voices).toBe(MAX_VOICES);
+  });
+
+  it("is silent while the page is in the background, and schedules nothing to go off on return", () => {
+    const { sfx, audio, mark, since } = setup();
+    sfx.unlock();
+    sfx.setAway(true);
+    // The context is what carries the cicadas, so it is the context that must stop.
+    expect(audio().state).toBe("suspended");
+    let from = mark();
+    sfx.cheer(30);
+    sfx.whistle();
+    // A sound scheduled on a stopped context never ends: it would hold its voice and burst out on return.
+    expect(since(from)).toHaveLength(0);
+    // A key pressed in another window must not wake it either.
+    sfx.unlock();
+    expect(audio().state).toBe("suspended");
+
+    sfx.setAway(false);
+    expect(audio().state).toBe("running");
+    from = mark();
+    sfx.click();
+    expect(shape(since(from)).voices).toBe(1);
+  });
+
+  it("plays on in silence when the browser will not give it an audio context", () => {
+    const view = {
+      AudioContext: class {
+        constructor() {
+          throw new Error("no audio device");
+        }
+      },
+      localStorage: { getItem: () => null, setItem: () => undefined },
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    } as unknown as Window;
+    const sfx = createSfx(view);
+    // This runs inside the listener for every tap and key press: an error here would be thrown on each of them.
+    expect(() => sfx.unlock()).not.toThrow();
+    expect(() => sfx.hit("smash", "perfect", 40)).not.toThrow();
   });
 
   it("frees a voice when its sound has ended", () => {
