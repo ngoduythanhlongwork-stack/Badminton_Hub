@@ -26,7 +26,7 @@ const MASTER = 0.9;
 /** The benches stand back from the court: a little quieter than the rackets. */
 const CROWD_LEVEL = 0.8;
 /** How loud the music is behind the menus and during a match, where it must stay under the rackets and the benches. */
-const MUSIC_LEVEL = { menu: 0.26, match: 0.1 } as const;
+const MUSIC_LEVEL = { menu: 0.16, match: 0.065 } as const;
 export type Scene = keyof typeof MUSIC_LEVEL;
 
 /**

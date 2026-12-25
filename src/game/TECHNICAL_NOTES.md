@@ -115,11 +115,11 @@ Các bản thu (tổng 2,4 MB) chỉ được tải sau lần chạm hoặc bấ
 
 Mọi điểm đều có tiếng "ồ" tiếc nuối của bên thua: to khi là lỗi, nhỏ khi là cú ăn điểm. Mỗi lần phát lệch nhau một chút (bắt đầu ở chỗ khác trong bản thu, nhanh chậm ±4%) để hai điểm liên tiếp không nghe y hệt, và luôn mờ dần ở cuối. Khán giả có 8 tiếng riêng, tách khỏi 24 tiếng của trận đấu, nên tiếng reo không bao giờ cướp mất tiếng vợt.
 
-**Nhạc nền** là một bản piano 72 giây tự nối đầu đuôi, phát vòng suốt từ lúc tải xong. Sau các màn hình chọn nó ở mức 0,26; trong trận hạ xuống 0,10 (`sfx.setScene`) để nằm dưới tiếng vợt và tiếng reo. Nó không tính vào số tiếng của trận đấu. Nút tắt tiếng tắt tất cả, kể cả nhạc; chưa có nút tắt riêng nhạc.
+**Nhạc nền** là một bản piano 72 giây tự nối đầu đuôi, phát vòng suốt từ lúc tải xong. Sau các màn hình chọn nó ở mức 0,16; trong trận hạ xuống 0,065 (`sfx.setScene`) để nằm dưới tiếng vợt và tiếng reo. Nó không tính vào số tiếng của trận đấu. Nút tắt tiếng tắt tất cả, kể cả nhạc; chưa có nút tắt riêng nhạc.
 
 Trước loa có một bộ hạn mức (`DynamicsCompressor`) để cú đập, còi và tiếng reo trùng nhau không bị vỡ tiếng. Khi trang bị ẩn (đổi tab, khóa màn hình), toàn bộ âm thanh dừng, kể cả nhạc, và không tiếng nào được xếp hàng chờ.
 
-Đo bằng cách thu lại đầu ra trong Chromium (2026-12-25, nhạc đang phát ở mức trong trận): nhạc trung bình −30 dB trong trận và −25 dB ở màn hình chọn; cú đập chuẩn đạt đỉnh −2 dB; tiếng reo trung bình từ −22,5 dB (giao cầu hỏng) lên −17,4 dB (loạt đánh hay) và −17,3 dB kéo dài 8 giây (điểm kết trận); trường hợp nặng nhất (đập + cầu rơi + còi + reo cùng lúc) đỉnh −1,9 dB, không mẫu nào chạm trần. **Đây là số đo, không phải nghe thử**: bản thu là tiếng người thật nên không còn "giả", nhưng nhạc có hợp không, tiếng reo có to quá hay lặp lại gây chán không thì phải người nghe mới biết. Chỉnh ở `MUSIC_LEVEL`, `CROWD_LEVEL` và các hệ số trong `crowd()`.
+Đo bằng cách thu lại đầu ra trong Chromium (2026-12-25, nhạc đang phát ở mức trong trận): nhạc trung bình −30 dB trong trận và −25 dB ở màn hình chọn (đo ở mức 0,10 và 0,26; sau đó chủ dự án nghe thấy hơi to nên đã hạ xuống 0,065 và 0,16, tức khoảng −34 dB và −29,5 dB theo tính toán, chưa đo lại); cú đập chuẩn đạt đỉnh −2 dB; tiếng reo trung bình từ −22,5 dB (giao cầu hỏng) lên −17,4 dB (loạt đánh hay) và −17,3 dB kéo dài 8 giây (điểm kết trận); trường hợp nặng nhất (đập + cầu rơi + còi + reo cùng lúc) đỉnh −1,9 dB, không mẫu nào chạm trần. **Đây là số đo, không phải nghe thử**: bản thu là tiếng người thật nên không còn "giả", nhưng nhạc có hợp không, tiếng reo có to quá hay lặp lại gây chán không thì phải người nghe mới biết. Chỉnh ở `MUSIC_LEVEL`, `CROWD_LEVEL` và các hệ số trong `crowd()`.
 
 ## Hiệu năng
 
