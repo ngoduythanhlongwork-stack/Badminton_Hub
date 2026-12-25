@@ -58,9 +58,15 @@ export interface Stands {
   /** Where a fan's arms are now, as a turn about the shoulders, and how far off the seat they are. For tests. */
   pose: (index: number) => { arms: number; lift: number };
   react: (r: Reaction) => void;
-  update: (time: number, still: boolean) => void;
+  /** With a camera, a bank that is nowhere in its picture is left out of the drawing. */
+  update: (time: number, still: boolean, camera?: THREE.Camera) => void;
   dispose: () => void;
 }
+
+/** 0 to 1 and back; held at the middle for a visitor who asked for less motion. */
+const beat = (still: boolean, angle: number): number => (still ? 0.5 : 0.5 + 0.5 * Math.sin(angle));
+/** How far over the row's floor a spectator on their feet with their arms up reaches, and how far to either side. */
+const REACH = { up: 2.2, out: 0.5 } as const;
 
 /** The shapes of one spectator, each made once and drawn many times. White takes the colour given to each copy. */
 function shape(build: (k: Kit) => void): THREE.BufferGeometry {
@@ -96,7 +102,8 @@ export function buildStands(banks: Bank[], seed = 97): Stands {
   material.vertexColors = true;
 
   const fans: Fan[] = [];
-  const parts: Array<{ from: number; count: number; torso: THREE.InstancedMesh; head: THREE.InstancedMesh; arms: THREE.InstancedMesh }> = [];
+  const body = new THREE.Object3D();
+  const parts: Array<{ from: number; count: number; box: THREE.Box3; torso: THREE.InstancedMesh; head: THREE.InstancedMesh; arms: THREE.InstancedMesh }> = [];
   const color = new THREE.Color();
 
   for (const bank of banks) {
@@ -143,15 +150,26 @@ export function buildStands(banks: Bank[], seed = 97): Stands {
       arms.setColorAt(i, color.set(t.shirt).multiplyScalar(0.7));
       head.setColorAt(i, color.set(t.skin).multiplyScalar(0.7));
     });
+    const box = new THREE.Box3();
+    for (let i = from; i < fans.length; i += 1) box.expandByPoint(body.position.set(fans[i]!.x, fans[i]!.y, fans[i]!.z));
+    box.min.x -= REACH.out;
+    box.min.z -= REACH.out;
+    box.max.x += REACH.out;
+    box.max.z += REACH.out;
+    box.max.y += REACH.up;
     for (const mesh of [torso, head, arms]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      // Three would test one sphere round the whole bank, and the camera stands inside the sphere of the bank behind
+      // it. The bank's box is tested against the picture in `update` instead.
+      mesh.frustumCulled = false;
       group.add(mesh);
     }
-    parts.push({ from, count, torso, head, arms });
+    parts.push({ from, count, box, torso, head, arms });
   }
 
   const poses = fans.map(() => ({ arms: ARMS_REST, lift: 0 }));
-  const body = new THREE.Object3D();
+  const picture = new THREE.Frustum();
+  const seen = new THREE.Matrix4();
   const hinge = new THREE.Matrix4();
   const arm = new THREE.Matrix4();
   let reaction: { r: Reaction; at: number } | null = null;
@@ -169,25 +187,25 @@ export function buildStands(banks: Bank[], seed = 97): Stands {
         if (reaction) {
           const r = reaction.r;
           const t = time - reaction.at - f.delay;
-          /** 0 to 1 and back in this spectator's own time; held at the middle for a visitor who asked for less motion. */
-          const beat = (rate: number): number => (still ? 0.5 : 0.5 + 0.5 * Math.sin(t * f.pace * rate));
+          /** This spectator's own time, for whatever they do over and over. */
+          const own = t * f.pace;
           if (r.to === f.backs) {
             const up = swell(t, cheerSeconds(r) + 0.6, 0.2, 0.45);
             // A small point is clapped. From a good one upwards people leave their seats.
             const style: Style = r.final ? (f.style === 1 ? 0 : f.style) : r.heat < 0.4 ? 1 : f.style;
             if (style === 0) {
               arms = ARMS_REST + (ARMS_UP - ARMS_REST) * up;
-              lift = up * (0.22 + (still ? 0 : Math.abs(beat(1) * 2 - 1) * (0.06 + 0.1 * r.heat)));
+              lift = up * (0.22 + (still ? 0 : Math.abs(beat(still, own) * 2 - 1) * (0.06 + 0.1 * r.heat)));
             } else if (style === 2) {
-              arms = ARMS_REST + (ARMS_UP + 0.35 * beat(1.6) - ARMS_REST) * up;
+              arms = ARMS_REST + (ARMS_UP + 0.35 * beat(still, own * 1.6) - ARMS_REST) * up;
               lift = up * 0.22;
             } else {
-              arms = ARMS_REST + (ARMS_CLAP - 0.3 * beat(5) - ARMS_REST) * up;
+              arms = ARMS_REST + (ARMS_CLAP - 0.3 * beat(still, own * 5) - ARMS_REST) * up;
             }
           } else if (r.final || (r.kind === "winner" && r.heat >= 0.6)) {
             // The other half of the hall gives a rally like that its due.
             const up = swell(t - 0.5, r.final ? 3.4 : 1.8, 0.25, 0.4);
-            arms = ARMS_REST + (ARMS_CLAP - 0.3 * beat(4.5) - ARMS_REST) * up;
+            arms = ARMS_REST + (ARMS_CLAP - 0.3 * beat(still, own * 4.5) - ARMS_REST) * up;
           }
         }
         p.arms = arms;
@@ -205,8 +223,6 @@ export function buildStands(banks: Bank[], seed = 97): Stands {
     }
   };
   place(0, true);
-  // Each bank is left out of a frame it is not in: the one behind the camera is a third of the hall.
-  for (const part of parts) for (const mesh of [part.torso, part.head, part.arms]) mesh.computeBoundingSphere();
   atRest = true;
 
   return {
@@ -217,8 +233,16 @@ export function buildStands(banks: Bank[], seed = 97): Stands {
       reaction = { r, at: clock };
       atRest = false;
     },
-    update(time, still) {
+    update(time, still, camera) {
       clock = time;
+      if (camera) {
+        // The bank behind the camera is a third of the hall, and on a tall screen none of them may be in the picture.
+        picture.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        for (const part of parts) {
+          const shown = picture.intersectsBox(part.box);
+          for (const mesh of [part.torso, part.head, part.arms]) mesh.visible = shown;
+        }
+      }
       if (atRest) return;
       place(time, still);
       if (!reaction || time - reaction.at > SETTLED) {

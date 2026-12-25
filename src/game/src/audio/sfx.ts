@@ -97,6 +97,8 @@ export function createSfx(view: Window | null) {
   let venue: Venue = "yard";
   const loaded: Partial<Record<Recording, AudioBuffer>> = {};
   const asked = new Set<Venue>();
+  /** The recordings from the benches that are sounding now. */
+  const cheering = new Set<{ src: AudioBufferSourceNode; amp: GainNode }>();
   const busy = { play: 0, crowd: 0 };
   let muted = false;
   /** The page is in the background. */
@@ -206,13 +208,17 @@ export function createSfx(view: Window | null) {
   /**
    * Fetches the recordings of the court in view, once. A visitor with the sound off does not pay for them until they
    * turn it on, and one who never looks at the hall never pays for the hall. A recording that will not load or
-   * decode is simply not heard: the game's own sounds need nothing from the network.
+   * decode is simply not heard: the game's own sounds need nothing from the network. What is missing is asked for
+   * again the next time the court or the scene changes, not sooner: a file that is not there must not be fetched
+   * on every key press.
    */
   const load = () => {
     const audio = ctx;
-    if (!audio || asked.has(venue) || !view || typeof view.fetch !== "function") return;
-    asked.add(venue);
-    for (const name of SETS[venue]) {
+    const court = venue;
+    if (!audio || asked.has(court) || !view || typeof view.fetch !== "function") return;
+    asked.add(court);
+    for (const name of SETS[court]) {
+      if (loaded[name]) continue;
       view
         .fetch(RECORDINGS[name])
         .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`))))
@@ -231,7 +237,15 @@ export function createSfx(view: Window | null) {
           startMusic();
           startMurmur();
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (ctx !== audio) return;
+          asked.delete(court);
+          // Without its own music a court is quiet. The other court's tune does not play on in its place.
+          if (name === MUSIC[court] && venue === court && playing && playing.name !== name) {
+            fade(playing);
+            playing = null;
+          }
+        });
     }
   };
   // pointerup and touchend count as gestures everywhere; pointerdown does not on iOS.
@@ -314,7 +328,27 @@ export function createSfx(view: Window | null) {
     amp.gain.setValueAtTime(o.gain, t + seconds - fadeOut);
     amp.gain.linearRampToValueAtTime(0.0001, t + seconds);
     chain(src, amp, crowdBus);
+    const live = { src, amp };
+    cheering.add(live);
+    const free = src.onended;
+    src.onended = (e) => {
+      cheering.delete(live);
+      free?.call(src, e);
+    };
     src.start(t, offset, span);
+  };
+  /** The people of the court just left fall silent: a hall's roar does not follow the visitor into the yard. */
+  const hush = () => {
+    if (!ctx) return;
+    for (const { src, amp } of cheering) {
+      amp.gain.cancelScheduledValues(ctx.currentTime);
+      amp.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.12);
+      try {
+        src.stop(ctx.currentTime + 0.7);
+      } catch {
+        // Already stopped with the context.
+      }
+    }
   };
 
   return {
@@ -413,6 +447,7 @@ export function createSfx(view: Window | null) {
     /** The music is softer during a match than behind the menus. */
     setScene(next: Scene) {
       scene = next;
+      if (!muted) load();
       if (ctx && musicLevel && playing) musicLevel.gain.setTargetAtTime(MUSIC_LEVEL[venue][next], ctx.currentTime, 0.25);
       if (ctx && murmur) murmur.level.gain.setTargetAtTime(MURMUR_LEVEL[next], ctx.currentTime, 0.4);
     },
@@ -420,6 +455,7 @@ export function createSfx(view: Window | null) {
     setVenue(next: Venue) {
       if (next === venue) return;
       venue = next;
+      hush();
       if (!muted) load();
       startMusic();
       startMurmur();

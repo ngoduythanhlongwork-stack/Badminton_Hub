@@ -17,9 +17,10 @@ export interface Stage {
   react: (r: Reaction, end: End) => void;
   /**
    * `time` is wall-clock seconds, so the yard lives on while the match is paused. `still` stops all idle motion.
-   * `tension` is 0 to 1: how far into a long rally the match is.
+   * `tension` is 0 to 1: how far into a long rally the match is. Given the camera, a stage may leave out what the
+   * picture does not show.
    */
-  update: (time: number, shuttle: { x: number; z: number }, still: boolean, tension: number) => void;
+  update: (time: number, shuttle: { x: number; z: number }, still: boolean, tension: number, camera?: THREE.Camera) => void;
   /** Turns the sun's shadows on or off; off is the fallback for a slow device. */
   setShadows: (on: boolean) => void;
   dispose: () => void;
@@ -103,6 +104,8 @@ function buildSchoolyard(scene: THREE.Scene, anisotropy: number): Stage {
       solid.geometry.dispose();
       (solid.material as THREE.Material).dispose();
       sky.dispose();
+      // The light owns its shadow map.
+      sun.dispose();
       scene.background = null;
       scene.fog = null;
       root.removeFromParent();

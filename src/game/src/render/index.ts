@@ -34,7 +34,8 @@ export interface Renderer {
   /** Called when a player's foot comes down, for the sound of it. */
   setFootstep: (heard: ((side: Side) => void) | null) => void;
   /** What the last frame cost: draw calls and triangles, both passes together. */
-  stats: () => { calls: number; triangles: number; pixelRatio: number; shadows: boolean };
+  /** What the last frame cost, and how much the graphics card is holding for the game. */
+  stats: () => { calls: number; triangles: number; geometries: number; textures: number; pixelRatio: number; shadows: boolean };
   /** Width over height of the picture. */
   aspect: () => number;
   resize: () => void;
@@ -217,7 +218,9 @@ export function createRenderer(mount: HTMLElement): Renderer {
       stage.chalk(w.score.points.A, w.score.points.B);
       // From the sixth hit of a rally the benches start to lean in.
       const tension = w.phase === "rally" ? Math.min(1, Math.max(0, (w.rallyHits - 5) / 8)) : 0;
-      stage.update(now / 1000, w.shuttle.pos, view.reducedMotion === true, tension);
+      // The camera's matrices are needed now, a little before the drawing would work them out.
+      camera.updateMatrixWorld();
+      stage.update(now / 1000, w.shuttle.pos, view.reducedMotion === true, tension, camera);
 
       // The characters live on the match clock: a paused match holds its pose, a fast-forwarded one keeps up.
       const fresh = !drawn || drawn.world !== w || w.time < drawn.time;
@@ -316,7 +319,7 @@ export function createRenderer(mount: HTMLElement): Renderer {
       lastFrame = now;
     },
     aspect: () => aspect,
-    stats: () => ({ ...last, ...quality.now() }),
+    stats: () => ({ ...last, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, ...quality.now() }),
     setFootstep(heard) {
       footstep = heard;
     },

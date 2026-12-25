@@ -51,7 +51,7 @@ export const WINDUP: Record<Action, number> = { clear: 0.15, drop: 0.13, smash: 
 export const windupFor = (seconds: number): number => Math.ceil(seconds / DT - 1e-6) * DT;
 export const SERVE_WINDUP = 0.35;
 const MISS_RECOVERY = 0.3;
-const POINT_PAUSE = 1.6;
+export const POINT_PAUSE = 1.6;
 /** A full-stretch reach costs a moment before the feet can move again. */
 const LUNGE_FROM = 1.1;
 const LUNGE_LOCK = 0.22;

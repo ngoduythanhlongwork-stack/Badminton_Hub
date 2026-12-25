@@ -23,6 +23,9 @@ class Param {
   setTargetAtTime(v: number) {
     this.setValueAtTime(v);
   }
+  cancelScheduledValues() {
+    this.end = this.value;
+  }
 }
 /** What a recording decodes to here: its address and how long it is. */
 type Recording = { url: string; duration: number; length: number };
@@ -612,6 +615,53 @@ describe("sound", () => {
       expect(great.seconds).toBeGreaterThan(short.seconds + 1.5);
       expect(last.seconds).toBeGreaterThan(great.seconds);
       expect(last.loud).toBeGreaterThanOrEqual(great.loud);
+    });
+
+    it("starts nothing of the hall's when its recordings arrive after the visitor has gone back to the yard", async () => {
+      const { sfx, audio } = await ready();
+      sfx.setVenue("arena");
+      sfx.setVenue("yard");
+      await arrive();
+      expect(played(audio().nodes, "arena-")).toHaveLength(0);
+      expect(played(audio().nodes, "music-loop").filter((n) => !n.stopped)).toHaveLength(1);
+    });
+
+    it("is quiet when its music will not load, instead of playing the yard's tune, and asks again at the next change of scene", async () => {
+      const net: { network: "up" | "down" } = { network: "up" };
+      const { sfx, audio, asked } = setup(net);
+      sfx.unlock();
+      await arrive();
+      const tune = played(audio().nodes, "music-loop")[0]!;
+      net.network = "down";
+      sfx.setVenue("arena");
+      await arrive();
+      expect(tune.stopped).toBe(true);
+      expect(played(audio().nodes, "arena-")).toHaveLength(0);
+      // Not on every tap: a file that is not there would be fetched all match long.
+      const before = asked.length;
+      sfx.unlock();
+      sfx.click();
+      await arrive();
+      expect(asked).toHaveLength(before);
+      net.network = "up";
+      sfx.setScene("match");
+      await arrive();
+      expect(asked).toHaveLength(before + 6);
+      expect(played(audio().nodes, "arena-music").filter((n) => !n.stopped)).toHaveLength(1);
+      expect(played(audio().nodes, "arena-murmur").filter((n) => !n.stopped)).toHaveLength(1);
+    });
+
+    it("does not let the hall's roar follow the visitor into the yard", async () => {
+      const { sfx, mark, since } = await inHall();
+      const from = mark();
+      sfx.crowd(point(1, { final: true }));
+      const roar = recordings(since(from));
+      expect(roar.length).toBeGreaterThanOrEqual(2);
+      sfx.setVenue("yard");
+      for (const n of roar) {
+        expect(n.stopped).toBe(true);
+        expect((n.to[0] as Node).gain.value).toBeLessThan(0.01);
+      }
     });
 
     it("never plays a hall recording past its end", async () => {

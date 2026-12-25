@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { BANKS } from "../src/render/scene/arena";
 import { buildStands } from "../src/render/scene/stands";
@@ -20,6 +21,17 @@ function hall() {
   const seated = (i: number) => stands.pose(i).lift === 0;
   return { stands, at, armsUp, clapping, seated, backing: index };
 }
+
+/** The camera as the match sets it for a screen of this shape, behind the player at `end`. */
+function cameraFor(aspect: number, end: 1 | -1, lift: number): THREE.PerspectiveCamera {
+  const pose = lifted(fitCamera(aspect, end), lift);
+  const camera = new THREE.PerspectiveCamera(pose.fovDeg, aspect, 0.1, 200);
+  camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+  camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
+  camera.updateMatrixWorld();
+  return camera;
+}
+const SHAPES = [0.46, 0.56, 0.75, 1, 1.33, 1.78, 2.2];
 
 describe("the people in the stands", () => {
   it("fill a hall: far more of them than the yard's fifteen pupils, split between the two players", () => {
@@ -59,6 +71,43 @@ describe("the people in the stands", () => {
         }
       }
     }
+  });
+
+  it("leave out of the drawing the bank behind the camera, and nobody the picture shows", () => {
+    const { stands } = hall();
+    const meshes = stands.group.children as THREE.InstancedMesh[];
+    const picture = new THREE.Frustum();
+    const at = new THREE.Vector3();
+    for (const aspect of SHAPES) {
+      for (const end of [1, -1] as const) {
+        for (const lift of [0, 0.5, 1]) {
+          const camera = cameraFor(aspect, end, lift);
+          stands.update(1, false, camera);
+          picture.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+          let from = 0;
+          BANKS.forEach((bank, b) => {
+            const drawn = meshes[b * 3]!.visible;
+            expect(meshes[b * 3 + 1]!.visible).toBe(drawn);
+            expect(meshes[b * 3 + 2]!.visible).toBe(drawn);
+            // The bank the camera has its back to: about a third of the hall.
+            if (bank.out.z * end > 0) expect(drawn).toBe(false);
+            const count = meshes[b * 3]!.count;
+            // Seat, head, and hands held up: if any of a spectator is in the picture, their bank is drawn.
+            const inPicture = stands.fans.slice(from, from + count).some((f) => [0.3, 1.2, 2].some((h) => picture.containsPoint(at.set(f.x, f.y + h, f.z))));
+            if (inPicture) expect(drawn).toBe(true);
+            from += count;
+          });
+        }
+      }
+    }
+  });
+
+  it("cost a tall phone nothing when the picture shows none of them", () => {
+    const { stands } = hall();
+    const meshes = stands.group.children as THREE.InstancedMesh[];
+    stands.update(1, false, cameraFor(0.46, 1, 0));
+    const drawn = BANKS.reduce((n, _, b) => n + (meshes[b * 3]!.visible ? meshes[b * 3]!.count : 0), 0);
+    expect(drawn).toBeLessThan(stands.fans.length / 2);
   });
 
   it("a winner brings its player's half of the hall out of their seats, and the other half stays down", () => {

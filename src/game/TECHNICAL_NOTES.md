@@ -101,9 +101,9 @@ Sân thứ hai, chọn ở nhóm "Sân" trên màn hình chọn (`Settings.venue
 
 Trong `render/scene/arena.ts`: thảm đấu xanh trên nền thảm sẫm hơn (ảnh vẽ bằng canvas), lưới trên cột mảnh, biển quanh sân và mặt trước khán đài chạy chữ "SÂN NHÀ OPEN · BADMINTON HUB" (giải đấu không có thật), bốn màn hình lớn ở góc, giàn đèn treo trên sân, bảng điểm đèn hai mặt cạnh sân (thay bảng phấn). Nhà tối, sân sáng: màu khán đài và áo khán giả được hạ xuống để mặt sân là thứ sáng nhất.
 
-**Trọng tài chính** ngồi ghế cao cạnh cột lưới, ngay giữa sân (z = 0). Đầu quay theo quả cầu; sau mỗi điểm, 0,3 giây sau khi cầu rơi, giơ ngang cánh tay về phía **đầu sân của người vừa thắng điểm** trong khoảng 2 giây (`Stage.react(r, end)`; đầu sân lấy lúc ghi điểm nên vẫn đúng sau khi đổi sân). Đối diện qua lưới là trọng tài giao cầu, bốn góc là bốn trọng tài biên; năm người này ngồi yên. Không ai ngồi sau vạch cuối sân, vì máy quay đứng ở đó. Trong nhà thi đấu không có tiếng còi: điểm được báo bằng tay trọng tài và tiếng khán đài.
+**Trọng tài chính** ngồi ghế cao cạnh cột lưới, ngay giữa sân (z = 0). Đầu quay theo quả cầu; sau mỗi điểm, 0,2 giây sau khi cầu rơi, giơ ngang cánh tay về phía **đầu sân của người vừa thắng điểm** và hạ xuống đúng lúc hết quãng nghỉ sau điểm (`POINT_PAUSE`, 1,6 giây), vì hết ván thì tới lúc đó hai người đã đổi sân (`Stage.react(r, end)`; đầu sân lấy lúc ghi điểm). Đối diện qua lưới là trọng tài giao cầu, bốn góc là bốn trọng tài biên; năm người này ngồi yên. Không ai ngồi sau vạch cuối sân, vì máy quay đứng ở đó. Trong nhà thi đấu không có tiếng còi: điểm được báo bằng tay trọng tài và tiếng khán đài.
 
-**Khán đài** (`render/scene/stands.ts`): bốn dãy quanh sân, khoảng 1.950 người, kín 93% chỗ, cứ 14 ghế có một lối đi. Mỗi người là thân, đầu và hai tay, vẽ bằng `InstancedMesh`: ba lưới cho mỗi dãy, tức 12 lệnh vẽ cho cả nhà. Dãy sau lưng máy quay không được vẽ (cắt theo khối cầu bao của từng dãy). Một nửa cổ vũ mỗi bên, chia ngẫu nhiên. Phản ứng lấy từ cùng một `Reaction` như sân trường:
+**Khán đài** (`render/scene/stands.ts`): bốn dãy quanh sân, 1.990 người, kín 93% chỗ, cứ 14 ghế có một lối đi. Mỗi người là thân, đầu và hai tay, vẽ bằng `InstancedMesh`: ba lưới cho mỗi dãy, tức 12 lệnh vẽ cho cả nhà. Dãy nào không lọt vào khung hình thì không được vẽ: mỗi khung, hộp bao của từng dãy được thử với khung nhìn của máy quay (`Stands.update(time, still, camera)`). Trong trận, dãy sau lưng máy quay (591 người) luôn bị bỏ, còn 1.399 người; trên điện thoại cầm dọc thường không dãy nào được vẽ. Phép thử có sẵn của three (một khối cầu bao cả dãy) không dùng được, vì máy quay đứng lọt trong khối cầu của dãy sau lưng nó; lượt soát mã ngày 2026-12-25 đo ra điều này. Một nửa cổ vũ mỗi bên, chia ngẫu nhiên. Phản ứng lấy từ cùng một `Reaction` như sân trường:
 
 - Điểm nhỏ (độ nóng dưới 0,4): nửa nhà của người thắng điểm vỗ tay tại chỗ.
 - Từ 0,4: hai phần ba trong số họ đứng bật dậy giơ tay hoặc vẫy, phần còn lại vỗ tay; mỗi người trễ 0,05 đến 0,6 giây.
@@ -145,7 +145,7 @@ Mọi điểm đều có tiếng "ồ" tiếc nuối của bên thua: to khi là
 
 Mỗi sân có bộ bản thu riêng (`SETS` trong `sfx.ts`). Bộ của nhà thi đấu (sáu tệp, 2,8 MB) chỉ được tải khi nhà thi đấu **lần đầu hiện ra** (chọn ở màn hình chọn là đủ), nên người chỉ chơi sân trường không tải nó; người đang tắt tiếng cũng không tải. `sfx.setVenue` đổi bộ:
 
-- **Nhạc**: một bản nhạc hành động 62 giây tự nối vòng thay bản piano. Bản cũ nhỏ dần rồi dừng, bản mới vào ngay; nếu bản mới chưa tải xong thì bản cũ phát tiếp tới lúc đó, không có khoảng lặng. Mức 0,135 sau menu và 0,08 trong trận, đo ra ngang với sân trường.
+- **Nhạc**: một bản nhạc hành động 62 giây tự nối vòng thay bản piano. Bản cũ nhỏ dần rồi dừng, bản mới vào ngay; nếu bản mới chưa tải xong thì bản cũ phát tiếp tới lúc đó, không có khoảng lặng. Nếu bản mới tải lỗi thì bản cũ tắt hẳn (sân im còn hơn phát nhầm nhạc của sân kia), và các tệp còn thiếu được tải lại ở lần đổi sân hoặc đổi cảnh (menu, trận) kế tiếp. Mức 0,135 sau menu và 0,08 trong trận, đo ra ngang với sân trường.
 - **Tiếng rì rầm** của khoảng một nghìn người, phát vòng suốt lúc nhà thi đấu đang hiện, nhỏ hơn sau menu. Đây là tiếng nền duy nhất tự kêu trong game, và chỉ có ở nhà thi đấu. Chủ dự án từng chê tiếng ve ở sân trường; tiếng này là bản thu người thật và nằm dưới nhạc, nhưng **chưa được nghe duyệt**. Tắt bằng cách đặt `MURMUR_LEVEL` về 0.
 - **Khán đài** sau mỗi điểm:
 
@@ -175,10 +175,10 @@ Nhà thi đấu, đo lại cùng cách ngày 2026-12-25 (sân trường đo lạ
 
 | Khung | Trung bình | 1 % khung chậm nhất | Lệnh vẽ | Tam giác |
 |---|---|---|---|---|
-| 1920×1080, tỉ lệ điểm ảnh 1 | 16,7 ms | 16,8 ms | 340 | 229 nghìn |
-| 390×844, tỉ lệ điểm ảnh 2 | 16,7 ms | 16,8 ms | 334 | 227 nghìn |
+| 1920×1080, tỉ lệ điểm ảnh 1 | 17,0 ms | 33,3 ms | 337 | 176 nghìn |
+| 390×844, tỉ lệ điểm ảnh 2 | 16,7 ms | 16,8 ms | 325 | 101 nghìn |
 
-Nhà thi đấu nhiều gấp hai rưỡi số tam giác của sân trường (khoảng 1.350 khán giả trong khung, mỗi người chừng 90 tam giác) nhưng số lệnh vẽ như nhau. Tức là giữ được 60 khung hình mỗi giây, bị chặn bởi tần số màn hình. Số lệnh vẽ và tam giác tính cả lượt vẽ bóng. Phần lớn lệnh vẽ là hai nhân vật (mỗi khối hình một lưới, cộng viền). **Chưa đo trên điện thoại thật nào.** Nếu khung hình chậm kéo dài, game tự giảm số điểm ảnh, rồi tắt bóng mặt trời (`render/quality.ts`). Nếu giảm mà khung hình không nhanh hơn ít nhất 10% thì đó là màn hình tự chậm (điện thoại bật tiết kiệm pin chỉ vẽ 30 khung hình mỗi giây): game trả lại mức cũ và thôi không thử nữa.
+Đây là số đo sau khi bỏ vẽ các dãy ngoài khung hình (trước đó là 229 và 227 nghìn tam giác, vì dãy sau lưng máy quay vẫn bị vẽ). Ở lượt đo này máy đang chạy việc khác, nên dòng 1920×1080 có vài khung bị rớt (1 % chậm nhất là 33 ms); lượt đo trước, khi máy rảnh, là 16,8 ms với nhiều tam giác hơn. Nhà thi đấu nhiều gần gấp đôi số tam giác của sân trường trên màn hình ngang (1.399 khán giả, mỗi người chừng 90 tam giác) nhưng số lệnh vẽ như nhau. Tức là giữ được 60 khung hình mỗi giây, bị chặn bởi tần số màn hình. Số lệnh vẽ và tam giác tính cả lượt vẽ bóng. Phần lớn lệnh vẽ là hai nhân vật (mỗi khối hình một lưới, cộng viền). **Chưa đo trên điện thoại thật nào.** Nếu khung hình chậm kéo dài, game tự giảm số điểm ảnh, rồi tắt bóng mặt trời (`render/quality.ts`). Nếu giảm mà khung hình không nhanh hơn ít nhất 10% thì đó là màn hình tự chậm (điện thoại bật tiết kiệm pin chỉ vẽ 30 khung hình mỗi giây): game trả lại mức cũ và thôi không thử nữa.
 
 ## Điều chỉnh cảm giác
 
@@ -200,12 +200,14 @@ Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo
 
 - Tên hai tay vợt chuyên nghiệp là tên người thật, dùng theo quyết định của chủ dự án; chưa xin phép ai. Xem "Bốn nhân vật".
 - Âm thanh nhà thi đấu chưa ai nghe: nhạc có đủ "gay cấn" không, tiếng rì rầm có gây khó chịu không, chỗ nối vòng của nhạc và của tiếng rì rầm có nghe ra không. Hai bản dự phòng cho nhạc đã kiểm giấy phép CC0: Freesound 331878 (furbyguy, guitar synth, 48 giây) và 877282 (harrisonlace, trống dồn, 51 giây; dựng bằng một thư viện trống thương mại nên tôi không chọn).
-- Khán đài 229 nghìn tam giác chưa đo trên điện thoại thật. Nếu chậm: giảm `FULL`, số hàng trong `BANKS`, hoặc số cạnh của hình khán giả trong `stands.ts`.
+- Chủ dự án đã chơi thử nhà thi đấu trên máy tính và trên một điện thoại ngày 2026-12-25 và nói ổn; không có số đo khung hình nào từ điện thoại đó. Nếu một máy chậm vì khán đài thì `render/quality.ts` không giúp được: nó chỉ giảm điểm ảnh và tắt bóng, còn khán đài là chi phí đỉnh hình. Khi đó: giảm `FULL`, số hàng trong `BANKS`, hoặc số cạnh của hình khán giả trong `stands.ts`.
 - Trên điện thoại cầm dọc, máy quay nhìn chúc xuống nên gần như không thấy khán đài trong trận; chỉ nghe thấy. Cầm ngang thì thấy.
 - Bốn nhân vật chỉ khác hình, không khác lối đánh. Hai tay vợt mới chưa có động tác riêng nào.
 - Khán giả giữa hai điểm ngồi yên hoàn toàn; đầu không quay theo cầu như học sinh ở sân trường.
 - Đoạn phim trên trang chủ vẫn là sân trường cũ.
-- Mỗi lần đổi sân trên màn hình chọn, sân cũ bị tháo và sân mới dựng lại (vài chục mili giây trên máy bàn; chưa đo trên điện thoại).
+- Mỗi lần đổi sân trên màn hình chọn, sân cũ bị tháo và sân mới dựng lại (vài chục mili giây trên máy bàn; chưa đo trên điện thoại). Sân cũ trả lại hết những gì nó tạo, kể cả bản đồ bóng của đèn (`e2e/smoke.spec.ts` đếm số hình và số ảnh card đồ hoạ đang giữ trước và sau hai lần đổi sân).
+- Bấm "Đánh lại" ngay sau điểm kết trận thì trận mới bắt đầu trong lúc khán đài còn đứng reo (tới 14 giây tiếng, gần 6 giây hình). Sân trường cũng vậy. Đổi sang sân khác thì tiếng của sân cũ tắt ngay.
+- Dòng nối trong `render/index.ts` đưa đầu sân của người thắng cho trọng tài (`courtEnd(w, e.to)`) không có kiểm thử riêng: kiểm thử đơn vị không dựng được bộ vẽ WebGL. `tests/arena.test.ts` kiểm tay trọng tài theo đầu sân được đưa vào, `courtEnd` có kiểm thử ở phần mô phỏng.
 - Hai bản nhạc đã giải mã chiếm khoảng 45 MB bộ nhớ nếu người chơi xem cả hai sân.
 
 ## Giới hạn đã biết ở Đợt 1b

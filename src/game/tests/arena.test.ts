@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildStage } from "../src/render/scene";
 import type { Reaction } from "../src/sim/reaction";
+import { POINT_PAUSE } from "../src/sim/world";
+import type { Venue } from "../src/venue";
 
 const point = (to: "A" | "B"): Reaction => ({ to, kind: "winner", heat: 0.6, final: false });
 
@@ -47,8 +49,8 @@ describe("the tournament hall", () => {
       expect(out.y).toBeGreaterThan(1.9);
       expect(Math.abs(rest.z)).toBeLessThan(0.35);
       expect(rest.y).toBeLessThan(1.9);
-      // And then goes back.
-      stage.update(14, { x: 0, z: 0 }, false, 0);
+      // And is down again when the pause is over: after a game the players have changed ends by then.
+      stage.update(10 + POINT_PAUSE, { x: 0, z: 0 }, false, 0);
       const [c, d] = hands();
       expect(Math.abs(c!.z)).toBeLessThan(0.35);
       expect(Math.abs(d!.z)).toBeLessThan(0.35);
@@ -56,12 +58,16 @@ describe("the tournament hall", () => {
   });
 
   it("the umpire watches the shuttle from one end of the court to the other", () => {
-    const { stage, head } = hall();
-    stage.update(1, { x: 0, z: 5 }, false, 0);
-    const near = head.rotation.y;
-    stage.update(2, { x: 0, z: -5 }, false, 0);
-    expect(Math.sign(head.rotation.y)).toBe(-Math.sign(near));
-    expect(Math.abs(near)).toBeGreaterThan(0.5);
+    const { stage, head, scene } = hall();
+    for (const z of [4, -4, 1.5]) {
+      stage.update(1, { x: 0.5, z }, false, 0);
+      scene.updateMatrixWorld(true);
+      const eyes = head.getWorldPosition(new THREE.Vector3());
+      const facing = new THREE.Vector3(0, 0, 1).transformDirection(head.matrixWorld);
+      const toShuttle = new THREE.Vector3(0.5 - eyes.x, 0, z - eyes.z).normalize();
+      // Looking at it, not merely turning when it moves.
+      expect(facing.dot(toShuttle)).toBeGreaterThan(0.95);
+    }
   });
 
   it("keeps the score in lights and can be taken down without leaving anything behind", () => {
@@ -72,6 +78,36 @@ describe("the tournament hall", () => {
     expect(scene.children).toHaveLength(0);
     expect(scene.background).toBeNull();
     expect(scene.fog).toBeNull();
+  });
+
+  it.each(["yard", "arena"] as Venue[])("the %s gives back everything it made when the match moves to the other court", (venue) => {
+    const scene = new THREE.Scene();
+    const stage = buildStage(scene, 1, venue);
+    const made = new Set<{ addEventListener: (type: "dispose", heard: () => void) => void }>();
+    const lights: THREE.DirectionalLight[] = [];
+    if (scene.background instanceof THREE.Texture) made.add(scene.background);
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (o instanceof THREE.DirectionalLight) lights.push(o);
+      if (o instanceof THREE.InstancedMesh) made.add(o);
+      if (mesh.geometry) made.add(mesh.geometry);
+      for (const material of mesh.material ? [mesh.material].flat() : []) {
+        made.add(material);
+        for (const [key, value] of Object.entries(material)) {
+          // The shading ramp is shared by every toon material in the game and outlives a stage.
+          if (value instanceof THREE.Texture && key !== "gradientMap") made.add(value);
+        }
+      }
+    });
+    expect(made.size).toBeGreaterThan(50);
+    expect(lights).toHaveLength(1);
+    const left = new Set(made);
+    for (const thing of made) thing.addEventListener("dispose", () => left.delete(thing));
+    // The light holds the shadow map, which is the largest single thing a stage owns.
+    const shadows = lights.map((l) => vi.spyOn(l.shadow, "dispose"));
+    stage.dispose();
+    expect(left.size).toBe(0);
+    for (const s of shadows) expect(s).toHaveBeenCalled();
   });
 
   it("is a different place from the yard, which is still there when asked for", () => {

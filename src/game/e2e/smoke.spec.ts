@@ -47,6 +47,7 @@
  *     Given the setup screen
  *     When the player picks "Nhà thi đấu" and "Lý Tông Vỹ" and presses "Vào trận"
  *     Then the hall is drawn, with far more to draw than the yard
+ *     And going back to the yard and to the hall again leaves the graphics card holding no more than before
  *     And the two tournament players are on the board
  *     And a serve can be struck and the browser console shows no error
  *
@@ -56,9 +57,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 interface Handle {
   screen: () => string;
-  start: () => void;
+  start: (settings?: { venue?: string }) => void;
+  camera: (pose: { position: { x: number; y: number; z: number }; target: { x: number; y: number; z: number }; fovDeg: number } | null) => void;
   settings: () => { venue: string; character: string };
-  stats: () => { calls: number; triangles: number } | null;
+  stats: () => { calls: number; triangles: number; geometries: number; textures: number } | null;
   world: () => {
     phase: string;
     shuttle: { state: string };
@@ -121,11 +123,41 @@ test("a match in the tournament hall: picked on the setup screen, drawn, and pla
   await page.locator('input[name="venue"][value="arena"]').check();
   await page.locator('input[name="character"][value="ly-tong-vy"]').check();
   // The hall is put up behind the menu as soon as it is picked: a crowd is many more triangles than a yard.
-  await expect.poll(() => page.evaluate(() => window.__sanNha.stats()?.triangles ?? 0), { timeout: 20_000 }).toBeGreaterThan(yard + 20_000);
+  const triangles = () => page.evaluate(() => window.__sanNha.stats()?.triangles ?? 0);
+  await expect.poll(triangles, { timeout: 20_000 }).toBeGreaterThan(yard + 20_000);
+  if (info.project.name === "desktop") {
+    // And with the arrow keys, as somebody without a mouse picks a court: back to the yard, and to the hall again.
+    await page.locator('input[name="venue"][value="arena"]').focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator('input[name="venue"][value="yard"]')).toBeChecked();
+    await expect.poll(triangles, { timeout: 20_000 }).toBeLessThan(yard + 20_000);
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator('input[name="venue"][value="arena"]')).toBeChecked();
+    await expect.poll(triangles, { timeout: 20_000 }).toBeGreaterThan(yard + 20_000);
+  }
   await page.getByRole("button", { name: "Vào trận" }).click();
   await expect.poll(() => page.evaluate(() => window.__sanNha.world()?.phase)).toBe("serve");
   expect(await page.evaluate(() => window.__sanNha.settings())).toMatchObject({ venue: "arena", character: "ly-tong-vy" });
   await expect(page.locator(".sn-board-name")).toHaveText(["Lý Tông Vỹ", "Lâm Đan"]);
+  // Each court is taken down whole when the other is put up. Before the serve nothing new comes into the picture,
+  // so from one fixed place the graphics card must be holding exactly as much after two changes of court as before.
+  const low = await triangles();
+  await page.evaluate(() => window.__sanNha.camera({ position: { x: 0, y: 30, z: 36 }, target: { x: 0, y: 0, z: 0 }, fovDeg: 50 }));
+  // From up here the whole hall is in the picture, the bank behind the player included.
+  await expect.poll(triangles, { timeout: 20_000 }).toBeGreaterThan(low + 20_000);
+  const hall = await triangles();
+  const held = async () => {
+    await expect.poll(triangles, { timeout: 20_000 }).toBeGreaterThan(hall - 5_000);
+    return page.evaluate(() => ({ geometries: window.__sanNha.stats()?.geometries, textures: window.__sanNha.stats()?.textures }));
+  };
+  const first = await held();
+  for (let i = 0; i < 2; i += 1) {
+    await page.evaluate(() => window.__sanNha.start({ venue: "yard" }));
+    await expect.poll(triangles, { timeout: 20_000 }).toBeLessThan(hall - 50_000);
+    await page.evaluate(() => window.__sanNha.start({ venue: "arena" }));
+  }
+  expect(await held()).toEqual(first);
+  await page.evaluate(() => window.__sanNha.camera(null));
   await serve(page, info.project.name);
   await expect.poll(() => flying(page), { timeout: 20_000 }).toBe("flying");
   expect(errors).toEqual([]);

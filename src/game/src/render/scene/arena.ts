@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { COURT, type End } from "../../sim/court";
 import type { Reaction } from "../../sim/reaction";
+import { POINT_PAUSE } from "../../sim/world";
 import { hex, paint, toon } from "../look";
 import { swell } from "./crowd";
 import type { Stage } from "./index";
@@ -444,16 +445,17 @@ export function buildArena(scene: THREE.Scene, anisotropy: number): Stage {
       stands.react(r);
       signal = { end, at: clock };
     },
-    update(time, shuttle, still) {
+    update(time, shuttle, still, _tension, camera) {
       clock = time;
-      stands.update(time, still);
+      stands.update(time, still, camera);
       // The umpire's eyes are on the shuttle, as far as a neck turns.
       let yaw = Math.atan2(shuttle.x - UMPIRE.x, shuttle.z) - umpireTurn;
       yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
       umpire.head.rotation.y = Math.max(-1.2, Math.min(1.2, yaw));
       // After a point the umpire holds an arm out towards the end that won it. Facing the court from this side, the
       // umpire's own +x is the hall's +z.
-      const out = signal ? swell(time - signal.at - 0.3, 2.2, 0.22, 0.35) : 0;
+      // The arm is down again when the pause after the point is over: by then the players may have changed ends.
+      const out = signal ? swell(time - signal.at - 0.2, POINT_PAUSE - 0.2, 0.2, 0.3) : 0;
       umpire.arms.forEach((arm, i) => {
         const mine = signal !== null && (i === 0 ? 1 : -1) === signal.end;
         const up = mine ? out : 0;
@@ -467,6 +469,8 @@ export function buildArena(scene: THREE.Scene, anisotropy: number): Stage {
     dispose() {
       stands.dispose();
       for (const o of owned) o.dispose();
+      // The light owns its shadow map.
+      key.dispose();
       scene.background = null;
       scene.fog = null;
       root.removeFromParent();

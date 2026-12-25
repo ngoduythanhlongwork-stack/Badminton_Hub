@@ -35,7 +35,7 @@ function fakeRenderer(aspect = 16 / 9) {
       camera = pose;
     },
     setFootstep: () => undefined,
-    stats: () => ({ calls: 0, triangles: 0, pixelRatio: 1, shadows: true }),
+    stats: () => ({ calls: 0, triangles: 0, geometries: 0, textures: 0, pixelRatio: 1, shadows: true }),
     aspect: () => aspect,
     resize: () => undefined,
     dispose: () => undefined,
