@@ -43,12 +43,12 @@ const ARMS_FRONT = -1.75;
 const DISMAY = 1.2;
 const SPORTING = 1.3;
 
-const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+export const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 /** Up from 0 to 1, held, and back down, over `seconds`. */
-const swell = (t: number, seconds: number, rise = 0.18, fall = 0.3): number =>
+export const swell = (t: number, seconds: number, rise = 0.18, fall = 0.3): number =>
   t <= 0 || t >= seconds ? 0 : Math.min(ease(t / rise), ease((seconds - t) / fall));
 /** How long the winner's backers keep it up. */
-const cheerSeconds = (r: Reaction): number => (r.final ? 4.6 : 1 + 1.8 * r.heat);
+export const cheerSeconds = (r: Reaction): number => (r.final ? 4.6 : 1 + 1.8 * r.heat);
 
 /**
  * Pupils in uniform watching the match: white shirt, blue trousers, red scarf. Each is three meshes (body, head,

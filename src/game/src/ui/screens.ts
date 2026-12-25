@@ -2,11 +2,13 @@ import type { Difficulty } from "../sim/ai";
 import type { Side } from "../sim/court";
 import type { Score } from "../sim/rules";
 import type { InputMode } from "../input";
+import type { Venue } from "../venue";
 import { guideTable } from "./hud";
-import { CHARACTERS, DIFFICULTY_TEXT, FORMAT_TEXT, TEXT, type CharacterId } from "./strings";
+import { CHARACTERS, DIFFICULTY_TEXT, FORMAT_TEXT, TEXT, VENUE_TEXT, type CharacterId } from "./strings";
 
 export interface Settings {
   character: CharacterId;
+  venue: Venue;
   difficulty: Difficulty;
   format: "quick" | "full";
 }
@@ -18,8 +20,8 @@ export interface ScreenContext {
   result: { score: Score; human: Side; names: Record<Side, string> } | null;
   on: {
     quickPlay: () => void;
-    /** A character was picked on the setup screen, before the match is entered. */
-    preview: (character: CharacterId) => void;
+    /** A character or a court was picked on the setup screen, before the match is entered. */
+    preview: (picked: { character: CharacterId; venue: Venue }) => void;
     enter: (s: Settings) => void;
     back: () => void;
     resume: () => void;
@@ -106,7 +108,18 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
         draft.character,
         (v) => {
           draft.character = v;
-          ctx.on.preview(v);
+          ctx.on.preview(draft);
+        },
+      ),
+      choice(
+        doc,
+        TEXT.venue,
+        "venue",
+        (Object.keys(VENUE_TEXT) as Venue[]).map((v) => ({ value: v, label: VENUE_TEXT[v].name, detail: VENUE_TEXT[v].detail })),
+        draft.venue,
+        (v) => {
+          draft.venue = v;
+          ctx.on.preview(draft);
         },
       ),
       choice(

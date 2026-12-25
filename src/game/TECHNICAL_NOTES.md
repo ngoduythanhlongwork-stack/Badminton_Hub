@@ -95,6 +95,30 @@ Sau mỗi điểm, `sim/reaction.ts` đọc trận đấu và cho ra một `Reac
 - Bên thua điểm: ôm đầu, cúi mặt 1,2 giây; nếu đó là cú ăn điểm sau loạt đánh hay (độ nóng từ 0,6) thì sau đó vỗ tay cho đối thủ.
 - Người chọn giảm chuyển động: tay vẫn giơ lên và hạ xuống, nhưng không nhún, không lắc.
 
+## Nhà thi đấu
+
+Sân thứ hai, chọn ở nhóm "Sân" trên màn hình chọn (`Settings.venue`, kiểu `Venue` trong `src/venue.ts`). Mô phỏng không đổi gì: sân chỉ quyết định cái được vẽ và cái được nghe. `render/scene/index.ts` dựng sân trường hoặc nhà thi đấu sau cùng một giao diện `Stage`; máy vẽ tháo sân cũ và dựng sân mới khi `View.venue` đổi (mất một hai khung hình, chỉ lúc đổi). Chọn sân trên màn hình chọn là thấy ngay sân đó sau menu, trước khi vào trận.
+
+Trong `render/scene/arena.ts`: thảm đấu xanh trên nền thảm sẫm hơn (ảnh vẽ bằng canvas), lưới trên cột mảnh, biển quanh sân và mặt trước khán đài chạy chữ "SÂN NHÀ OPEN · BADMINTON HUB" (giải đấu không có thật), bốn màn hình lớn ở góc, giàn đèn treo trên sân, bảng điểm đèn hai mặt cạnh sân (thay bảng phấn). Nhà tối, sân sáng: màu khán đài và áo khán giả được hạ xuống để mặt sân là thứ sáng nhất.
+
+**Trọng tài chính** ngồi ghế cao cạnh cột lưới, ngay giữa sân (z = 0). Đầu quay theo quả cầu; sau mỗi điểm, 0,3 giây sau khi cầu rơi, giơ ngang cánh tay về phía **đầu sân của người vừa thắng điểm** trong khoảng 2 giây (`Stage.react(r, end)`; đầu sân lấy lúc ghi điểm nên vẫn đúng sau khi đổi sân). Đối diện qua lưới là trọng tài giao cầu, bốn góc là bốn trọng tài biên; năm người này ngồi yên. Không ai ngồi sau vạch cuối sân, vì máy quay đứng ở đó. Trong nhà thi đấu không có tiếng còi: điểm được báo bằng tay trọng tài và tiếng khán đài.
+
+**Khán đài** (`render/scene/stands.ts`): bốn dãy quanh sân, khoảng 1.950 người, kín 93% chỗ, cứ 14 ghế có một lối đi. Mỗi người là thân, đầu và hai tay, vẽ bằng `InstancedMesh`: ba lưới cho mỗi dãy, tức 12 lệnh vẽ cho cả nhà. Dãy sau lưng máy quay không được vẽ (cắt theo khối cầu bao của từng dãy). Một nửa cổ vũ mỗi bên, chia ngẫu nhiên. Phản ứng lấy từ cùng một `Reaction` như sân trường:
+
+- Điểm nhỏ (độ nóng dưới 0,4): nửa nhà của người thắng điểm vỗ tay tại chỗ.
+- Từ 0,4: hai phần ba trong số họ đứng bật dậy giơ tay hoặc vẫy, phần còn lại vỗ tay; mỗi người trễ 0,05 đến 0,6 giây.
+- Cú ăn điểm sau loạt đánh hay (từ 0,6) và điểm kết trận: nửa nhà bên kia cũng vỗ tay.
+- Điểm kết trận: không ai chỉ vỗ tay, cả nửa nhà đứng dậy 5 giây.
+- Giữa hai điểm khán đài đứng yên và không tốn gì: ma trận chỉ được ghi lại trong lúc có phản ứng (tối đa 7,5 giây sau một điểm).
+
+Hai dãy cuối sân đặt lùi ra xa (từ 22,5 m) vì máy quay trên màn hình dọc lùi tới 20 m và cao tới 16 m; kiểm thử `tests/stands.test.ts` kiểm rằng với mọi tỉ lệ màn hình, máy quay không bao giờ nằm giữa khán giả.
+
+### Bốn nhân vật
+
+Thêm hai tay vợt chuyên nghiệp, mang tên **Lý Tông Vỹ** và **Lâm Đan** theo quyết định của chủ dự án (2026-12-25). Chỉ có **tên** là của người thật: thân hình, khuôn mặt, màu áo đều tự vẽ như hai nhân vật đầu, không mô phỏng người thật và cố ý tránh màu áo đội tuyển nào. Tên người thật trên sản phẩm quảng bá cần được chính người đó cho phép; việc này **chưa làm**, chủ dự án đã được báo. Tên nằm ở `CHARACTERS` trong `ui/strings.ts`, đổi một chỗ là xong.
+
+Bốn nhân vật chỉ khác nhau về hình (`render/character/looks.ts`), không khác chỉ số: mô phỏng không biết ai là ai. Hai nhân vật sân trường đấu với nhau, hai tay vợt chuyên nghiệp đấu với nhau (`FOE`); nhân vật nào cũng chơi được ở cả hai sân.
+
 ## Âm thanh
 
 Hai nguồn (`audio/sfx.ts`):
@@ -117,6 +141,23 @@ Mọi điểm đều có tiếng "ồ" tiếc nuối của bên thua: to khi là
 
 **Nhạc nền** là một bản piano 72 giây tự nối đầu đuôi, phát vòng suốt từ lúc tải xong. Sau các màn hình chọn nó ở mức 0,16; trong trận hạ xuống 0,065 (`sfx.setScene`) để nằm dưới tiếng vợt và tiếng reo. Nó không tính vào số tiếng của trận đấu. Nút tắt tiếng tắt tất cả, kể cả nhạc; chưa có nút tắt riêng nhạc.
 
+### Âm thanh nhà thi đấu
+
+Mỗi sân có bộ bản thu riêng (`SETS` trong `sfx.ts`). Bộ của nhà thi đấu (sáu tệp, 2,8 MB) chỉ được tải khi nhà thi đấu **lần đầu hiện ra** (chọn ở màn hình chọn là đủ), nên người chỉ chơi sân trường không tải nó; người đang tắt tiếng cũng không tải. `sfx.setVenue` đổi bộ:
+
+- **Nhạc**: một bản nhạc hành động 62 giây tự nối vòng thay bản piano. Bản cũ nhỏ dần rồi dừng, bản mới vào ngay; nếu bản mới chưa tải xong thì bản cũ phát tiếp tới lúc đó, không có khoảng lặng. Mức 0,135 sau menu và 0,08 trong trận, đo ra ngang với sân trường.
+- **Tiếng rì rầm** của khoảng một nghìn người, phát vòng suốt lúc nhà thi đấu đang hiện, nhỏ hơn sau menu. Đây là tiếng nền duy nhất tự kêu trong game, và chỉ có ở nhà thi đấu. Chủ dự án từng chê tiếng ve ở sân trường; tiếng này là bản thu người thật và nằm dưới nhạc, nhưng **chưa được nghe duyệt**. Tắt bằng cách đặt `MURMUR_LEVEL` về 0.
+- **Khán đài** sau mỗi điểm:
+
+| Điểm | Phát gì |
+|---|---|
+| lỗi của đối thủ | tiếng "ồ" của sân vận động (2,4 giây) + vỗ tay lịch sự 2,5–4,5 giây |
+| cú ăn điểm | cả nhà reo 3–7 giây, to dần theo độ nóng, + vỗ tay |
+| từ 0,75 (loạt đánh hay, điểm kết ván) | thêm một lớp khán đài sân vận động 5,5 giây ở dưới |
+| điểm kết trận | khán đài sân vận động 14 giây + cả nhà reo + vỗ tay |
+
+Không có tiếng còi trong nhà thi đấu. Đo như trên, trong nhà thi đấu: nền (nhạc + rì rầm) trung bình −29,6 dB sau menu và −30,9 dB trong trận; phản ứng từ −24,7 dB (giao cầu hỏng) lên −17,4 dB (loạt đánh hay) và −15,9 dB (điểm kết trận, 14 giây); đỉnh cao nhất −0,5 dB, không mẫu nào chạm trần. Cũng là số đo, không phải nghe thử: các bản thu đến từ bốn nơi khác nhau (nhà thi đấu trường học, nhà hát, hai sân vận động), ghép lại có liền thành một khán đài hay không thì phải nghe mới biết.
+
 Trước loa có một bộ hạn mức (`DynamicsCompressor`) để cú đập, còi và tiếng reo trùng nhau không bị vỡ tiếng. Khi trang bị ẩn (đổi tab, khóa màn hình), toàn bộ âm thanh dừng, kể cả nhạc, và không tiếng nào được xếp hàng chờ.
 
 Đo bằng cách thu lại đầu ra trong Chromium (2026-12-25, nhạc đang phát ở mức trong trận): nhạc trung bình −30 dB trong trận và −25 dB ở màn hình chọn (đo ở mức 0,10 và 0,26; sau đó chủ dự án nghe thấy hơi to nên đã hạ xuống 0,065 và 0,16, tức khoảng −34 dB và −29,5 dB theo tính toán, chưa đo lại); cú đập chuẩn đạt đỉnh −2 dB; tiếng reo trung bình từ −22,5 dB (giao cầu hỏng) lên −17,4 dB (loạt đánh hay) và −17,3 dB kéo dài 8 giây (điểm kết trận); trường hợp nặng nhất (đập + cầu rơi + còi + reo cùng lúc) đỉnh −1,9 dB, không mẫu nào chạm trần. **Đây là số đo, không phải nghe thử**: bản thu là tiếng người thật nên không còn "giả", nhưng nhạc có hợp không, tiếng reo có to quá hay lặp lại gây chán không thì phải người nghe mới biết. Chỉnh ở `MUSIC_LEVEL`, `CROWD_LEVEL` và các hệ số trong `crowd()`.
@@ -130,7 +171,14 @@ Trước loa có một bộ hạn mức (`DynamicsCompressor`) để cú đập,
 | 1920×1080, tỉ lệ điểm ảnh 1 | 16,8 ms | 16,8 ms | 337 | 91 nghìn |
 | 390×844, tỉ lệ điểm ảnh 2 | 16,7 ms | 16,8 ms | 314 | 81 nghìn |
 
-Tức là giữ được 60 khung hình mỗi giây, bị chặn bởi tần số màn hình. Số lệnh vẽ và tam giác tính cả lượt vẽ bóng. Phần lớn lệnh vẽ là hai nhân vật (mỗi khối hình một lưới, cộng viền). **Chưa đo trên điện thoại thật nào.** Nếu khung hình chậm kéo dài, game tự giảm số điểm ảnh, rồi tắt bóng mặt trời (`render/quality.ts`). Nếu giảm mà khung hình không nhanh hơn ít nhất 10% thì đó là màn hình tự chậm (điện thoại bật tiết kiệm pin chỉ vẽ 30 khung hình mỗi giây): game trả lại mức cũ và thôi không thử nữa.
+Nhà thi đấu, đo lại cùng cách ngày 2026-12-25 (sân trường đo lại cùng lượt cho kết quả như bảng trên):
+
+| Khung | Trung bình | 1 % khung chậm nhất | Lệnh vẽ | Tam giác |
+|---|---|---|---|---|
+| 1920×1080, tỉ lệ điểm ảnh 1 | 16,7 ms | 16,8 ms | 340 | 229 nghìn |
+| 390×844, tỉ lệ điểm ảnh 2 | 16,7 ms | 16,8 ms | 334 | 227 nghìn |
+
+Nhà thi đấu nhiều gấp hai rưỡi số tam giác của sân trường (khoảng 1.350 khán giả trong khung, mỗi người chừng 90 tam giác) nhưng số lệnh vẽ như nhau. Tức là giữ được 60 khung hình mỗi giây, bị chặn bởi tần số màn hình. Số lệnh vẽ và tam giác tính cả lượt vẽ bóng. Phần lớn lệnh vẽ là hai nhân vật (mỗi khối hình một lưới, cộng viền). **Chưa đo trên điện thoại thật nào.** Nếu khung hình chậm kéo dài, game tự giảm số điểm ảnh, rồi tắt bóng mặt trời (`render/quality.ts`). Nếu giảm mà khung hình không nhanh hơn ít nhất 10% thì đó là màn hình tự chậm (điện thoại bật tiết kiệm pin chỉ vẽ 30 khung hình mỗi giây): game trả lại mức cũ và thôi không thử nữa.
 
 ## Điều chỉnh cảm giác
 
@@ -147,6 +195,18 @@ Hai khóa `localStorage`, đều là tùy chọn, không phải điểm số: `s
 ## Khác với bản thiết kế
 
 Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo cung vung và chỉ tính chạm khi cung đó cắt đường cầu. Mã làm gọn hơn: tới thời điểm vợt đi qua, cầu nằm trong tầm với quanh "điểm đẹp" thì là chạm, và đường vung (`sim/swing.ts`) được dựng đi qua đúng điểm đó. Vì game vốn tự chọn cung vung đi qua quả cầu khi người chơi đứng trong tầm, hai cách cho cùng kết quả với người chơi; cách này ít chỗ sai hơn.
+
+## Giới hạn đã biết ở Đợt 2a (nhà thi đấu)
+
+- Tên hai tay vợt chuyên nghiệp là tên người thật, dùng theo quyết định của chủ dự án; chưa xin phép ai. Xem "Bốn nhân vật".
+- Âm thanh nhà thi đấu chưa ai nghe: nhạc có đủ "gay cấn" không, tiếng rì rầm có gây khó chịu không, chỗ nối vòng của nhạc và của tiếng rì rầm có nghe ra không. Hai bản dự phòng cho nhạc đã kiểm giấy phép CC0: Freesound 331878 (furbyguy, guitar synth, 48 giây) và 877282 (harrisonlace, trống dồn, 51 giây; dựng bằng một thư viện trống thương mại nên tôi không chọn).
+- Khán đài 229 nghìn tam giác chưa đo trên điện thoại thật. Nếu chậm: giảm `FULL`, số hàng trong `BANKS`, hoặc số cạnh của hình khán giả trong `stands.ts`.
+- Trên điện thoại cầm dọc, máy quay nhìn chúc xuống nên gần như không thấy khán đài trong trận; chỉ nghe thấy. Cầm ngang thì thấy.
+- Bốn nhân vật chỉ khác hình, không khác lối đánh. Hai tay vợt mới chưa có động tác riêng nào.
+- Khán giả giữa hai điểm ngồi yên hoàn toàn; đầu không quay theo cầu như học sinh ở sân trường.
+- Đoạn phim trên trang chủ vẫn là sân trường cũ.
+- Mỗi lần đổi sân trên màn hình chọn, sân cũ bị tháo và sân mới dựng lại (vài chục mili giây trên máy bàn; chưa đo trên điện thoại).
+- Hai bản nhạc đã giải mã chiếm khoảng 45 MB bộ nhớ nếu người chơi xem cả hai sân.
 
 ## Giới hạn đã biết ở Đợt 1b
 

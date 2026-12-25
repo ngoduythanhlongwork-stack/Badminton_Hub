@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { End, Side } from "../sim/court";
 import { reactionTo } from "../sim/reaction";
 import type { Vec3 } from "../sim/vec";
+import type { Venue } from "../venue";
 import { courtEnd, pressWouldConnect, shuttleAt, type World, type WorldEvent } from "../sim/world";
 import { createFollow, fitCamera, lifted, liftFor, stepFollow, type CameraPose } from "./camera";
 import { LOOKS, type CharacterId } from "./character/looks";
@@ -9,13 +10,15 @@ import { paint } from "./look";
 import { createAnimator, setMood, stepAnimator, type Animator } from "./character/pose";
 import { createCharacter, type Character } from "./character/rig";
 import { createQuality } from "./quality";
-import { buildStage } from "./scene";
+import { buildStage, type Stage } from "./scene";
 
 export interface View {
   /** The side the camera stands behind. */
   human: Side;
   /** Who plays on each side. */
   characters: Record<Side, CharacterId>;
+  /** Where the match is played; the schoolyard when not said. */
+  venue?: Venue;
   /** The visitor asked their system for less motion: nothing pulses. */
   reducedMotion?: boolean;
 }
@@ -78,7 +81,9 @@ export function createRenderer(mount: HTMLElement): Renderer {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
-  const stage = buildStage(scene, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  let venue: Venue = "yard";
+  let stage: Stage = buildStage(scene, anisotropy, venue);
 
   const actors: Partial<Record<Side, Actor>> = {};
   let drawn: { world: World; time: number } | null = null;
@@ -183,6 +188,14 @@ export function createRenderer(mount: HTMLElement): Renderer {
       return { x: (dir.x * 0.5 + 0.5) * mount.clientWidth, y: (0.5 - dir.y * 0.5) * mount.clientHeight };
     },
     render(w, _alpha, view) {
+      const wanted = view.venue ?? "yard";
+      if (wanted !== venue) {
+        // The match has moved: the old place is taken down and the new one put up. It costs a frame or two, once.
+        stage.dispose();
+        venue = wanted;
+        stage = buildStage(scene, anisotropy, venue);
+        stage.setShadows(quality.now().shadows);
+      }
       const end = courtEnd(w, view.human);
       const now = performance.now();
       const frame = lastFrame > 0 ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
@@ -312,7 +325,7 @@ export function createRenderer(mount: HTMLElement): Renderer {
     },
     onEvent(e, w) {
       if (e.type !== "point") return;
-      stage.react(reactionTo(w, e));
+      stage.react(reactionTo(w, e), courtEnd(w, e.to));
       for (const side of ["A", "B"] as const) {
         const a = actors[side];
         if (a) setMood(a.animator, side === e.to ? "won" : "lost", w.time);

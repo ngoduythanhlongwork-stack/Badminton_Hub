@@ -43,6 +43,13 @@
  *     When the player touches the screen
  *     Then the touch controls are back
  *
+ *   Scenario: A match in the tournament hall
+ *     Given the setup screen
+ *     When the player picks "Nhà thi đấu" and "Lý Tông Vỹ" and presses "Vào trận"
+ *     Then the hall is drawn, with far more to draw than the yard
+ *     And the two tournament players are on the board
+ *     And a serve can be struck and the browser console shows no error
+ *
  * The game keeps no state on a server and each test opens a fresh page, so there is nothing to undo.
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -50,6 +57,8 @@ import { expect, test, type Page } from "@playwright/test";
 interface Handle {
   screen: () => string;
   start: () => void;
+  settings: () => { venue: string; character: string };
+  stats: () => { calls: number; triangles: number } | null;
   world: () => {
     phase: string;
     shuttle: { state: string };
@@ -81,6 +90,11 @@ const enterMatch = async (page: Page) => {
   await expect.poll(() => page.evaluate(() => window.__sanNha.world()?.phase)).toBe("serve");
 };
 
+/** Strikes the serve the way the device in hand does it. */
+const serve = async (page: Page, project: string) => {
+  if (project === "phone") await page.getByRole("button", { name: "Phông" }).tap();
+  else await page.keyboard.press("KeyI");
+};
 const flying = (page: Page) => page.evaluate(() => window.__sanNha.world()?.shuttle.state);
 const playerX = (page: Page) => page.evaluate(() => window.__sanNha.world()!.players.A.pos.x);
 
@@ -95,6 +109,25 @@ test("the game opens and a match starts in two presses", async ({ page }) => {
   // A drawn court compresses far worse than a blank canvas.
   const picture = await page.locator("canvas.sn-canvas").screenshot();
   expect(picture.byteLength).toBeGreaterThan(15_000);
+  expect(errors).toEqual([]);
+});
+
+test("a match in the tournament hall: picked on the setup screen, drawn, and playable", async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await page.goto("/?debug=1&seed=7");
+  await page.getByRole("button", { name: "Đánh nhanh" }).click();
+  await page.getByRole("button", { name: "Vào trận" }).waitFor();
+  const yard = await page.evaluate(() => window.__sanNha.stats()?.triangles ?? 0);
+  await page.locator('input[name="venue"][value="arena"]').check();
+  await page.locator('input[name="character"][value="ly-tong-vy"]').check();
+  // The hall is put up behind the menu as soon as it is picked: a crowd is many more triangles than a yard.
+  await expect.poll(() => page.evaluate(() => window.__sanNha.stats()?.triangles ?? 0), { timeout: 20_000 }).toBeGreaterThan(yard + 20_000);
+  await page.getByRole("button", { name: "Vào trận" }).click();
+  await expect.poll(() => page.evaluate(() => window.__sanNha.world()?.phase)).toBe("serve");
+  expect(await page.evaluate(() => window.__sanNha.settings())).toMatchObject({ venue: "arena", character: "ly-tong-vy" });
+  await expect(page.locator(".sn-board-name")).toHaveText(["Lý Tông Vỹ", "Lâm Đan"]);
+  await serve(page, info.project.name);
+  await expect.poll(() => flying(page), { timeout: 20_000 }).toBe("flying");
   expect(errors).toEqual([]);
 });
 

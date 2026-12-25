@@ -1,6 +1,9 @@
 import * as THREE from "three";
+import type { End } from "../../sim/court";
 import type { Reaction } from "../../sim/reaction";
+import type { Venue } from "../../venue";
 import { hex, paint, PALETTE } from "../look";
+import { buildArena } from "./arena";
 import { buildCrowd } from "./crowd";
 import { createKit } from "./kit";
 import { buildSchool } from "./school";
@@ -8,10 +11,10 @@ import { buildTree } from "./tree";
 import { buildYard } from "./yard";
 
 export interface Stage {
-  /** Shows the score on the chalk board by the net. */
+  /** Shows the score beside the court: in chalk in the yard, in lights in the hall. */
   chalk: (a: number, b: number) => void;
-  /** A point was won: the pupils on the benches take it each in their own way. */
-  react: (r: Reaction) => void;
+  /** A point was won by the player standing at `end`: those watching take it each in their own way. */
+  react: (r: Reaction, end: End) => void;
   /**
    * `time` is wall-clock seconds, so the yard lives on while the match is paused. `still` stops all idle motion.
    * `tension` is 0 to 1: how far into a long rally the match is.
@@ -31,8 +34,13 @@ export const TREES: Array<{ x: number; z: number; size: number; seed: number }> 
   { x: 12.6, z: -6.5, size: 0.85, seed: 21 },
 ];
 
-/** Builds the schoolyard into `scene`: sky, light, ground, court, school block, trees, furniture and pupils. */
-export function buildStage(scene: THREE.Scene, anisotropy: number): Stage {
+/** Builds the place the match is played in into `scene`. */
+export function buildStage(scene: THREE.Scene, anisotropy: number, venue: Venue = "yard"): Stage {
+  return venue === "arena" ? buildArena(scene, anisotropy) : buildSchoolyard(scene, anisotropy);
+}
+
+/** The schoolyard: sky, light, ground, court, school block, trees, furniture and pupils. */
+function buildSchoolyard(scene: THREE.Scene, anisotropy: number): Stage {
   const root = new THREE.Group();
   scene.add(root);
 

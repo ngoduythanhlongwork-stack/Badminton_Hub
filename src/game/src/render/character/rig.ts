@@ -269,6 +269,20 @@ export function createCharacter(look: Look): Character {
     cap.rotation.x = -0.25;
     cap.scale.set(0.96, 1.04, 1);
     head.add(cap);
+    if (look.hairStyle === "swept") {
+      // Longer on top and pushed up off the forehead.
+      const quiff = new THREE.Mesh(keep(new THREE.SphereGeometry(r * 0.62, 12, 8)), hair);
+      quiff.position.set(0, r * 0.82, r * 0.34);
+      quiff.scale.set(1.25, 0.6, 1.05);
+      quiff.rotation.x = -0.35;
+      head.add(quiff);
+    }
+  }
+  if (look.headband !== undefined) {
+    const sweat = new THREE.Mesh(keep(new THREE.CylinderGeometry(r * 1.0, r * 1.0, r * 0.26, 18, 1, true)), mat(look.headband));
+    sweat.position.y = r * 0.5;
+    sweat.scale.set(0.96, 1, 1);
+    head.add(sweat);
   }
 
   // --- Racket: built along +y from the grip, the head's centre `racket` metres up.

@@ -1,12 +1,31 @@
 import type { Difficulty } from "../sim/ai";
 import type { Grade } from "../sim/player";
 import type { PointReason } from "../sim/world";
+import type { Venue } from "../venue";
 
-export type CharacterId = "ti-lua" | "anh-hai";
+export type CharacterId = "ti-lua" | "anh-hai" | "ly-tong-vy" | "lam-dan";
 
 export const CHARACTERS: Record<CharacterId, { name: string; blurb: string; color: string }> = {
   "ti-lua": { name: "Tí Lửa", blurb: "Nhỏ con, nhanh chân, thích đập cầu.", color: "#e4572e" },
   "anh-hai": { name: "Anh Hai", blurb: "Điềm tĩnh, chắc tay, đánh đâu ra đó.", color: "#2c4f9e" },
+  // The two tournament players carry the names of two real players, by the owner's decision (2026-12-25). Only the
+  // names: how they look is made up (render/character/looks.ts) and is nobody's likeness. Whether the names may be
+  // used is the owner's to clear with the players before the game is shown to the public.
+  "ly-tong-vy": { name: "Lý Tông Vỹ", blurb: "Tuyển thủ. Cứu mọi cầu, phản công như chớp.", color: "#13a89e" },
+  "lam-dan": { name: "Lâm Đan", blurb: "Tuyển thủ. Lì đòn, cú đập như sấm.", color: "#6a2c91" },
+};
+
+/** Who stands across the net from each character: the yard's two play each other, and so do the two tournament players. */
+export const FOE: Record<CharacterId, CharacterId> = {
+  "ti-lua": "anh-hai",
+  "anh-hai": "ti-lua",
+  "ly-tong-vy": "lam-dan",
+  "lam-dan": "ly-tong-vy",
+};
+
+export const VENUE_TEXT: Record<Venue, { name: string; detail: string }> = {
+  yard: { name: "Sân trường", detail: "Nền xi măng dưới tán phượng." },
+  arena: { name: "Nhà thi đấu", detail: "Thảm đấu, trọng tài, khán đài kín chỗ." },
 };
 
 export const GRADE_TEXT: Record<Grade, string> = {
@@ -40,6 +59,7 @@ export const TEXT = {
   enter: "Vào trận",
   back: "Quay lại",
   character: "Nhân vật",
+  venue: "Sân",
   difficulty: "Đối thủ",
   format: "Trận",
   paused: "Tạm dừng",
@@ -51,7 +71,7 @@ export const TEXT = {
   won: "Bạn thắng!",
   lost: "Bạn thua",
   rematch: "Đánh lại",
-  change: "Đổi nhân vật",
+  change: "Đổi nhân vật, đổi sân",
   realMatch: "Muốn đánh thật? Tìm kèo trên Badminton Hub",
   game: "Game",
   pointTo: "Điểm cho",

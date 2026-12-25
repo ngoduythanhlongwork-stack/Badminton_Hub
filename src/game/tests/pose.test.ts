@@ -10,7 +10,7 @@ import { racketHeadAt } from "../src/sim/swing";
 import { dist, type Vec3 } from "../src/sim/vec";
 import { courtEnd, createWorld, stepWorld, swingWouldReach, type World } from "../src/sim/world";
 
-const BUILDS = [LOOKS["ti-lua"].build, LOOKS["anh-hai"].build];
+const BUILDS = Object.values(LOOKS).map((look) => look.build);
 const idle = { A: NO_INPUT, B: NO_INPUT };
 const press = (action: Action): PlayerInput => ({ right: 0, forward: 0, action });
 const move = (right: number, forward: number): PlayerInput => ({ right, forward, action: null });

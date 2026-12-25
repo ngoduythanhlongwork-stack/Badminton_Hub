@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGame } from "../src/app/game";
-import type { Renderer } from "../src/render";
+import type { Renderer, View } from "../src/render";
 import type { CameraPose } from "../src/render/camera";
 import { CROWN_RADIUS, TREES } from "../src/render/scene";
 
@@ -24,11 +24,11 @@ const playOut = (limitSeconds = 1200) => {
 
 /** Stands in for the 3D picture: draws nothing, and remembers the match time and the camera of every frame. */
 function fakeRenderer(aspect = 16 / 9) {
-  const frames: { time: number; camera: CameraPose | null }[] = [];
+  const frames: { time: number; camera: CameraPose | null; view: View }[] = [];
   let camera: CameraPose | null = null;
   const renderer: Renderer = {
     canvas: document.createElement("canvas"),
-    render: (w) => void frames.push({ time: w.time, camera }),
+    render: (w, _alpha, view) => void frames.push({ time: w.time, camera, view }),
     onEvent: () => undefined,
     screenPoint: () => ({ x: 0, y: 0 }),
     setCamera: (pose) => {
@@ -63,7 +63,7 @@ describe("game flow", () => {
     click("Vào trận");
     expect(game.screen()).toBe("match");
     expect(game.world()?.phase).toBe("serve");
-    expect(game.settings()).toEqual({ character: "ti-lua", difficulty: "easy", format: "quick" });
+    expect(game.settings()).toEqual({ character: "ti-lua", venue: "yard", difficulty: "easy", format: "quick" });
   });
 
   it("uses what was picked on the setup screen", () => {
@@ -73,10 +73,60 @@ describe("game flow", () => {
     (root.querySelector('input[name="difficulty"][value="normal"]') as HTMLInputElement).click();
     (root.querySelector('input[name="format"][value="full"]') as HTMLInputElement).click();
     click("Vào trận");
-    expect(game.settings()).toEqual({ character: "anh-hai", difficulty: "normal", format: "full" });
+    expect(game.settings()).toEqual({ character: "anh-hai", venue: "yard", difficulty: "normal", format: "full" });
     expect(game.world()?.score.format.id).toBe("full");
     const names = [...root.querySelectorAll(".sn-board-name")].map((n) => n.textContent);
     expect(names).toEqual(["Anh Hai", "Tí Lửa"]);
+  });
+
+  it("plays in the hall when the hall is picked, and shows it behind the menu before the match is entered", () => {
+    const { renderer, frames } = fakeRenderer();
+    make({ makeRenderer: () => renderer });
+    click("Đánh nhanh");
+    game.advance(1 / 60);
+    expect(frames.at(-1)!.view.venue).toBe("yard");
+    (root.querySelector('input[name="venue"][value="arena"]') as HTMLInputElement).click();
+    game.advance(1 / 60);
+    // Still on the setup screen: the visitor sees what they are choosing.
+    expect(game.screen()).toBe("setup");
+    expect(frames.at(-1)!.view.venue).toBe("arena");
+    click("Vào trận");
+    game.advance(1 / 60);
+    expect(game.settings().venue).toBe("arena");
+    expect(frames.at(-1)!.view.venue).toBe("arena");
+  });
+
+  it("forgets a court that was only looked at", () => {
+    const { renderer, frames } = fakeRenderer();
+    make({ makeRenderer: () => renderer });
+    click("Đánh nhanh");
+    (root.querySelector('input[name="venue"][value="arena"]') as HTMLInputElement).click();
+    click("Quay lại");
+    game.advance(1 / 60);
+    expect(game.settings().venue).toBe("yard");
+    expect(frames.at(-1)!.view.venue).toBe("yard");
+  });
+
+  it("puts the two tournament players across the net from each other, on either court", () => {
+    make();
+    click("Đánh nhanh");
+    (root.querySelector('input[name="character"][value="lam-dan"]') as HTMLInputElement).click();
+    click("Vào trận");
+    expect(game.settings().venue).toBe("yard");
+    expect([...root.querySelectorAll(".sn-board-name")].map((n) => n.textContent)).toEqual(["Lâm Đan", "Lý Tông Vỹ"]);
+    // The same pairing the other way round.
+    game.start({ character: "ly-tong-vy", venue: "arena" });
+    expect([...root.querySelectorAll(".sn-board-name")].map((n) => n.textContent)).toEqual(["Lý Tông Vỹ", "Lâm Đan"]);
+  });
+
+  it("offers four characters and two courts, each with a line about it", () => {
+    make();
+    click("Đánh nhanh");
+    for (const [name, count] of [["character", 4], ["venue", 2]] as const) {
+      const options = [...root.querySelectorAll(`input[name="${name}"]`)];
+      expect(options).toHaveLength(count);
+      for (const o of options) expect(o.parentElement!.querySelector("small")!.textContent!.length).toBeGreaterThan(10);
+    }
   });
 
   it("plays a whole match to the result screen and names the winner", () => {
