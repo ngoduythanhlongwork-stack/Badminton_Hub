@@ -448,14 +448,33 @@ body {
   display: none;
 }
 
-.sn-overlay[data-screen="title"],
-.sn-overlay[data-screen="setup"],
+/* Behind the title and the setup menu a match is being played: the yard shows through, darkened enough to read on. */
+.sn-overlay[data-screen="title"] {
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgb(15 26 22 / 0.78), rgb(15 26 22 / 0.3));
+}
+
+.sn-overlay[data-screen="setup"] {
+  background: rgb(15 26 22 / 0.5);
+}
+
+/* The winner stands beside the score: to its right on a wide screen, above it on a tall one. */
+.sn-overlay[data-screen="result"] {
+  place-items: center start;
+  padding-left: max(16px, 7vw);
+  background: linear-gradient(90deg, rgb(15 26 22 / 0.72), rgb(15 26 22 / 0.12) 62%);
+}
+
+@media (max-aspect-ratio: 1 / 1) {
+  .sn-overlay[data-screen="result"] {
+    place-items: end center;
+    padding-left: max(16px, env(safe-area-inset-left));
+    background: linear-gradient(0deg, rgb(15 26 22 / 0.78), rgb(15 26 22 / 0.1) 60%);
+  }
+}
+
+/* No 3D: nothing shows through, so the menu gets a ground of its own. */
 .sn-overlay[data-screen="unsupported"] {
-  /* Court lines on the ground, seen from above. */
-  background:
-    linear-gradient(var(--sn-paper), var(--sn-paper)) center / 100% 3px no-repeat,
-    linear-gradient(90deg, transparent calc(50% - 1.5px), rgb(244 236 214 / 0.28) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
-    var(--sn-ink);
+  background: var(--sn-ink);
 }
 
 .sn-panel {
@@ -480,10 +499,15 @@ body {
 .sn-panel-title {
   width: min(100%, 720px);
   padding-block: 28px;
-  background: var(--sn-ink);
+  background: transparent;
   color: var(--sn-paper);
   border: 0;
   text-align: center;
+  text-shadow: 0 2px 0 var(--sn-ink-deep), 0 0 18px rgb(15 26 22 / 0.8);
+}
+
+.sn-panel-title .sn-btn {
+  text-shadow: none;
 }
 
 .sn-logo {
@@ -500,12 +524,6 @@ body {
   margin: 14px auto 26px;
   max-width: 30ch;
   font-size: clamp(16px, 2.6vw, 20px);
-}
-
-.sn-note {
-  margin: 20px 0 0;
-  font-size: 14px;
-  color: rgb(244 236 214 / 0.8);
 }
 
 .sn-heading {

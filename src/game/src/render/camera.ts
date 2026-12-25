@@ -108,3 +108,49 @@ export function fitCamera(aspect: number, end: End): CameraPose {
   }
   return at(45, 0);
 }
+
+/** How far the camera has tipped back to keep a high shuttle in view: 0 is the fitted pose, 1 the most it gives. */
+export interface Follow {
+  lift: number;
+  vel: number;
+}
+export const createFollow = (): Follow => ({ lift: 0, vel: 0 });
+
+/** At full lift the camera looks this much higher and has drawn back this far along its own line of sight. */
+const TILT = (10 * Math.PI) / 180;
+const BACK = 6;
+/** A followed point is kept this far below the top of the screen, as a fraction of its height. */
+export const FOLLOW_MARGIN = 0.08;
+
+/** The fitted pose tipped back by `lift`: it looks higher and stands further away, so the near baseline stays in. */
+export function lifted(base: CameraPose, lift: number): CameraPose {
+  const f = norm({ x: base.target.x - base.position.x, y: base.target.y - base.position.y, z: base.target.z - base.position.z });
+  const flat = Math.hypot(f.x, f.z) || 1;
+  const pitch = Math.atan2(-f.y, flat) - TILT * lift;
+  const g = { x: (f.x / flat) * Math.cos(pitch), y: -Math.sin(pitch), z: (f.z / flat) * Math.cos(pitch) };
+  const position = { x: base.position.x - f.x * BACK * lift, y: base.position.y - f.y * BACK * lift, z: base.position.z - f.z * BACK * lift };
+  return { position, target: { x: position.x + g.x, y: position.y + g.y, z: position.z + g.z }, fovDeg: base.fovDeg };
+}
+
+/** The least lift that brings every point in `points` under the top margin; 1 if even that is not enough. */
+export function liftFor(base: CameraPose, aspect: number, points: Vec3[]): number {
+  const top = 1 - 2 * FOLLOW_MARGIN;
+  for (let lift = 0; lift < 1; lift += 0.05) {
+    const pose = lifted(base, lift);
+    if (points.every((p) => (project(pose, aspect, p)?.y ?? 2) <= top)) return lift;
+  }
+  return 1;
+}
+
+/** Moves the lift towards what is wanted without overshoot or a jump: a critically damped spring. */
+export function stepFollow(f: Follow, want: number, dt: number): void {
+  const omega = 7;
+  const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+  const h = dt / steps;
+  for (let i = 0; i < steps; i += 1) {
+    const accel = omega * omega * (want - f.lift) - 2 * omega * f.vel;
+    f.vel += accel * h;
+    f.lift += f.vel * h;
+  }
+  f.lift = Math.min(1, Math.max(0, f.lift));
+}

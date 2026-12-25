@@ -105,9 +105,10 @@ test("playing with a keyboard: serve with I, move with D", async ({ page }, info
   await expect.poll(() => flying(page)).toBe("flying");
   const before = await playerX(page);
   await page.keyboard.down("KeyD");
-  await page.waitForTimeout(500);
+  // Judged by where the player gets to, not by the clock: the software renderer these checks run on is slow, and
+  // a slow frame slows the match down instead of skipping ahead.
+  await expect.poll(() => playerX(page), { timeout: 20_000 }).toBeGreaterThan(before + 0.5);
   await page.keyboard.up("KeyD");
-  expect(await playerX(page)).toBeGreaterThan(before + 0.5);
   expect(await page.evaluate(() => window.__sanNha.events().some((e) => e.type === "hit" && e.side === "A"))).toBe(true);
 });
 

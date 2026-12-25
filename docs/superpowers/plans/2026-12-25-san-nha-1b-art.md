@@ -121,6 +121,27 @@
 - [ ] Step 3: update `README.md`, `controls.md`, `licences.txt`, `TECHNICAL_NOTES.md`; add an Outcome section to this plan.
 - [ ] Step 4: one fresh reviewer over the 1b commits; address findings; commit.
 
+## Outcome (2026-12-25)
+
+Built natively in one session, in this order: Task 1, the pose and gait half of Task 4, Task 7, then the rig, Tasks 3, 2, 6 and 5 together. Checks at the end: `eslint` clean, `tsc` clean, 188 unit tests in 17 files, 10 browser checks (6 skipped by design: keyboard checks on the phone project and touch checks on the desktop one).
+
+Where the code differs from the tasks above:
+
+- **Pose.** A `Pose` is a set of joint positions in world space, not joint angles, and the rig hangs separate shapes between joints instead of skinning a mesh. `strokeProgress` replaced the planned `strokePhase`. The swing-continuity bound is 0.4 m per step, not 0.25 m: a real racket head moves faster than that.
+- **Faces.** Four expressions (neutral, effort, joy, down), not three.
+- **Draw calls.** 337 in a match at 1080p against the 150 set above; triangles 91 k against 120 k. The static yard is one call; nearly all the rest is the two characters, drawn one shape per mesh plus outline, twice because of the shadow pass. Measured at a steady 60 fps on integrated graphics (figures in `src/game/TECHNICAL_NOTES.md`), so they were left unmerged. The constraint as written was not met.
+- **Camera follow.** Tips back by up to 10° and draws back by up to 6 m on a critically damped spring; the planned 0.6 m/s limit was dropped because it could not keep up with a clear.
+- **Leaf shadow.** Painted into the ground texture, not scrolling.
+- **Crowd.** Nine pupils built from their own three-mesh figure, not from the player rig.
+- **Screens.** Title and setup show a computer-against-computer match behind the menu instead of a warm-up loop. The pause menu had its buttons already; it gained the focus trap. Impeccable `critique` and `audit` (Task 6 step 5) were **not run**.
+- **Sound.** No distant voices in the ambience. Levels were set by reasoning; nobody has listened to it.
+- **Stroke timing.** Wind-ups now run to a whole simulation step (`windupFor`). The cue test caught the press-now ring promising a hit one step too early for drop and smash once the serve position moved.
+- **Serve.** The held shuttle moved to in front of the body so the free hand can hold it.
+
+Review Focus: 1 and 2 are covered by `tests/pose.test.ts`; 3 was checked by eye in `8-other-end.png` from the screenshot run; 4 is covered only in that poses come from match time, no low-frame-rate run was made; 5 was covered for signed-out by `src/web/e2e/game.spec.ts` and `proxy.test.ts`, the signed-in and stale-cookie cases by the proxy unit tests only.
+
+Not done from Task 8: a fresh review of the 1b commits is recorded separately below if it has run.
+
 ## Not in this plan
 
 Stamina, sprint, jump smash, backhand key, gamepad, key remapping, Hard AI, graphics levels, music, QA and performance reports, blind play-tests: Đợt 2. The landing-page section and its video: Đợt 3.

@@ -18,6 +18,8 @@ export interface ScreenContext {
   result: { score: Score; human: Side; names: Record<Side, string> } | null;
   on: {
     quickPlay: () => void;
+    /** A character was picked on the setup screen, before the match is entered. */
+    preview: (character: CharacterId) => void;
     enter: (s: Settings) => void;
     back: () => void;
     resume: () => void;
@@ -83,7 +85,7 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
     panel.classList.add("sn-panel-title");
     panel.append(h(doc, "h1", "sn-logo", TEXT.title), h(doc, "p", "sn-tagline", TEXT.tagline));
     focus = button(doc, TEXT.quickPlay, ctx.on.quickPlay, true);
-    panel.append(focus, h(doc, "p", "sn-note", TEXT.preview));
+    panel.append(focus);
   }
 
   if (name === "setup") {
@@ -96,7 +98,10 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
         "character",
         (Object.keys(CHARACTERS) as CharacterId[]).map((id) => ({ value: id, label: CHARACTERS[id].name, detail: CHARACTERS[id].blurb })),
         draft.character,
-        (v) => (draft.character = v),
+        (v) => {
+          draft.character = v;
+          ctx.on.preview(v);
+        },
       ),
       choice(
         doc,
@@ -164,4 +169,20 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
 
   host.append(panel);
   focus?.focus({ preventScroll: true });
+  // Tab stays inside the open menu: behind it is a match that must not be given the focus.
+  host.onkeydown = (e) => {
+    if (e.key !== "Tab") return;
+    const stops = Array.from(panel.querySelectorAll<HTMLElement>("button, a[href], input, summary")).filter((el) => !el.hasAttribute("disabled"));
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (!first || !last) return;
+    const at = doc.activeElement;
+    if (e.shiftKey && (at === first || !panel.contains(at))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (at === last || !panel.contains(at))) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 }

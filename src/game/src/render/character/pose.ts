@@ -59,11 +59,13 @@ export interface Animator {
   gait: Gait;
   /** Smoothed lean of the trunk, as a floor vector. */
   lean: { x: number; z: number };
+  /** Smoothed turn of the shoulders about the spine, in radians; negative brings the free shoulder forward. */
+  twist: number;
   mood: Mood;
   moodSince: number;
 }
 
-export const createAnimator = (build: Build): Animator => ({ build, gait: createGait(), lean: { x: 0, z: 0 }, mood: "play", moodSince: 0 });
+export const createAnimator = (build: Build): Animator => ({ build, gait: createGait(), lean: { x: 0, z: 0 }, twist: 0, mood: "play", moodSince: 0 });
 
 export function setMood(a: Animator, mood: Mood, now: number): void {
   if (a.mood === mood) return;
@@ -136,7 +138,12 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
 
   // Wind the shoulders back, then through the shot.
   const handSide = s ? (s.hand === "fore" ? 1 : -1) : 0;
-  const twist = s ? handSide * (now < s.hitAt ? -0.55 * Math.sin(Math.PI * Math.min(1, progress.windup / 0.9)) : 0.45 * (1 - progress.recover)) : 0;
+  // Before a serve the shuttle is in the server's free hand, and the server stands side-on behind it.
+  const holding = w.shuttle.state === "held" && w.players[w.score.server] === p;
+  const wantTwist = holding ? -0.5 : s ? handSide * (now < s.hitAt ? -0.55 * Math.sin(Math.PI * Math.min(1, progress.windup / 0.9)) : 0.45 * (1 - progress.recover)) : 0;
+  // Followed quickly, not jumped to: the shoulders come through the shot over a few frames.
+  a.twist = dt > 0 ? lerp(a.twist, wantTwist, 1 - Math.exp(-dt * 30)) : holding ? wantTwist : a.twist;
+  const twist = a.twist;
   const shoulderLine: Vec3 = {
     x: right.x * Math.cos(twist) + forward.x * Math.sin(twist),
     y: 0,
@@ -225,6 +232,8 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
     free = lerp3(free, fist, smooth(since / 0.25));
   }
   if (celebrating && a.mood === "lost") free = lerp3(free, along(shoulder.L, shoulderLine, -0.06, -armLen * 0.95, forward, 0.1), smooth(since / 0.3));
+  // Held by the feathers.
+  if (holding) free = { x: w.shuttle.pos.x, y: w.shuttle.pos.y + 0.06, z: w.shuttle.pos.z };
   const armL = solveLimb(shoulder.L, free, b.upperArm, b.forearm, {
     x: -shoulderLine.x * 0.8 - forward.x * 0.5,
     y: -0.6,
@@ -250,7 +259,8 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   }
 
   const face: Face = celebrating ? (a.mood === "won" ? "joy" : "down") : s && commit > 0.3 ? "effort" : "neutral";
-  const look = celebrating && a.mood === "lost" ? along(head, right, 0, -1, forward, 0.6) : w.shuttle.pos;
+  // Eyes on the shuttle, except when it is in the player's own hand: then on the other end of the court.
+  const look = celebrating && a.mood === "lost" ? along(head, right, 0, -1, forward, 0.6) : holding ? along(head, right, 0, -0.4, forward, 6) : w.shuttle.pos;
   return {
     pelvis,
     chest,

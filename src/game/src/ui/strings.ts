@@ -34,7 +34,6 @@ export const FORMAT_TEXT = {
 export const TEXT = {
   title: "SÂN NHÀ",
   tagline: "Một cây vợt, một khoảng sân, một trận không nhường.",
-  preview: "Bản thử: hình khối tạm, chưa có nhân vật và sân trường.",
   quickPlay: "Đánh nhanh",
   enter: "Vào trận",
   back: "Quay lại",

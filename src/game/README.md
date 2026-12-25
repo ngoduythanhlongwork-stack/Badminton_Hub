@@ -2,7 +2,9 @@
 
 Game cầu lông chạy trên trình duyệt, mang không khí sân phong trào Việt Nam. Đây là một gói tách riêng (ADR-024): không đăng nhập, không gọi API, không lưu gì lên máy chủ (D-30).
 
-Trạng thái: **Đợt 1a, bản thô chơi được.** Luật, vật lý cầu, di chuyển, chạm vợt, máy đối thủ, bàn phím và cảm ứng đã chạy. Người và sân còn là hình khối tạm; sân trường, hai nhân vật, chuyển động và âm thanh đầy đủ thuộc Đợt 1b. Thiết kế: `docs/superpowers/specs/2026-12-25-san-nha-game-design.md`.
+Trạng thái: **Đợt 1b, một lát cắt hoàn chỉnh.** Một sân (sân trường), hai nhân vật (Tí Lửa, Anh Hai), đánh đơn với máy ở hai mức, bàn phím và cảm ứng, âm thanh tổng hợp. Chưa có: các sân và nhân vật khác, đánh đôi, cú đặc biệt, phát lại, bình luận. Thiết kế: `docs/superpowers/specs/2026-12-25-san-nha-game-design.md`.
+
+Trong ứng dụng web, game được phục vụ ở `/san-nha` (xem `src/web/README.md`).
 
 ## Chạy
 
@@ -35,7 +37,15 @@ npm run e2e        # trình duyệt thật: khung máy tính và khung điện t
 
 `npm run e2e` cần Chromium của Playwright: `npx playwright install --only-shell chromium`.
 
-Ảnh chụp các màn để xem bằng mắt: `npx playwright test shots`, kết quả ở `test-results/shots/`.
+Ba lượt chạy để xem và đo, không tính đạt hay trượt, chỉ chạy khi gọi đúng tên:
+
+| Lệnh | Cho ra |
+|---|---|
+| `npx playwright test shots --workers=1` | Ảnh các màn hình, ở `test-results/shots/` |
+| `npx playwright test closeups` | Ảnh cận cảnh hai nhân vật ở từng thời điểm của cú đánh, ở `test-results/closeups/` |
+| `npx playwright test perf --workers=1` | Thời gian mỗi khung hình trên card đồ họa của máy đang chạy, in ra màn hình |
+
+Các kiểm tra trình duyệt vẽ bằng phần mềm (không cần card đồ họa), nên chậm hơn máy thật nhiều lần; vì thế chỉ chạy hai trình duyệt cùng lúc.
 
 ## Tham số địa chỉ (để kiểm thử và quay hình)
 
@@ -45,5 +55,6 @@ npm run e2e        # trình duyệt thật: khung máy tính và khung điện t
 | `?speed=8` | Thời gian mô phỏng nhanh gấp 8 |
 | `?seed=7` | Trận lặp lại y hệt |
 | `?debug=1` | Gắn `window.__sanNha` để đọc trạng thái |
+| `?hold=1` | Đồng hồ đứng yên, chờ `__sanNha.advance(giây)`: để chụp đúng một thời điểm |
 
 Cách điều khiển: xem `controls.md`. Kiến trúc và các quyết định: `TECHNICAL_NOTES.md`. Giấy phép: `licences.txt`.

@@ -42,6 +42,11 @@ export interface World {
 
 /** Seconds between the button and the racket coming through. */
 export const WINDUP: Record<Action, number> = { clear: 0.15, drop: 0.13, smash: 0.19, drive: 0.1 };
+/**
+ * A wind-up as the match plays it: the racket comes through on a step, so a length that is not a whole number of
+ * steps runs to the next one. The stroke, the cue and the drawn swing all use this, so they agree to the step.
+ */
+export const windupFor = (seconds: number): number => Math.ceil(seconds / DT - 1e-6) * DT;
 export const SERVE_WINDUP = 0.35;
 const MISS_RECOVERY = 0.3;
 const POINT_PAUSE = 1.6;
@@ -66,7 +71,7 @@ export function swingWouldReach(w: World, side: Side, action: Action, dt: number
   const p = w.players[side];
   if (w.phase !== "rally" || !w.flight || w.shuttle.state !== "flying" || w.lastHitter === side || p.stroke) return false;
   const end = courtEnd(w, side);
-  const meet = shuttleAt(w, w.time + dt + WINDUP[action]);
+  const meet = shuttleAt(w, w.time + dt + windupFor(WINDUP[action]));
   if (meet.z * end <= 0 || meet.y > MAX_CONTACT_HEIGHT || meet.y < 0.05) return false;
   const family = familyFor(meet.y);
   return dist(meet, idealPoint(p.pos, end, family, handFor(p.pos, end, meet))) <= REACH[family];
@@ -115,7 +120,8 @@ function setUpServe(w: World): void {
   }
   const s = w.players[server];
   const end = courtEnd(w, server);
-  w.shuttle = newShuttle({ x: s.pos.x + 0.3 * end, y: 1.1, z: s.pos.z - 0.45 * end });
+  // In front of the body, where the free hand can hold it.
+  w.shuttle = newShuttle({ x: s.pos.x + 0.1 * end, y: 1.05, z: s.pos.z - 0.4 * end });
   w.lastHitter = null;
   w.rallyHits = 0;
   w.flight = null;
@@ -153,7 +159,7 @@ function startStroke(w: World, side: Side, action: Action, input: PlayerInput, e
   const p = w.players[side];
   const end = courtEnd(w, side);
   const serve = w.phase === "serve";
-  const hitAt = w.time + (serve ? SERVE_WINDUP : WINDUP[action]);
+  const hitAt = w.time + windupFor(serve ? SERVE_WINDUP : WINDUP[action]);
   const meet = serve ? w.shuttle.pos : shuttleAt(w, hitAt);
   const stroke: Stroke = {
     action,

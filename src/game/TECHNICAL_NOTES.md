@@ -8,7 +8,7 @@ Quyết định nền: ADR-024 (`docs/ARCHITECTURE_DECISIONS.md`) và D-30 (`doc
 |---|---|---|
 | `src/sim` | Sân, quả cầu, luật, di chuyển, chạm vợt, trận đấu, máy | Chỉ TypeScript thuần. ESLint cấm `three`, `window`, `document` ở đây |
 | `src/input` | Bàn phím và cảm ứng → `PlayerInput` | DOM |
-| `src/render` | Vẽ một `World` bằng Three.js | `sim`, `three` |
+| `src/render` | Vẽ một `World` bằng Three.js: `index.ts` (ghép), `camera.ts`, `character/` (dáng và hình nhân vật), `scene/` (sân trường) | `sim`, `three` |
 | `src/ui` | Bảng điểm, màn hình, câu chữ | DOM |
 | `src/audio` | Âm thanh tổng hợp bằng Web Audio | Web Audio |
 | `src/app` | Vòng lặp bước cố định và ghép mọi thứ lại | tất cả |
@@ -44,6 +44,40 @@ Vợt gặp cầu ở đúng chỗ cầu đang ở, và hình vẽ đặt đầu
 
 Máy chỉ đọc một cú đánh sau độ trễ phản xạ, đoán điểm rơi có sai số (sai số nhỏ dần khi cầu tới gần), chọn điểm đón sớm nhất nó chạy kịp, và bấm nút với sai số thời gian. Dễ và Vừa khác nhau ở sáu con số trong `AI` (`sim/ai.ts`).
 
+## Nhân vật và chuyển động
+
+Không có tệp mô hình hay tệp chuyển động nào. Mỗi khung hình, `character/pose.ts` tính vị trí từng khớp (toán thuần, có kiểm thử), rồi `character/rig.ts` đặt các khối hình vào giữa các khớp đó.
+
+- **Vợt đi trước, người theo sau.** Đầu vợt lấy từ `sim/swing.ts`, cũng là đường mà mô phỏng dùng để xét chạm cầu, nên vợt vẽ ra luôn ở đúng chỗ quả cầu lúc chạm. Tay không với tới thì cả người dịch đúng phần còn thiếu: bước dài, khuỵu gối hoặc bật nhảy.
+- **Chân không trượt.** `character/gait.ts` giữ bàn chân đã đặt xuống ở nguyên chỗ cho tới khi nhấc lên; chân nhấc khi tụt lại sau thân, và đáp xuống phía trước. Mỗi lần chân chạm đất là một tiếng bước chân.
+- **Đồng hồ của nhân vật là đồng hồ trận đấu**, nên tạm dừng thì đứng yên, chạy nhanh thì theo kịp.
+- Lúc cú đập "Chuẩn!" chạm cầu, trận đấu đứng lại 50 ms (`HIT_STOP` trong `app/game.ts`); tắt khi người dùng chọn giảm chuyển động.
+
+Thời gian vung vợt được làm tròn lên cho khớp bước mô phỏng (`windupFor`), để vòng báo "bấm ngay", cú đánh và hình vẽ cùng tính một thời điểm.
+
+## Sân trường
+
+Dựng hoàn toàn bằng mã trong `render/scene/`. Mọi vật đứng yên (dãy lớp, tường rào, ghế đá, xe đạp, thân cây) được gộp thành **một** lưới, màu nằm ở đỉnh (`scene/kit.ts`), nên cả sân chỉ tốn một lệnh vẽ. Nền bê tông, mặt sân sơn, băng rôn và bảng tên là ảnh vẽ bằng canvas lúc mở game. Tán cây, lá cờ và học sinh là lưới riêng vì chúng cử động. Một nguồn sáng mặt trời với một bản đồ bóng 1024.
+
+Máy quay đứng sau người chơi và tự lùi, ngửa lên khi cầu sắp bay khỏi mép trên (`lifted`, `liftFor`, `stepFollow` trong `camera.ts`).
+
+Sau màn hình chính và màn hình chọn là một trận hai máy tự đánh; nó không phát tiếng và không ghi gì.
+
+## Âm thanh
+
+Tất cả tổng hợp bằng Web Audio (`audio/sfx.ts`), không có tệp tiếng. Tiếng vợt đổi theo loại cú đánh (`SHOT_SOUND`) và theo độ chuẩn: cú chuẩn có tiếng ngân, cú lệch nghe đục. Ngoài ra: bước chân, giày rít khi phanh gấp, cầu chạm lưới, cầu rơi, còi, tiếng reo và vỗ tay của học sinh (dài hơn sau loạt đánh dài), ve và gió nền. Tối đa 24 tiếng cùng lúc. Chưa có tiếng người nói xa xa: tổng hợp ra nghe giả.
+
+## Hiệu năng
+
+Đo bằng `npx playwright test perf --workers=1` ngày 2026-12-25, trận hai máy tự đánh 30 giây, Chromium không cửa sổ, card **Intel UHD Graphics 770** (card tích hợp):
+
+| Khung | Trung bình | 1 % khung chậm nhất | Lệnh vẽ | Tam giác |
+|---|---|---|---|---|
+| 1920×1080, tỉ lệ điểm ảnh 1 | 16,8 ms | 16,8 ms | 337 | 91 nghìn |
+| 390×844, tỉ lệ điểm ảnh 2 | 16,7 ms | 16,8 ms | 314 | 81 nghìn |
+
+Tức là giữ được 60 khung hình mỗi giây, bị chặn bởi tần số màn hình. Số lệnh vẽ và tam giác tính cả lượt vẽ bóng. Phần lớn lệnh vẽ là hai nhân vật (mỗi khối hình một lưới, cộng viền). **Chưa đo trên điện thoại thật nào.** Nếu khung hình chậm kéo dài, game tự giảm số điểm ảnh, rồi tắt bóng mặt trời.
+
 ## Điều chỉnh cảm giác
 
 Những con số nên thử trước khi sửa mã: `MOVE` (tốc độ, gia tốc), `WINDUP`, `REACH`, `GRADE_WINDOW`, `SPREAD`, `SHOTS` (độ sâu, góc, lực từng cú), `AI`.
@@ -60,9 +94,11 @@ Hai khóa `localStorage`, đều là tùy chọn, không phải điểm số: `s
 
 Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo cung vung và chỉ tính chạm khi cung đó cắt đường cầu. Mã làm gọn hơn: tới thời điểm vợt đi qua, cầu nằm trong tầm với quanh "điểm đẹp" thì là chạm, và đường vung (`sim/swing.ts`) được dựng đi qua đúng điểm đó. Vì game vốn tự chọn cung vung đi qua quả cầu khi người chơi đứng trong tầm, hai cách cho cùng kết quả với người chơi; cách này ít chỗ sai hơn.
 
-## Giới hạn đã biết ở Đợt 1a
+## Giới hạn đã biết ở Đợt 1b
 
-- Người và sân là hình khối tạm. Cánh tay và vợt là một thanh thẳng; bước chân chưa được vẽ.
-- Cú phông cao vượt mép trên màn hình trong chốc lát; bóng và vòng vàng vẫn trong khung.
-- Cảm giác điều khiển chưa có người thật thử. Hiệu năng chưa đo trên điện thoại thật.
-- Chưa phục vụ dưới `/san-nha/` của web; việc đó thuộc Đợt 1b.
+- Cảm giác điều khiển chưa có người thật thử. Chưa chạy trên điện thoại thật và trình duyệt trong ứng dụng (Zalo, Facebook).
+- Âm thanh chưa có ai nghe: các mức to nhỏ đặt theo tính toán, kiểm thử chỉ xác nhận cấu trúc tiếng (to hơn, sáng hơn), không xác nhận nghe có hay không. Sửa lỗi tiếng trên iOS mới dựa trên đọc tài liệu.
+- Sau mỗi điểm, người chơi hiện ngay ở vị trí giao cầu, chưa có đoạn đi bộ về chỗ.
+- Nhân vật ghép từ khối hình, không có ngón tay, và mặt là ảnh vẽ đổi theo bốn trạng thái.
+- Hai nhân vật tốn khoảng 300 lệnh vẽ; chưa gộp lại vì máy đo được vẫn dư sức, nhưng đây là chỗ đầu tiên cần làm nếu điện thoại yếu bị chậm.
+- Khoảng đứng lại 50 ms ở cú đập chuẩn chưa có kiểm thử tự động.

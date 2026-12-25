@@ -4,7 +4,7 @@ import { COURT, other, type End, type ServiceCourt, type Side } from "./court";
 import { MOVE, NO_INPUT, type Action, type Family, type PlayerInput } from "./player";
 import { gauss, makeRng, type Rng } from "./rng";
 import { serviceCourt } from "./rules";
-import { courtEnd, WINDUP, type World } from "./world";
+import { courtEnd, WINDUP, windupFor, type World } from "./world";
 import type { Vec3 } from "./vec";
 
 export type Difficulty = "easy" | "normal";
@@ -199,7 +199,7 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
       if (!plan || !choice) return moveTo(w, end, leave ? w.players[side].pos : base);
 
       const input = moveTo(w, end, plan.stand);
-      const pressAt = plan.contactAt - WINDUP[choice.action] + timingNoise;
+      const pressAt = plan.contactAt - windupFor(WINDUP[choice.action]) + timingNoise;
       if (!pressed && w.time >= pressAt && !w.players[side].stroke) {
         pressed = true;
         return { right: choice.right, forward: choice.forward, action: choice.action };

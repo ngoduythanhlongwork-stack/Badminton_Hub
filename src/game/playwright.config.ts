@@ -2,15 +2,19 @@ import { defineConfig } from "@playwright/test";
 
 const PORT = 4173;
 
-// The screenshot run is for looking at, not for passing or failing: it only runs when asked for by name
-// (`npx playwright test shots`).
-const wantShots = process.argv.some((arg) => arg.includes("shots"));
+// The screenshot runs are for looking at, not for passing or failing: they only run when asked for by name
+// (`npx playwright test shots`, `npx playwright test closeups`, `npx playwright test perf`).
+const LOOK_AT = ["shots", "closeups", "perf"];
+const wanted = LOOK_AT.filter((name) => process.argv.some((arg) => arg.includes(name)));
 
 export default defineConfig({
   testDir: "e2e",
-  testIgnore: wantShots ? [] : ["**/shots.spec.ts"],
+  testIgnore: LOOK_AT.filter((name) => !wanted.includes(name)).map((name) => `**/${name}.spec.ts`),
   timeout: 120_000,
   fullyParallel: true,
+  // The scene is drawn in software here, on the processor. More than two browsers at once starve each other and
+  // the match runs too slowly for the checks that wait on it.
+  workers: process.env.CI ? 1 : 2,
   reporter: [["list"]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,

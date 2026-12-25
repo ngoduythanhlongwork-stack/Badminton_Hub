@@ -1,6 +1,8 @@
 import { createSfx } from "../audio/sfx";
 import { createInput, type InputMode } from "../input";
-import type { Renderer, View } from "../render/greybox";
+import type { Renderer, View } from "../render";
+import type { CameraPose } from "../render/camera";
+import { DT } from "../sim/shuttle";
 import { createAi, type AiController } from "../sim/ai";
 import type { Side } from "../sim/court";
 import { NO_INPUT } from "../sim/player";
@@ -30,6 +32,8 @@ const HUMAN: Side = "A";
 const GUIDE_KEY = "sannha.guideSeen";
 /** Metres above the floor where the timing call-out sits: just over the player's head. */
 const HEAD_ROOM = 2.15;
+/** How long the match stands still on a perfect smash. */
+const HIT_STOP = 0.05;
 // A first-time visitor should get rallies going; "Vừa" rarely makes a mistake.
 const DEFAULTS: Settings = { character: "ti-lua", difficulty: "easy", format: "quick" };
 
@@ -73,8 +77,21 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
   let ai: AiController | null = null;
   let autoAi: AiController | null = null;
   let names: Record<Side, string> = { A: "", B: "" };
-  let viewOpts: View = { human: HUMAN, colors: { A: "#ffffff", B: "#ffffff" } };
+  let viewOpts: View = { human: HUMAN, characters: { A: "ti-lua", B: "anh-hai" } };
   let guideOpen = false;
+  /** Seconds of match time still to be withheld after a perfect smash. */
+  let hold = 0;
+  const brake: Record<Side, { peak: number; at: number }> = { A: { peak: 0, at: -1 }, B: { peak: 0, at: -1 } };
+  /** A camera asked for through the debug handle; it stays until `null` is asked for. */
+  let shotCamera: CameraPose | null = null;
+  /** Seconds since the page opened, for anything that moves whether or not a match is on. */
+  let clock = 0;
+  /** Who stands at the near end of the match that plays behind the menus. */
+  let preview: CharacterId = settings.character;
+  /** Behind the menus two computer players keep a match going, so the first thing a visitor sees is the game. */
+  let backdrop: { world: World; a: AiController; b: AiController } | null = null;
+  const still = (): boolean => view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const foeOf = (c: CharacterId): CharacterId => (c === "ti-lua" ? "anh-hai" : "ti-lua");
   let matches = 0;
   const log: WorldEvent[] = [];
 
@@ -90,6 +107,14 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
       screen = "unsupported";
     }
   }
+
+  renderer?.setFootstep((side) => {
+    if (screen === "match") sfx.step(side === HUMAN ? 1 : 0.5);
+  });
+  const onMenuClick = (e: Event) => {
+    if ((e.target as HTMLElement | null)?.closest?.("button, label, summary, a")) sfx.click();
+  };
+  overlay.addEventListener("click", onMenuClick);
 
   function applyMode(mode: InputMode): void {
     root.dataset.input = mode;
@@ -109,6 +134,9 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     result: null,
     on: {
       quickPlay: () => go("setup"),
+      preview: (character) => {
+        preview = character;
+      },
       enter: (s) => start(s),
       back: () => go("title"),
       resume: () => go("match"),
@@ -125,17 +153,20 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     const menu: ScreenName | null = next === "match" ? null : next;
     showScreen(overlay, menu, ctx);
     if (next === "match") input.sample();
-    if (next === "title" || next === "setup") world = null;
+    if (next === "title" || next === "setup") {
+      world = null;
+      preview = settings.character;
+    }
   }
 
   function start(partial: Partial<Settings> = {}): void {
     settings = { ...settings, ...partial };
-    const foe: CharacterId = settings.character === "ti-lua" ? "anh-hai" : "ti-lua";
+    const foe = foeOf(settings.character);
     names = { A: CHARACTERS[settings.character].name, B: CHARACTERS[foe].name };
     viewOpts = {
       human: HUMAN,
-      colors: { A: CHARACTERS[settings.character].color, B: CHARACTERS[foe].color },
-      reducedMotion: view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+      characters: { A: settings.character, B: foe },
+      reducedMotion: still(),
     };
     const seed = (opts.seed ?? Math.floor(Math.random() * 1e9)) + matches * 7919;
     matches += 1;
@@ -157,9 +188,12 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     log.push(e);
     if (log.length > 400) log.shift();
     hud.onEvent(e, w);
+    renderer?.onEvent(e, w);
     if (e.type === "swing") sfx.swish();
     if (e.type === "hit") {
-      sfx.hit(e.speed);
+      sfx.hit(e.shot, e.grade, e.speed);
+      // A perfect smash lands with a beat of stillness. Not when the clock is being driven for a test or a recording.
+      if (e.shot === "smash" && e.grade === "perfect" && speed === 1 && !viewOpts.reducedMotion) hold = HIT_STOP;
       if (guideOpen && e.side === HUMAN) {
         // The first serve is struck: the player has found the buttons.
         guideOpen = false;
@@ -169,7 +203,10 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     }
     if (e.type === "net") sfx.net();
     if (e.type === "landed") sfx.land();
-    if (e.type === "point") sfx.whistle();
+    if (e.type === "point") {
+      sfx.whistle();
+      sfx.cheer(w.rallyHits);
+    }
   }
 
   const stepper = createStepper(
@@ -178,6 +215,17 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
       if (!w || screen !== "match") return;
       const mine = autoAi ? autoAi.update(w) : input.sample();
       for (const e of stepWorld(w, { A: mine, B: ai ? ai.update(w) : NO_INPUT })) onEvent(e, w);
+      // Shoes squeak when a run is stopped short.
+      for (const side of ["A", "B"] as const) {
+        const v = Math.hypot(w.players[side].vel.x, w.players[side].vel.z);
+        const b = brake[side];
+        b.peak = Math.max(v, b.peak - 14 * DT);
+        if (b.peak - v > 2.4 && w.time - b.at > 0.5) {
+          b.at = w.time;
+          b.peak = v;
+          sfx.squeak();
+        }
+      }
       if (w.phase === "over") {
         ctx.result = { score: w.score, human: HUMAN, names };
         go("result");
@@ -186,14 +234,66 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     { maxSteps: 8 * speed },
   );
 
+  const backdropStepper = createStepper(() => {
+    const b = backdrop;
+    if (!b) return;
+    for (const e of stepWorld(b.world, { A: b.a.update(b.world), B: b.b.update(b.world) })) renderer?.onEvent(e, b.world);
+  });
+
+  /** The view behind the title and setup menus: from the street end, drifting slowly from side to side. */
+  function menuCamera(): CameraPose {
+    const a = still() ? 0.45 : Math.sin(clock * 0.07) * 0.75;
+    const wide = (renderer?.aspect() ?? 1) >= 1;
+    const r = wide ? 13.5 : 19;
+    return { position: { x: Math.sin(a) * r, y: wide ? 4.6 : 8, z: Math.cos(a) * r }, target: { x: 0, y: 1.2, z: -1 }, fovDeg: wide ? 42 : 52 };
+  }
+
+  /** The view behind the result: close on whoever won, set to the side the score panel leaves free. */
+  function winnerCamera(w: World): CameraPose | null {
+    const winner = w.score.winner;
+    if (!winner) return null;
+    const p = w.players[winner].pos;
+    const toNet = p.z > 0 ? -1 : 1;
+    const wide = (renderer?.aspect() ?? 1) >= 1;
+    // From in front of the player, on their own side of the net, and from the middle of the court outwards.
+    const reach = wide ? 4.2 : 5.2;
+    const ahead = Math.min(reach * 0.86, Math.max(0.3, Math.abs(p.z) - 0.7));
+    const across = Math.sqrt(reach * reach - ahead * ahead) * (p.x > 0 ? -1 : 1);
+    // On a wide screen the panel is on the left, so the camera aims left of the player; on a tall one the panel is
+    // at the bottom, so it aims below.
+    const aside = wide ? 1.25 : 0;
+    const right = { x: (toNet * ahead) / reach, z: -across / reach };
+    // Never from across the net: its tape would cut the player in two.
+    const z = p.z + toNet * ahead - right.z * aside;
+    return {
+      position: { x: p.x + across - right.x * aside, y: wide ? 1.5 : 1.9, z: -toNet * Math.max(0.45, -toNet * z) },
+      target: { x: p.x - right.x * aside, y: wide ? 1.05 : 0.15, z: p.z - right.z * aside },
+      fovDeg: 40,
+    };
+  }
+
   function advance(seconds: number): void {
+    clock += seconds;
+    const held = Math.min(hold, seconds);
+    hold -= held;
+    seconds -= held;
     if (input.pausePressed()) {
       if (screen === "match") go("paused");
       else if (screen === "paused") go("match");
     }
     if (screen === "match") stepper.advance(seconds * speed);
+    if (renderer && !world && (screen === "title" || screen === "setup")) {
+      if (!backdrop || backdrop.world.phase === "over") {
+        const seed = (opts.seed ?? Math.floor(Math.random() * 1e9)) + 4099;
+        backdrop = { world: createWorld({ format: FORMATS.quick, seed, firstServer: "A" }), a: createAi("A", "normal", seed + 1), b: createAi("B", "normal", seed + 2) };
+      }
+      backdropStepper.advance(seconds);
+      renderer.setCamera(menuCamera());
+      renderer.render(backdrop.world, 0, { human: HUMAN, characters: { A: preview, B: foeOf(preview) }, reducedMotion: still() });
+    }
     if (world) {
       hud.update(world);
+      renderer?.setCamera(screen === "result" ? winnerCamera(world) : shotCamera);
       renderer?.render(world, stepper.alpha(), viewOpts);
       const me = world.players[HUMAN].pos;
       hud.anchorCallout(renderer ? renderer.screenPoint({ x: me.x, y: HEAD_ROOM, z: me.z }) : null);
@@ -231,6 +331,12 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     world: (): World | null => world,
     /** Where a point of the court is on screen, in CSS pixels; null when nothing is being drawn. For the browser checks. */
     project: (p: { x: number; y: number; z: number }) => (renderer ? renderer.screenPoint(p) : null),
+    /** Moves the camera for a close look; `null` puts it back behind the player. For the screenshot run. */
+    camera: (pose: CameraPose | null) => {
+      shotCamera = pose;
+    },
+    /** Draw calls and triangles of the last frame; null when nothing is being drawn. For measuring. */
+    stats: () => renderer?.stats() ?? null,
     settings: (): Settings => settings,
     /** The most recent match events, newest last. For tests and debugging. */
     events: (): readonly WorldEvent[] => log,

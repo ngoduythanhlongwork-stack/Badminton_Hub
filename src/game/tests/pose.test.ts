@@ -145,6 +145,30 @@ describe("racket arm", () => {
   );
 });
 
+describe("serving", () => {
+  it.each(BUILDS)("holds the shuttle in the free hand until it is struck", (build) => {
+    const w = createWorld({ format: FORMATS.quick, seed: 1, firstServer: "A" });
+    const a = createAnimator(build);
+    const b = createAnimator(build);
+    let pose = stepAnimator(a, w.players.A, courtEnd(w, "A"), w, 0);
+    for (let i = 0; i < 30; i += 1) {
+      stepWorld(w, idle);
+      pose = stepAnimator(a, w.players.A, courtEnd(w, "A"), w, DT);
+    }
+    expect(dist(pose.hand.L, w.shuttle.pos)).toBeLessThan(0.1);
+    // The receiver's hand has no business near it.
+    const other = stepAnimator(b, w.players.B, courtEnd(w, "B"), w, 0);
+    expect(dist(other.hand.L, w.shuttle.pos)).toBeGreaterThan(2);
+
+    stepWorld(w, { A: press("clear"), B: NO_INPUT });
+    while (w.shuttle.state === "held") {
+      pose = stepAnimator(a, w.players.A, courtEnd(w, "A"), w, DT);
+      expect(dist(pose.hand.L, w.shuttle.pos)).toBeLessThan(0.1);
+      stepWorld(w, idle);
+    }
+  });
+});
+
 describe("a whole rally", () => {
   it.each(BUILDS)("keeps every bone its length and every joint above the floor", (build) => {
     // Two AIs play; whatever they get into, the body must stay a body.

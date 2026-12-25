@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitCamera, keyPoints, project, projectsInside, safeAreaFor } from "../src/render/camera";
+import { createFollow, fitCamera, FOLLOW_MARGIN, keyPoints, liftFor, lifted, project, projectsInside, safeAreaFor, stepFollow } from "../src/render/camera";
 
 const SCREENS: Array<[string, number]> = [
   ["desktop 16:9", 16 / 9],
@@ -46,5 +46,52 @@ describe("court-fitting camera", () => {
   it("reports a point behind the camera as off screen", () => {
     const pose = fitCamera(16 / 9, 1);
     expect(projectsInside(pose, 16 / 9, { x: 0, y: 1, z: pose.position.z + 5 })).toBe(false);
+  });
+});
+
+describe("following a high shuttle", () => {
+  it.each(SCREENS)("brings a shuttle 6 m up over the net back under the top edge on a %s screen", (_name, aspect) => {
+    for (const end of [1, -1] as const) {
+      const base = fitCamera(aspect, end);
+      const high = { x: 0, y: 6, z: 0 };
+      const pose = lifted(base, liftFor(base, aspect, [high]));
+      expect(project(pose, aspect, high)!.y).toBeLessThanOrEqual(1 - 2 * FOLLOW_MARGIN + 1e-9);
+      // The player must not be pushed off the bottom, nor the far baseline off the top, to make room.
+      const near = project(pose, aspect, { x: 0, y: 0, z: end * 6.7 })!;
+      const before = project(base, aspect, { x: 0, y: 0, z: end * 6.7 })!;
+      expect(near.y).toBeGreaterThanOrEqual(before.y - 0.06);
+      expect(Math.abs(project(pose, aspect, { x: 0, y: 0, z: -end * 6.7 })!.y)).toBeLessThan(1);
+    }
+  });
+
+  it("leaves the camera alone while the rally stays low", () => {
+    for (const [, aspect] of SCREENS) expect(liftFor(fitCamera(aspect, 1), aspect, [{ x: 0, y: 3, z: 0 }])).toBe(0);
+  });
+
+  it("gets there without a jump and is back within a second and a half", () => {
+    const base = fitCamera(16 / 9, 1);
+    const f = createFollow();
+    let last = lifted(base, f.lift).position;
+    let biggest = 0;
+    for (let i = 0; i < 60; i += 1) {
+      stepFollow(f, 0.6, 1 / 60);
+      const at = lifted(base, f.lift).position;
+      biggest = Math.max(biggest, Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z));
+      last = at;
+    }
+    expect(f.lift).toBeGreaterThan(0.57);
+    expect(f.lift).toBeLessThanOrEqual(0.6 + 1e-6);
+    // The full move is 3.6 m; no frame takes more than a twentieth of it.
+    expect(biggest).toBeLessThan(0.18);
+    for (let i = 0; i < 90; i += 1) stepFollow(f, 0, 1 / 60);
+    expect(f.lift).toBeLessThan(0.01);
+  });
+
+  it("is steady when a frame takes a long time", () => {
+    const f = createFollow();
+    stepFollow(f, 1, 0.25);
+    expect(f.lift).toBeGreaterThan(0);
+    expect(f.lift).toBeLessThanOrEqual(1);
+    expect(Number.isFinite(f.vel)).toBe(true);
   });
 });
