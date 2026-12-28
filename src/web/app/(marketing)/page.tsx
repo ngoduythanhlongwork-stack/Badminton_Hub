@@ -1,5 +1,7 @@
 import { ArrowRight, Check, Clock, X } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { Mascot } from "@/components/app/mascot";
 import { CourtLines, Net } from "@/components/landing/court-lines";
 import { demoRoster, featuredMatch, otherMatches, type DemoRosterEntry } from "@/components/landing/demo-matches";
 import { GameClip } from "@/components/landing/game-clip";
@@ -294,23 +296,58 @@ function Closing() {
   );
 }
 
+/** What is in the game, in the words of its own setup screen (src/game/src/ui/strings.ts). */
+const gameFacts: { label: string; detail: ReactNode }[] = [
+  { label: "Sân", detail: "Sân trường và nhà thi đấu" },
+  { label: "Trận", detail: "Chọn 1 trong 4 tay vợt, đấu với máy mức Dễ hoặc Vừa." },
+  {
+    label: "Điều khiển",
+    detail: (
+      <>
+        <span className="flex flex-wrap gap-x-3 gap-y-1.5">
+          <Keys keys="WASD">chạy</Keys>
+          <Keys keys="UIJL">đánh</Keys>
+        </span>
+        <span className="mt-1.5 block">Điện thoại: kéo và chạm.</span>
+      </>
+    ),
+  },
+];
+
+/** Four keys drawn as key caps, and what they do. */
+function Keys({ keys, children }: { keys: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
+      {[...keys].map((key) => (
+        <kbd key={key} className="inline-flex size-6 items-center justify-center border border-ink bg-card font-display text-[0.9375rem] leading-none font-bold text-ink">
+          {key}
+        </kbd>
+      ))}
+      <span className="ml-1">{children}</span>
+    </span>
+  );
+}
+
 /**
  * SÂN NHÀ is an aside after the pitch has ended (D-30), so its link is outlined and "Tìm kèo" stays
  * the page's one yellow action. The link is a plain anchor: the game is a static file behind a
  * rewrite, and `Link` would fetch it ahead of the click.
+ *
+ * On a phone the words, the clip and the facts follow one another. From lg the clip takes the left
+ * column, the words start level with its top edge and the facts end level with its bottom edge.
  */
 function GameAside() {
   return (
-    <section aria-labelledby="game-title" className="mx-auto grid max-w-[84rem] items-start gap-10 px-4 py-20 sm:px-8 lg:grid-cols-[7fr_4fr] lg:gap-16 lg:py-28">
-      <div className="lg:order-last">
-        <h2 id="game-title" className="font-display text-4xl leading-none font-bold text-ink sm:text-5xl">
+    <section aria-labelledby="game-title" className="mx-auto grid max-w-[84rem] gap-10 px-4 py-20 sm:px-8 lg:grid-cols-[3fr_2fr] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-8 lg:py-28 xl:grid-cols-[7fr_4fr] xl:gap-x-16">
+      <div className="lg:col-start-2 lg:row-start-1">
+        <h2 id="game-title" className="font-display text-4xl leading-none font-bold text-balance text-ink sm:text-5xl lg:text-4xl xl:text-5xl">
           Chưa tới giờ ra sân? Đánh thử một ván.
         </h2>
         <p className="mt-5 max-w-[40ch] text-lg leading-relaxed text-ink-muted">
-          SÂN NHÀ là game cầu lông sân trường, chạy ngay trên trình duyệt. Không cần tài khoản, chơi bằng bàn phím hoặc cảm ứng.
+          SÂN NHÀ là game cầu lông chạy ngay trên trình duyệt. Mở là chơi, không cần tài khoản.
         </p>
       </div>
-      <figure className={cn("relative bg-court p-5 text-court-ink sm:p-10", onCourt)}>
+      <figure className={cn("relative self-start bg-court p-5 text-court-ink sm:p-10 lg:col-start-1 lg:row-span-2 lg:row-start-1", onCourt)}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-2.5 border-2 border-line sm:inset-4" />
         <div className="relative">
           <GameClip>
@@ -324,6 +361,20 @@ function GameAside() {
         </div>
         <figcaption className="relative mt-4 text-center text-[0.8125rem] font-medium text-court-muted">Quay từ game SÂN NHÀ, không có tiếng</figcaption>
       </figure>
+      <div className="lg:col-start-2 lg:row-start-2 lg:self-end">
+        <dl className="border-t-2 border-court">
+          {gameFacts.map((fact) => (
+            <div key={fact.label} className="grid grid-cols-[5.5rem_1fr] gap-x-4 border-b border-border py-3 last:border-b-2 last:border-court">
+              <dt className="font-display text-xl leading-6 font-bold text-ink">{fact.label}</dt>
+              <dd className="leading-6 text-ink-muted">{fact.detail}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-6 flex items-center gap-4">
+          <Mascot pose="wave" />
+          <p className="max-w-[24ch] leading-snug text-ink">Không lưu điểm, không bảng xếp hạng. Thua thì đánh lại.</p>
+        </div>
+      </div>
     </section>
   );
 }

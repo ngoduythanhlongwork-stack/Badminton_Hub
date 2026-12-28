@@ -54,7 +54,7 @@ export function GameClip({ children }: { children: ReactNode }) {
         loop
         playsInline
         preload="none"
-        aria-label="Đoạn phim không tiếng quay từ game SÂN NHÀ: hai người đánh cầu lông trong sân trường, học sinh ngồi xem bên sân."
+        aria-label="Đoạn phim không tiếng quay từ game SÂN NHÀ: hai người đánh cầu lông trong sân trường có học sinh ngồi xem, rồi hai tuyển thủ đánh trong nhà thi đấu có trọng tài và khán đài kín chỗ."
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         className="block h-auto w-full bg-court-deep"
