@@ -102,10 +102,10 @@ export const EARLY_PRESS = 0.2;
 
 /**
  * What a press of `action` would come to if it were held back for `wait` seconds and then given: the same test the
- * stroke will make when the racket comes through. Null when no stroke could be started then. Like
- * `swingWouldReach`, it takes the player to be standing still.
+ * stroke will make when the racket comes through, and where a dive would take the player if it would be one. Null
+ * when no stroke could be started then. Like `swingWouldReach`, it takes the player to be standing still.
  */
-function contactAfter(w: World, side: Side, action: Action, wait: number): Judgement | null {
+function contactAfter(w: World, side: Side, action: Action, wait: number): { judged: Judgement; dive: ReturnType<typeof diveTo> } | null {
   const p = w.players[side];
   // Given after the wait, the press is taken up on the step that follows.
   const start = w.time + wait + DT;
@@ -121,29 +121,40 @@ function contactAfter(w: World, side: Side, action: Action, wait: number): Judge
   const dive = diveTo(p.pos, end, meet);
   const ideal = idealPoint(dive ? { x: dive.x, y: 0, z: dive.z } : p.pos, end, family, hand);
   const judged = judgeContact(ideal, REACH[family], meet, hitAt, (t) => shuttleAt(w, t));
-  return dive ? saved(judged) : judged;
+  return { judged: dive ? saved(judged) : judged, dive };
 }
+
+/** Running at least this fast towards the place a dive would take them, a player may yet get there on their feet. */
+const CLOSING = 1;
 
 /**
  * When to give a press of `action` that the player makes now: in how many seconds, counted in steps, and never
- * more than `horizon`. It is the first moment at which the stroke would be a good one. That is the early edge of
- * "Tốt", never "Chuẩn": the best grade still has to be timed by hand. If no moment in the horizon is good, it is the
- * one that comes nearest; if the racket cannot get to the shuttle at all in that time, null.
+ * more than `horizon`. It is the first moment at which a stroke played on the feet would be a good one. That is
+ * the early edge of "Tốt", never "Chuẩn": the best grade still has to be timed by hand. A dive is the last resort.
+ * A press that only a dive could make good is given at the first moment it would, unless the player is running
+ * towards the shuttle: then it is kept to the last such moment, because the feet may get there first. If no moment
+ * in the horizon is good, it is the one that comes nearest; if the racket cannot get to the shuttle at all in that
+ * time, null.
  */
 export function pressPlan(w: World, side: Side, action: Action, horizon: number = EARLY_PRESS): number | null {
   if (w.phase !== "rally" || !w.flight || w.shuttle.state !== "flying" || w.lastHitter === side) return null;
+  const p = w.players[side];
+  let thrown: number | null = null;
   let nearest: number | null = null;
   let off = Infinity;
   for (let i = 0; i * DT <= horizon + 1e-9; i += 1) {
-    const judged = contactAfter(w, side, action, i * DT);
-    if (!judged || judged.grade === "miss") continue;
-    if (judged.grade === "perfect" || judged.grade === "good") return i * DT;
-    if (Math.abs(judged.timingError) < off) {
-      off = Math.abs(judged.timingError);
+    const at = contactAfter(w, side, action, i * DT);
+    if (!at || at.judged.grade === "miss") continue;
+    if (at.judged.grade === "perfect" || at.judged.grade === "good") {
+      if (!at.dive) return i * DT;
+      const towards = (p.vel.x * (at.dive.x - p.pos.x) + p.vel.z * (at.dive.z - p.pos.z)) / Math.max(at.dive.far, 1e-6);
+      if (thrown === null || towards > CLOSING) thrown = i * DT;
+    } else if (Math.abs(at.judged.timingError) < off) {
+      off = Math.abs(at.judged.timingError);
       nearest = i * DT;
     }
   }
-  return nearest;
+  return thrown ?? nearest;
 }
 
 /**

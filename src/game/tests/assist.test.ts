@@ -12,15 +12,24 @@ import { createWorld, EARLY_PRESS, pressPlan, pressWouldConnect, stepWorld, swin
  * the helper the game uses; without it the press goes to the match as it is.
  */
 function play(opts: { delay: number; assisted: boolean; action?: Action; points?: number }) {
-  // One match is a small sample: across twelve seeds the share of clean hits at 200 ms runs from 84 to 94 in a
-  // hundred. So the figures are taken over several matches together, the unluckiest of the twelve among them.
-  const grades = SEEDS.flatMap((seed) => playOne({ ...opts, seed }));
+  // The same matches are asked for by more than one test, and they are the slow part: played once, then kept.
+  const key = [opts.delay, opts.assisted, opts.action, opts.points].join("|");
+  const kept = played.get(key);
+  if (kept) return kept;
+  // One match is a small sample: from one seed to the next the share of clean hits moves by several in a hundred.
+  // So the figures are taken over several matches together.
+  const matches = SEEDS.map((seed) => playOne({ ...opts, seed }));
+  const grades = matches.flatMap((m) => m.grades);
   const share = (...wanted: Grade[]) => grades.filter((g) => wanted.includes(g)).length / Math.max(1, grades.length);
-  return { grades, clean: share("perfect", "good"), miss: share("miss"), perfect: share("perfect") };
+  const dives = matches.reduce((sum, m) => sum + m.dives, 0) / Math.max(1, grades.length);
+  const result = { grades, clean: share("perfect", "good"), miss: share("miss"), perfect: share("perfect"), dives };
+  played.set(key, result);
+  return result;
 }
 const SEEDS = [1, 3, 5, 9, 12];
+const played = new Map<string, { grades: Grade[]; clean: number; miss: number; perfect: number; dives: number }>();
 
-function playOne(opts: { delay: number; assisted: boolean; seed: number; action?: Action; points?: number }): Grade[] {
+function playOne(opts: { delay: number; assisted: boolean; seed: number; action?: Action; points?: number }): { grades: Grade[]; dives: number } {
   const seed = opts.seed;
   const w = createWorld({ format: FORMATS.full, seed, firstServer: "A" });
   const feet = createAi("A", "normal", seed + 1);
@@ -30,6 +39,7 @@ function playOne(opts: { delay: number; assisted: boolean; seed: number; action?
   let litAt: number | null = null;
   let pressedFor = -1;
   let points = 0;
+  let dives = 0;
   for (let i = 0; i < 400_000 && points < (opts.points ?? 30) && w.phase !== "over"; i += 1) {
     const moved = feet.update(w);
     let action: Action | null = null;
@@ -50,12 +60,15 @@ function playOne(opts: { delay: number; assisted: boolean; seed: number; action?
     const raw: PlayerInput = { right: moved.right, forward: moved.forward, action };
     const mine = opts.assisted ? assist.apply(w, raw) : raw;
     for (const e of stepWorld(w, { A: mine, B: foe.update(w) })) {
-      if (e.type === "hit" && e.side === "A" && w.rallyHits > 1) grades.push(e.grade);
+      if (e.type === "hit" && e.side === "A" && w.rallyHits > 1) {
+        grades.push(e.grade);
+        if (w.players.A.stroke?.dive) dives += 1;
+      }
       if (e.type === "miss" && e.side === "A") grades.push("miss");
       if (e.type === "point") points += 1;
     }
   }
-  return grades;
+  return { grades, dives };
 }
 
 /** Runs a match of two computer players until `when` holds; the match is left at that step. */
@@ -130,7 +143,10 @@ describe("a press made a little early", () => {
   });
 });
 
-describe("following the ring at a person's speed", () => {
+// Every test here plays five whole matches, and since a dive saves the low shuttles a late press used to miss, the
+// rallies in them are about twice as long as they were. On the CI runner a match takes over a second, so these get
+// more than the usual five seconds.
+describe("following the ring at a person's speed", { timeout: 30_000 }, () => {
   // Measured in the play-test of 2026-12-25, before the ring was moved forward: a press 200 ms after the ring lit
   // was clean 36% of the time and a miss 30%, and that player lost to the easy computer.
   it("is clean nearly every time when pressed as it lights", () => {
@@ -141,29 +157,42 @@ describe("following the ring at a person's speed", () => {
   });
 
   it("is still clean most of the time 200 ms later, and 300 ms later", () => {
-    // What is left to miss at 200 ms are the fast, flat shots: from the ring to the floor they give about 0.4 s.
-    // Measured over twelve matches: clean 84 to 94 in a hundred (89 taken together), a miss 5 to 14 (9 together);
-    // at 300 ms, clean 62 to 77 (69 together). The limits sit under the worst single match, not on the average.
+    // Before there were dives, what was left to miss at 200 ms were the fast, flat shots: over five matches clean
+    // 87 in a hundred and a miss 11, and at 300 ms clean 67 and a miss 28. A late press at a low shuttle is now a
+    // dive, and the dive saves it. Measured over the same five matches on 2026-12-28: at 200 ms clean 99 to 100 in
+    // a hundred, a miss at most 1; at 300 ms clean 97 to 100, a miss at most 2. The limits sit under the worst
+    // single match, not on the average.
     const at200 = play({ delay: 0.2, assisted: true });
-    expect(at200.clean).toBeGreaterThan(0.8);
-    expect(at200.miss).toBeLessThan(0.15);
+    expect(at200.clean).toBeGreaterThan(0.95);
+    expect(at200.miss).toBeLessThan(0.04);
     const at300 = play({ delay: 0.3, assisted: true });
-    expect(at300.clean).toBeGreaterThan(0.55);
+    expect(at300.clean).toBeGreaterThan(0.9);
+    expect(at300.miss).toBeLessThan(0.08);
+  });
+
+  it("seldom throws the player who presses as it lights: the feet were getting there", () => {
+    // The ring lights as soon as a dive could reach, which is before a stroke on the feet can. A press made then is
+    // held while the player is still running at the shuttle, and most of the time the feet arrive. Given at once,
+    // as it was at first, it made a dive of 18 to 24 hits in a hundred, each one costing a moment on the floor.
+    // Measured over five matches on 2026-12-28: 4 to 8 in a hundred.
+    const followed = play({ delay: 0, assisted: true });
+    expect(followed.dives).toBeGreaterThan(0);
+    expect(followed.dives).toBeLessThan(0.12);
   });
 
   it("is what makes the early ring true: taken as they are, presses made as it lights swing through air", () => {
     const bare = play({ delay: 0, assisted: false });
-    // Measured: 78 in a hundred. The rest are shots so slow that the racket could nearly reach already.
+    // Measured: 99 in a hundred. The rest are shots so slow that the racket could nearly reach already.
     expect(bare.miss).toBeGreaterThan(0.6);
   });
 
   it("does not hand out the best grade: that takes a press timed by hand", () => {
     // A held press is let go at the early edge of "Tốt". The feet are still moving, which now and then carries it
-    // into "Chuẩn"; measured over twelve matches that is 16 presses in a hundred.
+    // into "Chuẩn"; measured over five matches that is 5 presses in a hundred.
     const followed = play({ delay: 0, assisted: true }).perfect;
     expect(followed).toBeLessThan(0.3);
     // Pressed when the racket can first reach, which is where the ring used to light and where the timing a person
-    // learns ends up, more than half are "Chuẩn" (58 in a hundred over twelve matches).
+    // learns ends up, more than half are "Chuẩn" (65 in a hundred over five matches).
     const timed = play({ delay: EARLY_PRESS, assisted: true }).perfect;
     expect(timed).toBeGreaterThan(0.45);
     expect(timed).toBeGreaterThan(followed * 2);

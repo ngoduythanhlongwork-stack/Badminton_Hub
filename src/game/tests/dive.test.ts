@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createAssist } from "../src/app/assist";
 import { LOOKS } from "../src/render/character/looks";
 import { createAnimator, stepAnimator, type Build, type Pose } from "../src/render/character/pose";
 import { AI, createAi } from "../src/sim/ai";
@@ -176,6 +177,69 @@ describe("a dive in a rally", () => {
       swing(w, "drop");
       for (let i = 0; i < 30; i += 1) stepWorld(w, idle);
       expect(p.pos.z).toBeGreaterThanOrEqual(BOUNDS.minDepth - 1e-9);
+    }
+  });
+});
+
+describe("a press made early at a low shuttle, with the help a person gets", () => {
+  /**
+   * The press is made now and goes through the helper; the direction key is kept down until the racket has come
+   * through. `forward` is 1 for a player already running at the net, -1 for one running away from it.
+   */
+  function held(beyond: number, forward: number, seed = 3) {
+    const { w, p } = lowShuttle(beyond, "clear", seed);
+    p.vel = { x: 0, y: 0, z: -forward * MOVE.maxSpeed };
+    const assist = createAssist("A");
+    const pressedAt = w.time;
+    let swungAfter = -1;
+    let dived = false;
+    let result: WorldEvent | undefined;
+    for (let i = 0; i < 120 && !result; i += 1) {
+      const raw: PlayerInput = { right: 0, forward, action: i === 0 ? "clear" : null };
+      const events = stepWorld(w, { A: assist.apply(w, raw), B: NO_INPUT });
+      if (events.some((e) => e.type === "swing" && e.side === "A")) {
+        swungAfter = w.time - pressedAt;
+        dived = p.stroke?.dive != null;
+      }
+      result = outcome(events);
+    }
+    return { result, dived, swungAfter, lockedFor: p.lockedUntil - w.time };
+  }
+
+  it("is held for a player running at the shuttle, and played on the feet when they get there", () => {
+    for (const seed of [3, 4, 5]) {
+      // Taken as it is, this press is a dive: the shuttle is 0.4 m past the racket.
+      const { w, p } = lowShuttle(0.4, "clear", seed);
+      p.vel = { x: 0, y: 0, z: -MOVE.maxSpeed };
+      stepWorld(w, { A: { right: 0, forward: 1, action: "clear" }, B: NO_INPUT });
+      expect(p.stroke?.dive, `seed ${seed}`).not.toBeNull();
+
+      const run = held(0.4, 1, seed);
+      expect(run.result?.type, `seed ${seed}`).toBe("hit");
+      expect(run.dived, `seed ${seed}`).toBe(false);
+      // Nobody is on the floor afterwards.
+      expect(run.lockedFor, `seed ${seed}`).toBeLessThan(DIVE.lock - 0.2);
+    }
+  });
+
+  it("is a dive after all when the feet cannot get there in the time a press is held, and not before then", () => {
+    for (const seed of [3, 4, 5]) {
+      const run = held(0.9, 1, seed);
+      expect(run.result?.type, `seed ${seed}`).toBe("hit");
+      expect(run.dived, `seed ${seed}`).toBe(true);
+      expect(run.swungAfter, `seed ${seed}`).toBeGreaterThan(0.08);
+    }
+  });
+
+  it.each([0, -1])("is a dive at once for a player who is not running at the shuttle (forward %i): the save is not gambled", (forward) => {
+    for (const seed of [3, 4, 5]) {
+      for (const beyond of [0.4, 0.6, 0.9]) {
+        const run = held(beyond, forward, seed);
+        // Held back, this press would be given when the player has run out of range, and swing through air.
+        expect(run.result?.type, `seed ${seed}, ${beyond} m`).toBe("hit");
+        expect(run.dived, `seed ${seed}, ${beyond} m`).toBe(true);
+        expect(run.swungAfter, `seed ${seed}, ${beyond} m`).toBeLessThan(2 * DT + 1e-9);
+      }
     }
   });
 });

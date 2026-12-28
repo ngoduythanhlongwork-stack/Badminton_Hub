@@ -92,7 +92,7 @@
 - Changed: `src/game/src/{app/game.ts,audio/sfx.ts,render/index.ts,render/scene/{index,crowd,yard}.ts,render/character/{looks,rig,pose}.ts,sim/{world,contact,player,ai}.ts,ui/{screens,strings,hud}.ts}`, tests, e2e specs, `TECHNICAL_NOTES.md`, `README.md`, `licences.txt`.
 
 ## Current state
-- Branch `game/pro-arena`, three commits: `c07c322` (hall + players), `de8e33b` (review fixes), `619cb66` (dive). NOT pushed, no PR: waits for the owner's word (`BADMINTON_HUB_GITHUB_TOKEN`).
+- Branch `game/pro-arena`: `c07c322` (hall + players), `de8e33b` (review fixes), `619cb66` (dive), `18b63e3` (plan + memories). Pushed on the owner's word and opened as PR #19 (https://github.com/ngoduythanhlongwork-stack/Badminton_Hub/pull/19) on 2026-12-25. Not merged; merging is the owner's.
 - Checks at `619cb66`: game `tsc`, `eslint` clean; 320 unit tests; build ok; Playwright 12 passed / 6 skipped by design. Web app's copy refreshed; `e2e/game.spec.ts` 4 passed against the dev server. Web lint, typecheck, 355 unit tests, build and `game` + `landing` e2e (23) passed at `c07c322`; nothing in `src/web` changed since.
 - One full unit run failed one test while the machine was busy; not captured, not reproduced in six later full runs.
 - Uncommitted on purpose (not from this work): `.serena/project.yml`, root `README.md`, `src/web/AGENTS.md`, checkpoints of 12-04 and 12-24.
