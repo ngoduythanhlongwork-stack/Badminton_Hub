@@ -137,6 +137,26 @@ $env:ADMIN_BOOTSTRAP_RATIONALE="Initial pilot operator"
 go run ./cmd/bootstrap-admin
 ```
 
+`cmd/import-venues` loads a reviewed venue list (D-31) and publishes each venue. It works through the
+venue service as the account in `IMPORT_ACCOUNT_ID`, which needs the global venue management
+permission, and writes nothing unless `-apply` is given:
+
+```powershell
+$env:IMPORT_ACCOUNT_ID="<admin-account-id>"
+go run ./cmd/import-venues ../../infra/data/hcm-pilot-venues.csv          # rehearsal: reports only
+go run ./cmd/import-venues -apply ../../infra/data/hcm-pilot-venues.csv   # creates and publishes
+```
+
+Only rows whose `load` column says `yes` are read; `no` or blank rows stay in the file for a reviewer
+to complete. Every `yes` row must be publishable (address, area, coordinates, IANA time zone, opening
+hours); one bad row refuses the whole file and every bad line is named. A venue that is already in the
+catalogue with the same name and address, in any status, is kept as it is, so the same file can be
+loaded again. Columns: `load`, `name`, `area`, `address`, `time_zone`, `latitude`, `longitude`,
+`opening_hours` (spans separated by `;`), `courts` (a count, loaded as "Sân 1", "Sân 2", ...),
+`price_amount` (đồng, blank for no price), `price_unit`, `price_source_kind`,
+`price_source_reference`, `price_updated_at` (`YYYY-MM-DD`, the day the price was read). Other
+columns are notes for the reviewer.
+
 End-to-end tests cannot wait a day for a match to complete. `cmd/e2e-fixture` is test support only:
 it refuses to run unless `E2E_FIXTURES=1`, and must only point at a disposable database.
 
