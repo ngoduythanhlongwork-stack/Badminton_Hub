@@ -172,7 +172,7 @@ function courtTexture(): { texture: THREE.CanvasTexture; width: number; length: 
 }
 
 /** A loose weave for the net, one cell of it; the mesh repeats it. */
-function netTexture(): THREE.CanvasTexture {
+export function netTexture(): THREE.CanvasTexture {
   const texture = paint(64, 64, (c) => {
     c.clearRect(0, 0, 64, 64);
     c.strokeStyle = "rgba(26, 34, 30, 0.9)";

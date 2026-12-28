@@ -226,18 +226,24 @@ test.describe("F4 pages — mobile 360px", () => {
     await signIn(page, fresh.email, fresh.password);
     const onboarding = new OnboardingPage(page);
     await expect(onboarding.stepHeading("Về bạn")).toBeVisible();
+    // The step is in the page title, and the title arrives after the step itself: checked too soon, the page has
+    // none for a moment, which axe reports as a missing title.
+    await expect(page).toHaveTitle(/^Bước 1: /);
     expect(await blockingA11yViolations(page), "/onboarding step 1").toEqual([]);
     await onboarding.fillAbout(ABOUT);
     await onboarding.continue();
     await expect(onboarding.stepHeading("Trình độ")).toBeVisible();
+    await expect(page).toHaveTitle(/^Bước 2: /);
     expect(await blockingA11yViolations(page), "/onboarding step 2").toEqual([]);
     await onboarding.fillLevel(LEVEL);
     await onboarding.continue();
     await expect(onboarding.stepHeading("Cách bạn chơi")).toBeVisible();
+    await expect(page).toHaveTitle(/^Bước 3: /);
     expect(await blockingA11yViolations(page), "/onboarding step 3").toEqual([]);
     await onboarding.fillPlay(PLAY);
     await onboarding.continue();
     await expect(onboarding.stepHeading("Xem lại")).toBeVisible();
+    await expect(page).toHaveTitle(/^Bước 4: /);
     expect(await blockingA11yViolations(page), "/onboarding review").toEqual([]);
   });
 });

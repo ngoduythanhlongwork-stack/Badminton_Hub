@@ -11,7 +11,8 @@ import { FORMATS } from "../sim/rules";
 import { createWorld, stepWorld, type World, type WorldEvent } from "../sim/world";
 import { createHud } from "../ui/hud";
 import { showScreen, type ScreenContext, type ScreenName, type Settings } from "../ui/screens";
-import { CHARACTERS, type CharacterId } from "../ui/strings";
+import { CHARACTERS, FOE, type CharacterId } from "../ui/strings";
+import type { Venue } from "../venue";
 import { createAssist } from "./assist";
 import { createStepper } from "./loop";
 
@@ -39,7 +40,7 @@ const MENU_SWING = 0.45;
 /** How long the match stands still on a perfect smash. */
 const HIT_STOP = 0.05;
 // A first-time visitor should get rallies going; "Vừa" rarely makes a mistake.
-const DEFAULTS: Settings = { character: "ti-lua", difficulty: "easy", format: "quick" };
+const DEFAULTS: Settings = { character: "ti-lua", venue: "yard", difficulty: "easy", format: "quick" };
 
 const store = {
   get(view: Window | null, key: string): string | null {
@@ -90,14 +91,13 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
   let shotCamera: CameraPose | null = null;
   /** Seconds since the page opened, for anything that moves whether or not a match is on. */
   let clock = 0;
-  /** Who stands at the near end of the match that plays behind the menus. */
-  let preview: CharacterId = settings.character;
+  /** Who stands at the near end of the match that plays behind the menus, and where that match is played. */
+  let preview: { character: CharacterId; venue: Venue } = { character: settings.character, venue: settings.venue };
   /** Behind the menus two computer players keep a match going, so the first thing a visitor sees is the game. */
   let backdrop: { world: World; a: AiController; b: AiController } | null = null;
   const still = (): boolean => view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   /** Wider than tall. A square screen is laid out as a tall one, here and in the style sheet. */
   const isWide = (): boolean => (renderer?.aspect() ?? 1) > 1;
-  const foeOf = (c: CharacterId): CharacterId => (c === "ti-lua" ? "anh-hai" : "ti-lua");
   let matches = 0;
   const log: WorldEvent[] = [];
 
@@ -141,8 +141,10 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     result: null,
     on: {
       quickPlay: () => go("setup"),
-      preview: (character) => {
-        preview = character;
+      preview: (picked) => {
+        preview = { character: picked.character, venue: picked.venue };
+        // The hall is heard as soon as it is seen.
+        sfx.setVenue(picked.venue);
       },
       enter: (s) => start(s),
       back: () => go("title"),
@@ -160,22 +162,25 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     const menu: ScreenName | null = next === "match" ? null : next;
     showScreen(overlay, menu, ctx);
     sfx.setScene(next === "match" ? "match" : "menu");
+    // Also on the way back from a setup screen where the other court was only looked at.
+    sfx.setVenue(settings.venue);
     // A press held from before a pause must not be played on the way back in.
     assist.reset();
     if (next === "match") input.sample();
     if (next === "title" || next === "setup") {
       world = null;
-      preview = settings.character;
+      preview = { character: settings.character, venue: settings.venue };
     }
   }
 
   function start(partial: Partial<Settings> = {}): void {
     settings = { ...settings, ...partial };
-    const foe = foeOf(settings.character);
+    const foe = FOE[settings.character];
     names = { A: CHARACTERS[settings.character].name, B: CHARACTERS[foe].name };
     viewOpts = {
       human: HUMAN,
       characters: { A: settings.character, B: foe },
+      venue: settings.venue,
       reducedMotion: still(),
     };
     const seed = (opts.seed ?? Math.floor(Math.random() * 1e9)) + matches * 7919;
@@ -216,7 +221,8 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
     if (e.type === "net") sfx.net();
     if (e.type === "landed") sfx.land();
     if (e.type === "point") {
-      sfx.whistle();
+      // A whistle is how a point is called in the yard. In the hall the umpire calls it with an arm.
+      if (settings.venue === "yard") sfx.whistle();
       sfx.crowd(reactionTo(w, e));
     }
   }
@@ -304,7 +310,7 @@ export function createGame(root: HTMLElement, opts: GameOptions = {}) {
       // that no button stops.
       if (!still()) backdropStepper.advance(seconds);
       renderer.setCamera(menuCamera());
-      renderer.render(backdrop.world, 0, { human: HUMAN, characters: { A: preview, B: foeOf(preview) }, reducedMotion: still() });
+      renderer.render(backdrop.world, 0, { human: HUMAN, characters: { A: preview.character, B: FOE[preview.character] }, venue: preview.venue, reducedMotion: still() });
     }
     if (world) {
       hud.update(world);

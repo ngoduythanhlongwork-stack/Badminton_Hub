@@ -1,11 +1,20 @@
 /**
  * The game's sound. The rackets, the shuttle, the shoes and the whistle are made on the spot with the Web Audio
- * API. The pupils on the benches and the music are recordings (see licences.txt), fetched after the first tap or key
- * press, which is also when the audio context is created, as browsers require.
+ * API. The people watching and the music are recordings (see licences.txt), fetched after the first tap or key
+ * press, which is also when the audio context is created, as browsers require. Each court has its own set: the
+ * yard's pupils and its quiet tune, the hall's crowd and its match music. A set is fetched when its court is first
+ * shown.
  */
 import type { Grade } from "../sim/player";
 import type { Reaction } from "../sim/reaction";
 import type { ShotType } from "../sim/shots";
+import type { Venue } from "../venue";
+import arenaApplause from "./samples/arena-applause.mp3?url";
+import arenaCheer from "./samples/arena-cheer.mp3?url";
+import arenaMurmur from "./samples/arena-murmur.mp3?url";
+import arenaMusic from "./samples/arena-music.mp3?url";
+import arenaOoh from "./samples/arena-ooh.mp3?url";
+import arenaRoar from "./samples/arena-roar.mp3?url";
 import cheerChildren from "./samples/cheer-children.mp3?url";
 import cheerSmall from "./samples/cheer-small.mp3?url";
 import cheerStudents from "./samples/cheer-students.mp3?url";
@@ -26,16 +35,34 @@ const MASTER = 0.9;
 /** The benches stand back from the court: a little quieter than the rackets. */
 const CROWD_LEVEL = 0.8;
 /** How loud the music is behind the menus and during a match, where it must stay under the rackets and the benches. */
-const MUSIC_LEVEL = { menu: 0.16, match: 0.065 } as const;
-export type Scene = keyof typeof MUSIC_LEVEL;
+const MUSIC_LEVEL: Record<Venue, { menu: number; match: number }> = {
+  yard: { menu: 0.16, match: 0.065 },
+  // A fuller, busier piece than the yard's piano: set by measurement to come out at the same level.
+  arena: { menu: 0.135, match: 0.08 },
+};
+export type Scene = "menu" | "match";
+/**
+ * The hall is never silent: a thousand people talking low. Under everything else, and lower still behind the menus,
+ * where there is no match to wait for. The recording was made from far off and is very quiet (about -41 dB), which
+ * is why these are above 1.
+ */
+const MURMUR_LEVEL = { menu: 0.9, match: 1.6 } as const;
 
 /**
  * The recordings. The pupils: a school hall cheering (ten seconds, loudest at the start), a handful of people
  * cheering and clapping, small children cheering indoors (much the loudest file), children clapping, and a
  * disappointed "ồ". And one piece of music that joins its own beginning.
  */
-const RECORDINGS = { cheerStudents, cheerSmall, cheerChildren, claps, groan, music } as const;
+const RECORDINGS = { cheerStudents, cheerSmall, cheerChildren, claps, groan, music, arenaCheer, arenaApplause, arenaOoh, arenaRoar, arenaMurmur, arenaMusic } as const;
 type Recording = keyof typeof RECORDINGS;
+/** What each court needs. The hall: a crowd cheering, applauding, sighing, erupting, and murmuring, and its music. */
+const SETS: Record<Venue, Recording[]> = {
+  yard: ["cheerStudents", "cheerSmall", "cheerChildren", "claps", "groan", "music"],
+  arena: ["arenaCheer", "arenaApplause", "arenaOoh", "arenaRoar", "arenaMurmur", "arenaMusic"],
+};
+const MUSIC: Record<Venue, Recording> = { yard: "music", arena: "arenaMusic" };
+/** Recordings that run on and on under the rest. */
+type Bed = { name: Recording; src: AudioBufferSourceNode; level: GainNode };
 
 /** How each shot sounds off the strings: where the crack sits, how loud it is, how long it rings, and its thump. */
 const SHOT_SOUND: Record<ShotType, { freq: number; gain: number; seconds: number; thump: number }> = {
@@ -64,10 +91,14 @@ export function createSfx(view: Window | null) {
   /** Where every sound from the benches goes before the master. */
   let crowdBus: GainNode | null = null;
   let musicLevel: GainNode | null = null;
-  let musicSource: AudioBufferSourceNode | null = null;
+  let playing: Bed | null = null;
+  let murmur: Bed | null = null;
   let scene: Scene = "menu";
+  let venue: Venue = "yard";
   const loaded: Partial<Record<Recording, AudioBuffer>> = {};
-  let asked = false;
+  const asked = new Set<Venue>();
+  /** The recordings from the benches that are sounding now. */
+  const cheering = new Set<{ src: AudioBufferSourceNode; amp: GainNode }>();
   const busy = { play: 0, crowd: 0 };
   let muted = false;
   /** The page is in the background. */
@@ -125,28 +156,69 @@ export function createSfx(view: Window | null) {
     if (!muted) load();
   };
 
-  /** Starts the music if it has arrived. It is not one of the game's voices: it runs under all of them. */
-  const startMusic = () => {
-    if (!ctx || !musicLevel || musicSource || !loaded.music) return;
+  /** Sets a recording going round and round, coming in gently. Not one of the game's voices: it runs under them. */
+  const bed = (name: Recording, into: AudioNode, level: number): Bed | null => {
+    const buffer = loaded[name];
+    if (!ctx || !buffer) return null;
     const src = ctx.createBufferSource();
-    src.buffer = loaded.music;
+    src.buffer = buffer;
     src.loop = true;
-    src.connect(musicLevel);
-    // It comes in gently: a visitor is in the middle of choosing something when it arrives.
-    musicLevel.gain.setTargetAtTime(MUSIC_LEVEL[scene], ctx.currentTime, 0.5);
+    const own = ctx.createGain();
+    own.gain.setValueAtTime(0.0001, ctx.currentTime);
+    own.gain.setTargetAtTime(level, ctx.currentTime, 0.4);
+    chain(src, own, into);
     src.start();
-    musicSource = src;
+    return { name, src, level: own };
+  };
+  /** Lets one of those die away and then stops it. */
+  const fade = (b: Bed) => {
+    if (!ctx) return;
+    b.level.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25);
+    try {
+      b.src.stop(ctx.currentTime + 1.5);
+    } catch {
+      // Already stopped with the context.
+    }
   };
 
   /**
-   * Fetches the recordings, once. A visitor with the sound off does not pay for them until they turn it on. One that
-   * will not load or decode is simply not heard: the game's own sounds need nothing from the network.
+   * Plays the music of the court in view, if it has arrived; the tune of the court just left plays on until then,
+   * and gives way to the new one without a gap.
+   */
+  const startMusic = () => {
+    const want = MUSIC[venue];
+    if (!ctx || !musicLevel || playing?.name === want || !loaded[want]) return;
+    if (playing) fade(playing);
+    else musicLevel.gain.setValueAtTime(0, ctx.currentTime);
+    // A visitor is in the middle of choosing something when it arrives.
+    musicLevel.gain.setTargetAtTime(MUSIC_LEVEL[venue][scene], ctx.currentTime, 0.5);
+    playing = bed(want, musicLevel, 1);
+  };
+  /** The hall's murmur runs while the hall is in view and at no other time. */
+  const startMurmur = () => {
+    if (venue !== "arena") {
+      if (murmur) fade(murmur);
+      murmur = null;
+      return;
+    }
+    if (!crowdBus || murmur) return;
+    murmur = bed("arenaMurmur", crowdBus, MURMUR_LEVEL[scene]);
+  };
+
+  /**
+   * Fetches the recordings of the court in view, once. A visitor with the sound off does not pay for them until they
+   * turn it on, and one who never looks at the hall never pays for the hall. A recording that will not load or
+   * decode is simply not heard: the game's own sounds need nothing from the network. What is missing is asked for
+   * again the next time the court or the scene changes, not sooner: a file that is not there must not be fetched
+   * on every key press.
    */
   const load = () => {
     const audio = ctx;
-    if (!audio || asked || !view || typeof view.fetch !== "function") return;
-    asked = true;
-    for (const name of Object.keys(RECORDINGS) as Recording[]) {
+    const court = venue;
+    if (!audio || asked.has(court) || !view || typeof view.fetch !== "function") return;
+    asked.add(court);
+    for (const name of SETS[court]) {
+      if (loaded[name]) continue;
       view
         .fetch(RECORDINGS[name])
         .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`))))
@@ -162,9 +234,18 @@ export function createSfx(view: Window | null) {
         .then((buffer) => {
           if (ctx !== audio) return;
           loaded[name] = buffer;
-          if (name === "music") startMusic();
+          startMusic();
+          startMurmur();
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (ctx !== audio) return;
+          asked.delete(court);
+          // Without its own music a court is quiet. The other court's tune does not play on in its place.
+          if (name === MUSIC[court] && venue === court && playing && playing.name !== name) {
+            fade(playing);
+            playing = null;
+          }
+        });
     }
   };
   // pointerup and touchend count as gestures everywhere; pointerdown does not on iOS.
@@ -226,7 +307,7 @@ export function createSfx(view: Window | null) {
    * so that it never starts or stops with a click. No two plays are quite alike: each starts at a slightly
    * different place and runs a touch faster or slower.
    */
-  const recording = (name: Exclude<Recording, "music">, o: { at: number; gain: number; seconds?: number; offset?: number; fadeIn?: number; fadeOut?: number }) => {
+  const recording = (name: Recording, o: { at: number; gain: number; seconds?: number; offset?: number; fadeIn?: number; fadeOut?: number }) => {
     const buffer = loaded[name];
     if (!ctx || !crowdBus || !buffer || muted || ctx.state !== "running") return;
     const src = ctx.createBufferSource();
@@ -247,7 +328,27 @@ export function createSfx(view: Window | null) {
     amp.gain.setValueAtTime(o.gain, t + seconds - fadeOut);
     amp.gain.linearRampToValueAtTime(0.0001, t + seconds);
     chain(src, amp, crowdBus);
+    const live = { src, amp };
+    cheering.add(live);
+    const free = src.onended;
+    src.onended = (e) => {
+      cheering.delete(live);
+      free?.call(src, e);
+    };
     src.start(t, offset, span);
+  };
+  /** The people of the court just left fall silent: a hall's roar does not follow the visitor into the yard. */
+  const hush = () => {
+    if (!ctx) return;
+    for (const { src, amp } of cheering) {
+      amp.gain.cancelScheduledValues(ctx.currentTime);
+      amp.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.12);
+      try {
+        src.stop(ctx.currentTime + 0.7);
+      } catch {
+        // Already stopped with the context.
+      }
+    }
   };
 
   return {
@@ -302,6 +403,29 @@ export function createSfx(view: Window | null) {
     crowd(r: Reaction) {
       const k = r.heat;
       const at = 0.14 + Math.random() * 0.1;
+      if (venue === "arena") {
+        // A hall answers more slowly than a bench and for longer, and it never claps a small point as if it were a
+        // great one: a mistake gets a sigh and polite hands, a winner a cheer that grows with the rally, and the
+        // last point the roof.
+        if (r.final) {
+          // The stadium recording, for as long as a result takes to sink in, with the hall's own cheer over its start.
+          recording("arenaRoar", { at, gain: 0.9, offset: 0, seconds: 14, fadeIn: 0.15, fadeOut: 4 });
+          recording("arenaCheer", { at: at + 0.1, gain: 0.7, fadeOut: 2.5 });
+          recording("arenaApplause", { at: at + 1.5, gain: 0.9, fadeIn: 0.5, fadeOut: 2.5 });
+          return;
+        }
+        if (r.kind === "error") {
+          // The sigh itself is half a second into that file, and what follows it is only the stadium going on.
+          recording("arenaOoh", { at, gain: 0.4 + 0.3 * k, offset: 0.5, seconds: 2.4, fadeIn: 0.1, fadeOut: 1 });
+          recording("arenaApplause", { at: at + 0.7, gain: 0.4 + 0.4 * k, seconds: 2.5 + 2 * k, fadeIn: 0.3, fadeOut: 1.4 });
+          return;
+        }
+        recording("arenaCheer", { at, gain: 0.4 + 0.5 * k, seconds: 3 + 4 * k, fadeOut: 1.6 });
+        // The applause was recorded quietly: it needs more than the cheer to be heard under it.
+        recording("arenaApplause", { at: at + 0.4, gain: 0.5 + 0.4 * k, seconds: 3 + 3 * k, fadeIn: 0.3, fadeOut: 1.6 });
+        if (k >= 0.75) recording("arenaRoar", { at: at + 0.2, gain: 0.35, offset: 1 + Math.random() * 3, seconds: 5.5, fadeIn: 0.3, fadeOut: 2.2 });
+        return;
+      }
       const sorry = r.final ? 0.4 : r.kind === "error" ? 0.55 : 0.2;
       // Only the first second and a half of that file is the groan.
       recording("groan", { at, gain: sorry, offset: 0.2, seconds: 1.4, fadeOut: 0.4 });
@@ -323,7 +447,18 @@ export function createSfx(view: Window | null) {
     /** The music is softer during a match than behind the menus. */
     setScene(next: Scene) {
       scene = next;
-      if (ctx && musicLevel && musicSource) musicLevel.gain.setTargetAtTime(MUSIC_LEVEL[next], ctx.currentTime, 0.25);
+      if (!muted) load();
+      if (ctx && musicLevel && playing) musicLevel.gain.setTargetAtTime(MUSIC_LEVEL[venue][next], ctx.currentTime, 0.25);
+      if (ctx && murmur) murmur.level.gain.setTargetAtTime(MURMUR_LEVEL[next], ctx.currentTime, 0.4);
+    },
+    /** The court in view has changed: its people and its music take over. */
+    setVenue(next: Venue) {
+      if (next === venue) return;
+      venue = next;
+      hush();
+      if (!muted) load();
+      startMusic();
+      startMurmur();
     },
     /** A menu button. */
     click() {
@@ -349,17 +484,20 @@ export function createSfx(view: Window | null) {
     },
     dispose() {
       for (const type of GESTURES) view?.removeEventListener(type, unlock);
-      try {
-        musicSource?.stop();
-      } catch {
-        // Already stopped with the context.
+      for (const b of [playing, murmur]) {
+        try {
+          b?.src.stop();
+        } catch {
+          // Already stopped with the context.
+        }
       }
       void ctx?.close();
       ctx = null;
       master = null;
       crowdBus = null;
       musicLevel = null;
-      musicSource = null;
+      playing = null;
+      murmur = null;
     },
   };
 }

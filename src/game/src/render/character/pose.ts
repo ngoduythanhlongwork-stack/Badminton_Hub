@@ -117,6 +117,9 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   const commit = s ? (now < s.hitAt ? smooth(progress.windup) : 1 - smooth(progress.recover)) : 0;
   const celebrating = a.mood !== "play" && !s;
   const since = now - a.moodSince;
+  // A dive: thrown flat as the racket goes out, down on the floor for the first half of the recovery, then up again.
+  // A short one is only a deep stretch.
+  const dive = s?.dive ? clamp(s.dive.far / 0.9, 0.5, 1) * (now < s.hitAt ? smooth(progress.windup) : 1 - smooth((progress.recover - 0.5) / 0.5)) : 0;
 
   // --- Trunk, before any reach: where the body would be if the racket were easy to get to.
   const speed = Math.hypot(p.vel.x, p.vel.z);
@@ -125,7 +128,7 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   a.lean.z = lerp(a.lean.z, (p.vel.z / 4.6) * 0.16, k);
   const split = p.splitUntil > now ? 0.06 : 0;
   const low = s?.family === "under" ? 0.16 * commit : 0;
-  let pelvisY = leg * (READY - split - low) - 0.015 * Math.min(1, speed / 2);
+  let pelvisY = lerp(leg * (READY - split - low) - 0.015 * Math.min(1, speed / 2), leg * 0.34, dive);
   let slump = 0;
   let cheerHop = 0;
   if (celebrating) {
@@ -153,7 +156,7 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   };
   const target = s ? swingTarget(p, end, s) : simHead;
   const toward = s ? unit({ x: target.x - p.pos.x, y: 0, z: target.z - p.pos.z }, forward) : forward;
-  const spine = unit(
+  let spine = unit(
     {
       x: a.lean.x + toward.x * 0.2 * commit + forward.x * slump,
       y: 1,
@@ -161,6 +164,12 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
     },
     UP,
   );
+  if (dive > 0) {
+    // The chest goes out over the floor towards the shuttle, as far as leaves the arm room to swing.
+    const flat = Math.hypot(target.x - p.pos.x, target.z - p.pos.z);
+    const out = clamp(flat - 0.75, 0, b.torso * 0.96) / b.torso;
+    spine = unit(lerp3(spine, { x: toward.x * out, y: Math.sqrt(1 - out * out), z: toward.z * out }, dive), UP);
+  }
 
   let pelvis: Vec3 = { x: p.pos.x, y: pelvisY + cheerHop, z: p.pos.z };
   let chest = add(pelvis, scale(spine, b.torso));
@@ -172,7 +181,7 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
     // Worked out for the moment of contact, then blended in and out with the stroke.
     const shoulder0 = add(chest, scale(shoulderLine, b.shoulderHalf));
     // A low shuttle is met by bending the knees, down to a deep lunge and no further.
-    const lowest = leg * 0.42 - pelvis.y;
+    const lowest = Math.min(0, leg * 0.42 - pelvis.y);
     let shift: Vec3 = { x: 0, y: 0, z: 0 };
     const gap = sub(target, shoulder0);
     const short = len(gap) - armReach;
@@ -237,6 +246,8 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
         ? add(shoulder.L, scale(unit(sub(w.shuttle.pos, shoulder.L), UP), armLen * 0.9))
         : along(shoulder.L, shoulderLine, -armLen * 0.6, -armLen * 0.15, forward, -armLen * 0.35);
     free = lerp3(free, pose, commit);
+    // Thrown out ahead with the racket, to break the fall.
+    if (dive > 0) free = lerp3(free, along(add(shoulder.L, scale(toward, armLen * 0.85)), right, 0, -0.12, forward, 0), dive);
   } else if (speed > 0.4) {
     const swing = Math.sin(now * 11) * 0.12 * Math.min(1, speed / 3);
     free = along(free, right, 0, 0, forward, swing);
@@ -255,7 +266,7 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   });
 
   // --- Legs: the gait owns the feet; the knees follow.
-  const airborne = hop > 0.03;
+  const airborne = hop > 0.03 || dive > 0.5;
   // A little inside what the leg can really do, so a foot is lifted a frame before it would be dragged.
   const reachOnFloor = Math.sqrt(Math.max(0.01, (leg * 0.96) ** 2 - Math.min(pelvis.y, leg * 0.94) ** 2));
   stepGait(a.gait, { centre: pelvis, right, stance: b.stance * (1 + 0.5 * commit), hipHalf: b.hipHalf, reach: reachOnFloor, airborne }, dt);
@@ -266,7 +277,9 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
     const g = a.gait.feet[f];
     const side = f === "L" ? -1 : 1;
     // In the air the legs trail a little bent under the body.
-    const goal = airborne ? { x: g.pos.x, y: Math.max(0, pelvis.y - leg * 0.9), z: g.pos.z - forward.z * 0.08 * side } : g.pos;
+    let goal = airborne ? { x: g.pos.x, y: Math.max(0, pelvis.y - leg * 0.9), z: g.pos.z - forward.z * 0.08 * side } : g.pos;
+    // In a dive the legs trail out behind, one a little higher than the other.
+    if (dive > 0) goal = lerp3(goal, along(sub(pelvis, scale(toward, leg * 0.93)), right, side * 0.14, 0.07 + (side > 0 ? 0.1 : 0) - pelvis.y, forward, 0), dive);
     const limb = solveLimb(hip[f], goal, b.thigh, b.shin, { x: forward.x + right.x * side * 0.25, y: 0.1, z: forward.z + right.z * side * 0.25 });
     knee[f] = limb.mid;
     foot[f] = limb.end;

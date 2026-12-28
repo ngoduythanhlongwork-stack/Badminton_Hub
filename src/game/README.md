@@ -2,7 +2,7 @@
 
 Game cầu lông chạy trên trình duyệt, mang không khí sân phong trào Việt Nam. Đây là một gói tách riêng (ADR-024): không đăng nhập, không gọi API, không lưu gì lên máy chủ (D-30).
 
-Trạng thái: **Đợt 1b, một lát cắt hoàn chỉnh.** Một sân (sân trường), hai nhân vật (Tí Lửa, Anh Hai), đánh đơn với máy ở hai mức, bàn phím và cảm ứng, tiếng vợt tổng hợp, khán giả và nhạc nền là bản thu CC0. Chưa có: các sân và nhân vật khác, đánh đôi, cú đặc biệt, phát lại, bình luận. Thiết kế: `docs/superpowers/specs/2026-12-25-san-nha-game-design.md`.
+Trạng thái: **Đợt 2a.** Hai sân (sân trường; nhà thi đấu có trọng tài, khán đài gần hai nghìn người và nhạc riêng), bốn nhân vật (Tí Lửa, Anh Hai, Lý Tông Vỹ, Lâm Đan; hai tên sau là tên người thật theo quyết định của chủ dự án, chưa xin phép, xem `TECHNICAL_NOTES.md`), đánh đơn với máy ở hai mức, bàn phím và cảm ứng, tiếng vợt tổng hợp, khán giả và nhạc nền là bản thu CC0. Chưa có: lối đánh riêng cho từng nhân vật, đánh đôi, cú đặc biệt, phát lại, bình luận. Thiết kế: `docs/superpowers/specs/2026-12-25-san-nha-game-design.md`.
 
 Trong ứng dụng web, game được phục vụ ở `/san-nha` (xem `src/web/README.md`).
 

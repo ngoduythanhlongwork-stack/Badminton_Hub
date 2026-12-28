@@ -35,6 +35,11 @@ export interface Stroke {
   /** Where the racket is heading while it swings, then where it met (or missed) the shuttle. */
   reachFor: Vec3;
   grade: Grade | null;
+  /**
+   * Set when the stroke is a dive at a low shuttle out of reach: the body is thrown at this speed until the racket
+   * comes through, `far` metres in all.
+   */
+  dive: { vx: number; vz: number; far: number } | null;
 }
 
 export interface Player {
@@ -79,17 +84,24 @@ export function stepPlayer(p: Player, input: PlayerInput, end: End, now: number,
   if (now < p.lockedUntil) top = 0;
   else if (p.stroke && now < p.stroke.endsAt) top *= MOVE.strokeSlow;
 
-  const dvx = r * end * top - p.vel.x;
-  const dvz = -f * end * top - p.vel.z;
-  const dv = Math.hypot(dvx, dvz);
-  const rate = (m < 0.05 || top === 0 ? MOVE.brake : MOVE.accel) * (now < p.splitUntil ? MOVE.splitBoost : 1);
-  const step = rate * dt;
-  if (dv <= step) {
-    p.vel.x += dvx;
-    p.vel.z += dvz;
+  const dive = p.stroke && !p.stroke.resolved ? p.stroke.dive : null;
+  if (dive) {
+    // In the air: the feet have no say until the racket has come through.
+    p.vel.x = dive.vx;
+    p.vel.z = dive.vz;
   } else {
-    p.vel.x += (dvx / dv) * step;
-    p.vel.z += (dvz / dv) * step;
+    const dvx = r * end * top - p.vel.x;
+    const dvz = -f * end * top - p.vel.z;
+    const dv = Math.hypot(dvx, dvz);
+    const rate = (m < 0.05 || top === 0 ? MOVE.brake : MOVE.accel) * (now < p.splitUntil ? MOVE.splitBoost : 1);
+    const step = rate * dt;
+    if (dv <= step) {
+      p.vel.x += dvx;
+      p.vel.z += dvz;
+    } else {
+      p.vel.x += (dvx / dv) * step;
+      p.vel.z += (dvz / dv) * step;
+    }
   }
   p.pos.x += p.vel.x * dt;
   p.pos.z += p.vel.z * dt;

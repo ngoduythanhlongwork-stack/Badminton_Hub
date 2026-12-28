@@ -36,7 +36,8 @@ function playMatch(format: MatchFormat, a: Difficulty, b: Difficulty, seed: numb
     }
     for (const side of ["A", "B"] as const) {
       const p = w.players[side];
-      out.topSpeed = Math.max(out.topSpeed, Math.hypot(p.vel.x, p.vel.z));
+      // On their feet, that is: a dive is thrown faster than anybody runs.
+      if (!(p.stroke?.dive && !p.stroke.resolved)) out.topSpeed = Math.max(out.topSpeed, Math.hypot(p.vel.x, p.vel.z));
       if (p.pos.z * courtEnd(w, side) <= 0) out.crossedNet = true;
     }
   }
