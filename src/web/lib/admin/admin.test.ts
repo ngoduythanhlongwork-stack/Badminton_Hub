@@ -117,6 +117,13 @@ describe("readVenueDraft", () => {
     expect(readVenueDraft(form({ name: "Sân", latitude: "abc", longitude: "106" }), [], now).errors).toHaveProperty("latitude");
   });
 
+  // Venues loaded from a reviewed list carry the source "LISTING". Saving one in the editor must not
+  // turn that into "the venue published this price", which nobody checked.
+  test("a price read from a listing article keeps that source through an edit", () => {
+    const { request } = readVenueDraft(form({ name: "Sân Kỳ Hòa", priceAmount: "40000", priceSource: "LISTING" }), [], now);
+    expect(request?.price).toMatchObject({ amountMinor: 40000, sourceKind: "LISTING" });
+  });
+
   test("only the name is required for a draft; a blank price sends none", () => {
     const { request } = readVenueDraft(form({ name: "Sân Hoa Lư" }), [], now);
     expect(request).toMatchObject({ name: "Sân Hoa Lư", latitude: null, longitude: null, price: null });

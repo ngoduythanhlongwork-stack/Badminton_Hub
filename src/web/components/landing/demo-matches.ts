@@ -2,6 +2,12 @@
  * Illustrative matches for the landing page. Not real games, venues or people:
  * every place they render is labelled "Ví dụ minh họa". Replace with live data
  * only through the matches API, never by editing these into "real" examples.
+ *
+ * The figures are made up but sized to the pilot's venue list (D-31,
+ * `infra/data/hcm-pilot-venues.csv`): each district has venues in that list,
+ * the distances are ones a player near the Quận 3 and Quận 10 border would see
+ * to venues there, and each fee is about that district's listed court price
+ * shared among the players, with shuttles on top.
  */
 export type DemoMatch = {
   id: string;
@@ -46,17 +52,17 @@ export const otherMatches: DemoMatch[] = [
     level: "Trung bình+",
     openSlots: 1,
     capacity: 6,
-    feePerPerson: "75.000 đ",
+    feePerPerson: "45.000 đ",
     host: "Thảo",
     hostRecord: "9/10 kèo diễn ra đúng hẹn",
     reasons: [],
   },
   {
-    id: "demo-pn",
+    id: "demo-q5",
     start: "20:00",
     end: "22:00",
-    district: "Phú Nhuận",
-    distance: "2,4 km",
+    district: "Quận 5",
+    distance: "2,3 km",
     format: "Đánh đôi",
     level: "Mới chơi+",
     openSlots: 4,

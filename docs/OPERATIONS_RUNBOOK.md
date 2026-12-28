@@ -135,6 +135,24 @@ manifest. Preserve any needed development data with the backup script first. Rec
 `docker compose -f infra/compose.yaml down -v` deletes PostgreSQL and Redis volumes; only the operator may
 authorize that action.
 
+## Pilot venue list
+
+The pilot's venues (D-31) come from `infra/data/hcm-pilot-venues.csv`, a reviewed table with one source
+link per row. Load it with `cmd/import-venues` (`src/backend/README.md`): run it once without `-apply`
+and read the report, then with `-apply`. The account in `IMPORT_ACCOUNT_ID` must be an Admin; the first
+one is made with `cmd/bootstrap-admin`, which works only while no account holds any permission.
+
+- Rows marked `no` lack opening hours or coordinates that could be checked against the address, or carry a
+  doubt written in `notes`. Complete the row, set `load` to `yes`, and load the file again: venues already
+  in the catalogue are kept as they are.
+- Prices in the table were read from round-up articles, not confirmed with the venues, and are stored with
+  the source `LISTING`. Change the source in the admin console when a venue confirms its price.
+- Most coordinates are a point on the right street in the right ward, not the venue's door. Nothing in the
+  product measures distance or draws a map yet; pin each venue before either ships.
+- Keep the pilot database away from end-to-end runs. A local Playwright run registers test accounts and
+  venues through the API it is pointed at, and its setup claims the one-time admin bootstrap if no Admin
+  exists yet. Point it at an API on a separate database.
+
 ## Provider handoff
 
 The domain already depends on ports rather than vendor SDKs:

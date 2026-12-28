@@ -255,6 +255,10 @@ func validatePublish(v Venue) error {
 	return nil
 }
 
+// CheckPublishable reports whether a draft carries everything a published venue
+// needs (D-11), so a batch can be refused before any of it is created.
+func CheckPublishable(d Draft) error { return validatePublish(venueFromDraft(d)) }
+
 type PostgresRepository struct{ pool *pgxpool.Pool }
 
 func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {

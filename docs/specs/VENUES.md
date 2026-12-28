@@ -50,3 +50,5 @@ Khách xem public theo D-09; quản lý chỉ sửa phạm vi được giao.
 
 D-11 chốt quyền/dữ liệu venue và hoãn rating/filter rating; D-09 chốt dữ liệu công khai;
 D-15 cấm đổi venue khi đã có HELD/JOINED.
+D-31 chốt cách đưa sân thí điểm vào danh mục: bảng có người duyệt, có nguồn từng dòng, nạp bằng `cmd/import-venues`;
+giá từ bài tổng hợp mang nguồn `LISTING`.
