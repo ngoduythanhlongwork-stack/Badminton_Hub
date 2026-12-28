@@ -7,9 +7,10 @@ State on 2026-12-28 (branch `data/hcm-pilot-venues`, not pushed when this was wr
 - `src/backend/cmd/import-venues`: loads `yes` rows through `venues.Service`, publishes them, skips venues already there (same name and address). Dry run unless `-apply`.
 - Price source kind `LISTING` (article, not confirmed with the venue), also in the admin form's list (`src/web/lib/admin/commands.ts`).
 
+## Loaded locally
+- 2026-12-28, on the owner's go-ahead: the owner's local account was made Admin with `cmd/bootstrap-admin` (the one-time grant is now spent on the local database), then the 62 `yes` rows were loaded and published. A second run added none. `GET /api/v1/venues` returns 62.
+
 ## Waiting on the owner
-- Review of the table, and the go-ahead to load. Nothing was loaded into the local database on 2026-12-28: after the cleanup it holds the owner's account and no venues.
-- The owner's local account holds no permission. Loading needs an Admin: `cmd/bootstrap-admin` works once, only while no account holds any permission.
 - Conventions proposed in D-31 and not yet confirmed: `area` = pre-July-2025 district names; price = low end of the article's range; which districts the pilot covers.
 
 ## Open work
