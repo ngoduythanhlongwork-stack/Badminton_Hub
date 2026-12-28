@@ -69,6 +69,8 @@ export const PRICE_SOURCES: Option<string>[] = [
   { value: "VENUE", label: "Sân công bố" },
   { value: "PHONE", label: "Gọi điện hỏi sân" },
   { value: "VISIT", label: "Đến tận nơi" },
+  // Read from a round-up article, not checked with the venue (cmd/import-venues loads these).
+  { value: "LISTING", label: "Bài tổng hợp trên mạng, chưa hỏi sân" },
 ];
 
 const NAME_MAX = 120;
