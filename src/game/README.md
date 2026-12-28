@@ -1,10 +1,10 @@
-# SÂN NHÀ
+# HUYỀN THOẠI SÂN CẦU
 
-Game cầu lông chạy trên trình duyệt, mang không khí sân phong trào Việt Nam. Đây là một gói tách riêng (ADR-024): không đăng nhập, không gọi API, không lưu gì lên máy chủ (D-30).
+Game cầu lông chạy trên trình duyệt, kể chuyện một cậu học trò mê cầu lông: bắt đầu ở sân trường, giỏi dần lên tới khi đánh giải lớn trong nhà thi đấu (hai sân của game). Tên cũ là SÂN NHÀ, đổi ngày 2026-12-28 (D-32). Đây là một gói tách riêng (ADR-024): không đăng nhập, không gọi API, không lưu gì lên máy chủ (D-30). Tên trong mã giữ như cũ: `window.__sanNha`, lớp CSS `sn-` và hai khóa `sannha.*`.
 
 Trạng thái: **Đợt 2a.** Hai sân (sân trường; nhà thi đấu có trọng tài, khán đài gần hai nghìn người và nhạc riêng), bốn nhân vật (Tí Lửa, Anh Hai, Lý Tông Vỹ, Lâm Đan; hai tên sau là tên người thật theo quyết định của chủ dự án, chưa xin phép, xem `TECHNICAL_NOTES.md`), đánh đơn với máy ở hai mức, bàn phím và cảm ứng, tiếng vợt tổng hợp, khán giả và nhạc nền là bản thu CC0. Chưa có: lối đánh riêng cho từng nhân vật, đánh đôi, cú đặc biệt, phát lại, bình luận. Thiết kế: `docs/superpowers/specs/2026-12-25-san-nha-game-design.md`.
 
-Trong ứng dụng web, game được phục vụ ở `/san-nha` (xem `src/web/README.md`).
+Trong ứng dụng web, game được phục vụ ở `/huyen-thoai-san-cau` (địa chỉ cũ `/san-nha` chuyển hướng về đây; xem `src/web/README.md`).
 
 ## Chạy
 

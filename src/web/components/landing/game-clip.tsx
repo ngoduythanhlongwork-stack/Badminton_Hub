@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 type Connection = { saveData?: boolean };
 
 /**
- * The silent clip of SÂN NHÀ with its own stop button. It plays only while at least half of it is on
+ * The silent clip of HUYỀN THOẠI SÂN CẦU with its own stop button. It plays only while at least half of it is on
  * screen, and never by itself for a visitor who asked for less motion or less data. `children` sit
  * beside the button, under the picture.
  */
@@ -46,15 +46,15 @@ export function GameClip({ children }: { children: ReactNode }) {
     <>
       <video
         ref={video}
-        src="/media/san-nha-intro.mp4"
-        poster="/media/san-nha-intro.jpg"
+        src="/media/huyen-thoai-san-cau-intro.mp4"
+        poster="/media/huyen-thoai-san-cau-intro.jpg"
         width={960}
         height={540}
         muted
         loop
         playsInline
         preload="none"
-        aria-label="Đoạn phim không tiếng quay từ game SÂN NHÀ: hai người đánh cầu lông trong sân trường có học sinh ngồi xem, rồi hai tuyển thủ đánh trong nhà thi đấu có trọng tài và khán đài kín chỗ."
+        aria-label="Đoạn phim không tiếng quay từ game HUYỀN THOẠI SÂN CẦU: hai người đánh cầu lông trong sân trường có học sinh ngồi xem, rồi hai tuyển thủ đánh trong nhà thi đấu có trọng tài và khán đài kín chỗ."
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         className="block h-auto w-full bg-court-deep"

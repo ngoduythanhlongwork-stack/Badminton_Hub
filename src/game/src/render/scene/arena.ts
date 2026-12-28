@@ -2,12 +2,15 @@ import * as THREE from "three";
 import { COURT, type End } from "../../sim/court";
 import type { Reaction } from "../../sim/reaction";
 import { POINT_PAUSE } from "../../sim/world";
-import { hex, paint, toon } from "../look";
+import { fitLettering, hex, paint, toon } from "../look";
 import { swell } from "./crowd";
 import type { Stage } from "./index";
 import { createKit, type Kit } from "./kit";
 import { buildStands, TIER, type Bank } from "./stands";
 import { netTexture } from "./yard";
+
+/** The game's name, on the mat, the boards and the screens: this is the tournament the player has worked towards. */
+const EVENT = "HUYỀN THOẠI SÂN CẦU";
 
 const W = COURT.halfWidth;
 const L = COURT.halfLength;
@@ -86,15 +89,18 @@ function matTexture(): { texture: THREE.CanvasTexture; width: number; length: nu
     // The event's name down both sides of the court, its feet towards the lines: the camera stands at either end,
     // and words laid across the mat would be upside down from one of them.
     c.fillStyle = "rgba(244, 236, 214, 0.5)";
-    c.font = `700 ${Math.round(0.72 * sx)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    // Up to 5.2 m long: it lies between the umpire by the net and the line judge at the corner.
+    fitLettering(c, EVENT, Math.round(0.72 * sx), 5.2 * sx);
     c.textAlign = "center";
     c.textBaseline = "middle";
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) {
         c.save();
-        c.translate(x(side * (W + 1.3)), z(end * 4.3));
+        c.translate(x(side * (W + 1.3)), z(end * 3.9));
         c.rotate((side * Math.PI) / 2);
-        c.fillText("SÂN NHÀ OPEN", 0, 0);
+        // The mat's picture has more pixels to the metre along the court than across it.
+        c.scale(sz / sx, 1);
+        c.fillText(EVENT, 0, 0);
         c.restore();
       }
     }
@@ -102,20 +108,27 @@ function matTexture(): { texture: THREE.CanvasTexture; width: number; length: nu
   return { texture, width, length };
 }
 
-/** What runs along the boards and the front of the stands: the event and the site it belongs to, over and over. */
-function bannerTexture(): THREE.CanvasTexture {
-  const texture = paint(1024, 128, (c, w, h) => {
+/**
+ * What runs along the boards and the front of the stands: the event and the site it belongs to, over and over.
+ * `aspect` is the shape of the stretch of wall one repeat covers, so the letters keep their own proportions.
+ */
+function bannerTexture(aspect: number): THREE.CanvasTexture {
+  const texture = paint(Math.round(128 * aspect), 128, (c, w, h) => {
     c.fillStyle = "#0e1622";
     c.fillRect(0, 0, w, h);
     c.textBaseline = "middle";
     c.textAlign = "center";
-    c.font = '700 84px "Barlow Condensed", "Arial Narrow", sans-serif';
+    // The two names share what is left over equally, on both sides of the rule between them.
+    const SITE = "BADMINTON HUB";
+    const both = fitLettering(c, EVENT + SITE, 80, w - 160);
+    const event = c.measureText(EVENT).width;
+    const gap = (w - both) / 4;
     c.fillStyle = hex(HALL.yellow);
-    c.fillText("SÂN NHÀ OPEN", w * 0.27, h * 0.54);
+    c.fillText(EVENT, gap + event / 2, h * 0.56);
     c.fillStyle = hex(HALL.paper);
-    c.fillText("BADMINTON HUB", w * 0.76, h * 0.54);
+    c.fillText(SITE, w - gap - (both - event) / 2, h * 0.56);
     c.fillStyle = hex(HALL.yellow);
-    c.fillRect(w * 0.515, h * 0.3, 6, h * 0.4);
+    c.fillRect(gap * 2 + event - 3, h * 0.3, 6, h * 0.4);
     c.fillRect(w - 3, h * 0.3, 6, h * 0.4);
     c.fillRect(-3, h * 0.3, 6, h * 0.4);
   });
@@ -133,11 +146,12 @@ function screenTexture(): THREE.CanvasTexture {
     c.fillRect(0, h - 10, w, 10);
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.font = '700 120px "Barlow Condensed", "Arial Narrow", sans-serif';
-    c.fillText("SÂN NHÀ", w / 2, h * 0.42);
+    fitLettering(c, "HUYỀN THOẠI", 96, w - 100);
+    c.fillText("HUYỀN THOẠI", w / 2, h * 0.27);
+    c.fillText("SÂN CẦU", w / 2, h * 0.59);
     c.fillStyle = hex(HALL.paper);
-    c.font = '600 52px "Barlow Condensed", "Arial Narrow", sans-serif';
-    c.fillText("OPEN · CHUNG KẾT", w / 2, h * 0.74);
+    fitLettering(c, "CHUNG KẾT", 46, w - 60);
+    c.fillText("CHUNG KẾT", w / 2, h * 0.85);
   });
 }
 
@@ -306,10 +320,13 @@ export function buildArena(scene: THREE.Scene, anisotropy: number): Stage {
   }
 
   // Boards round the mat, their faces lit.
-  const banner = keep(bannerTexture());
-  banner.anisotropy = anisotropy;
+  // Facing walls are the same size and share one picture.
+  const banners = new Map<string, THREE.CanvasTexture>();
   const strip = (length: number, height: number, repeat: number, x: number, y: number, z: number, turn: number) => {
-    const map = keep(banner.clone());
+    const size = `${length} ${height} ${repeat}`;
+    const map = banners.get(size) ?? keep(bannerTexture(length / repeat / height));
+    banners.set(size, map);
+    map.anisotropy = anisotropy;
     map.repeat.set(repeat, 1);
     const face = new THREE.Mesh(keep(new THREE.PlaneGeometry(length, height)), keep(new THREE.MeshBasicMaterial({ map })));
     face.position.set(x, y + height / 2, z);
@@ -318,16 +335,16 @@ export function buildArena(scene: THREE.Scene, anisotropy: number): Stage {
   };
   for (const s of [-1, 1]) {
     kit.box(0.12, BOARD.height, BOARD.z * 2, HALL.parapet, s * BOARD.x, 0, 0);
-    strip(BOARD.z * 2, BOARD.height - 0.08, 3, s * (BOARD.x - 0.065), 0.04, 0, (-s * Math.PI) / 2);
+    strip(BOARD.z * 2, BOARD.height - 0.08, 2, s * (BOARD.x - 0.065), 0.04, 0, (-s * Math.PI) / 2);
     kit.box(BOARD.x * 2, BOARD.height, 0.12, HALL.parapet, 0, 0, s * BOARD.z);
-    strip(BOARD.x * 2, BOARD.height - 0.08, 2, 0, 0.04, s * (BOARD.z - 0.065), s === 1 ? Math.PI : 0);
+    strip(BOARD.x * 2, BOARD.height - 0.08, 1, 0, 0.04, s * (BOARD.z - 0.065), s === 1 ? Math.PI : 0);
   }
 
   // The stands, with the same words along the wall in front of the first row.
   for (const bank of BANKS) {
     tiers(far, bank);
     const length = bank.halfLength * 2 + 0.6;
-    strip(length, 0.7, Math.round(length / 6.2), bank.front.x - bank.out.x * 0.17, 0.45, bank.front.z - bank.out.z * 0.17, Math.atan2(-bank.out.x, -bank.out.z));
+    strip(length, 0.7, Math.round(length / 8.2), bank.front.x - bank.out.x * 0.17, 0.45, bank.front.z - bank.out.z * 0.17, Math.atan2(-bank.out.x, -bank.out.z));
     // A line of light along the top of that wall.
     const sideways = Math.abs(bank.out.x) > 0.5;
     glow.box(sideways ? 0.05 : length, 0.05, sideways ? length : 0.05, HALL.amber, bank.front.x - bank.out.x * 0.17, TIER.first + 0.42, bank.front.z - bank.out.z * 0.17);
@@ -344,14 +361,14 @@ export function buildArena(scene: THREE.Scene, anisotropy: number): Stage {
     for (let i = 0; i < 3; i += 1) glow.box(0.8, 0.1, 0.8, HALL.lamp, -2.3 + i * 2.3, RIG.y - 0.2, s * RIG.z);
   }
 
-  // Screens high in the four corners, turned to the court.
+  // Screens high in the four corners, turned to the court: far enough in that the whole screen is clear of the wall.
   const screenMap = keep(screenTexture());
   const screenGeo = keep(new THREE.PlaneGeometry(8, 4.5));
   const screenMat = keep(new THREE.MeshBasicMaterial({ map: screenMap }));
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const screen = new THREE.Mesh(screenGeo, screenMat);
-      screen.position.set(sx * 19.6, 7.4, sz * 17);
+      screen.position.set(sx * 18, 8.4, sz * 17);
       screen.lookAt(0, 5, sz * 3);
       root.add(screen);
     }

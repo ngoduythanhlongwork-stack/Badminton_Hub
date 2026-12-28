@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { hex, paint, PALETTE, seeded } from "../look";
+import { fitLettering, hex, paint, PALETTE, seeded } from "../look";
 import type { Kit } from "./kit";
 
 /** Where the classroom block's corridor begins, behind the far baseline. */
@@ -211,6 +211,8 @@ function furniture(kit: Kit): Array<{ x: number; z: number; turn: number }> {
 
 const FLAG = { x: 9.6, z: -11.5, top: 8.6, width: 2.4, height: 1.6 };
 
+const SCHOOL_NAME = "TRƯỜNG TIỂU HỌC SÂN CẦU";
+
 /** Words on cloth and board: the banner along the upper corridor and the name over the middle door. */
 function signs(group: THREE.Group, keep: <T extends { dispose: () => void }>(x: T) => T): void {
   const banner = keep(
@@ -236,10 +238,10 @@ function signs(group: THREE.Group, keep: <T extends { dispose: () => void }>(x: 
       c.fillStyle = "#1f3f7a";
       c.fillRect(0, 0, w, h);
       c.fillStyle = "#f6f1e1";
-      c.font = '700 44px "Barlow Condensed", "Arial Narrow", sans-serif';
+      fitLettering(c, SCHOOL_NAME, 44, w - 36);
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillText("TRƯỜNG TIỂU HỌC SÂN NHÀ", w / 2, h / 2 + 2);
+      c.fillText(SCHOOL_NAME, w / 2, h / 2 + 2);
     }),
   );
   const board = new THREE.Mesh(keep(new THREE.PlaneGeometry(4.6, 0.86)), keep(new THREE.MeshBasicMaterial({ map: name })));

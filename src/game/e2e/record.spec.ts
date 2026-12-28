@@ -1,7 +1,7 @@
 /**
  * Records the short clip the landing page shows, straight from the running game: computer-against-computer
  * rallies in the schoolyard and then in the tournament hall, each seen from three cameras. Not a check: run with
- * `npx playwright test record --workers=1`. It writes `src/web/public/media/san-nha-intro.{mp4|webm}` and its
+ * `npx playwright test record --workers=1`. It writes `src/web/public/media/huyen-thoai-san-cau-intro.{mp4|webm}` and its
  * opening frame as a poster image beside it.
  *
  * It drives the Edge that ships with Windows, because the Chromium that Playwright downloads cannot encode H.264
@@ -105,9 +105,9 @@ test("@record the landing page clip", async ({ page }, info) => {
     PARTS,
   );
   const ext = clip.mime.startsWith("video/mp4") ? "mp4" : "webm";
-  const file = resolve(out, `san-nha-intro.${ext}`);
+  const file = resolve(out, `huyen-thoai-san-cau-intro.${ext}`);
   writeFileSync(file, Buffer.from(clip.base64, "base64"));
 
-  writeFileSync(resolve(out, "san-nha-intro.jpg"), Buffer.from(clip.poster, "base64"));
+  writeFileSync(resolve(out, "huyen-thoai-san-cau-intro.jpg"), Buffer.from(clip.poster, "base64"));
   console.log(`RECORDED ${clip.mime} -> ${file} (${Math.round((clip.base64.length * 0.75) / 1024)} kB)`);
 });

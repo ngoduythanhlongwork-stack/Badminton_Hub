@@ -8,6 +8,13 @@ import "./ui/ui.css";
 import { createGame } from "./app/game";
 import { createRenderer } from "./render";
 
+// The signs in both venues are painted once, with this font: without it they would keep a stand-in's letters. A slow
+// network does not hold the game up for long, and a failed download does not hold it up at all.
+await Promise.race([
+  document.fonts.load('700 20px "Barlow Condensed"', "SÂN CẦU 0").catch(() => undefined),
+  new Promise((go) => setTimeout(go, 1500)),
+]);
+
 const root = document.getElementById("app");
 if (root) {
   const params = new URLSearchParams(location.search);

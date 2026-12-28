@@ -27,9 +27,10 @@ const PUBLIC_PATHS = [
   /^\/venues(\/[^/]+)?$/,
   // A player's public profile (D-09); /players itself is not a page.
   /^\/players\/[^/]+$/,
-  // The SÂN NHÀ game (D-30): static files with no account behind them. Its assets have a file extension, so the
+  // The HUYỀN THOẠI SÂN CẦU game (D-30): static files with no account behind them. Its assets have a file extension, so the
   // matcher below already skips them; only the bare path arrives here.
-  /^\/san-nha$/,
+  // /san-nha is its old address: next.config.ts redirects it, and it must not end at the login page either.
+  /^\/(huyen-thoai-san-cau|san-nha)$/,
 ];
 
 function isPublic(pathname: string): boolean {

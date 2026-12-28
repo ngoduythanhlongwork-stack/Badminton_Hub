@@ -1,8 +1,8 @@
 import type { Locator, Page, Response } from "@playwright/test";
 
-/** Page Object for the SÂN NHÀ game at `/san-nha`: a static build, separate from the app's own pages. */
+/** Page Object for the HUYỀN THOẠI SÂN CẦU game at `/huyen-thoai-san-cau`: a static build, separate from the app's own pages. */
 export class GamePage {
-  static readonly path = "/san-nha";
+  static readonly path = "/huyen-thoai-san-cau";
   readonly #page: Page;
 
   constructor(page: Page) {

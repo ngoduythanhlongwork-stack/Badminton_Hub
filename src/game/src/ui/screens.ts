@@ -72,6 +72,14 @@ function choice<T extends string>(doc: Document, legend: string, name: string, o
 
 export type ScreenName = "title" | "setup" | "paused" | "result" | "unsupported";
 
+/** The game's name, in the pieces it may be broken into. The space keeps it one name for a screen reader. */
+function logo(doc: Document): HTMLElement {
+  const el = h(doc, "h1", "sn-logo");
+  const [first, second] = TEXT.title;
+  el.append(h(doc, "span", "", first), " ", h(doc, "span", "", second));
+  return el;
+}
+
 /** Draws one menu into `host` and puts the keyboard focus on its main button. */
 export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: ScreenContext): void {
   const doc = host.ownerDocument;
@@ -85,7 +93,7 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
 
   if (name === "title") {
     panel.classList.add("sn-panel-title");
-    panel.append(h(doc, "h1", "sn-logo", TEXT.title), h(doc, "p", "sn-tagline", TEXT.tagline));
+    panel.append(logo(doc), h(doc, "p", "sn-tagline", TEXT.tagline));
     focus = button(doc, TEXT.quickPlay, ctx.on.quickPlay, true);
     // The way out, back to the site the game is part of. A link, because it leaves the page.
     const exit = h(doc, "a", "sn-btn sn-btn-exit", TEXT.exit);
@@ -183,7 +191,7 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
   }
 
   if (name === "unsupported") {
-    panel.append(h(doc, "h1", "sn-logo", TEXT.title), h(doc, "p", "sn-tagline", TEXT.noWebgl));
+    panel.append(logo(doc), h(doc, "p", "sn-tagline", TEXT.noWebgl));
   }
 
   host.append(panel);

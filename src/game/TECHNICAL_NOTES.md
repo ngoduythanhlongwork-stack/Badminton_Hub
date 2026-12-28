@@ -1,6 +1,6 @@
 # Ghi chú kỹ thuật
 
-Quyết định nền: ADR-024 (`docs/ARCHITECTURE_DECISIONS.md`) và D-30 (`docs/specs/DECISIONS.md`).
+Quyết định nền: ADR-024 (`docs/ARCHITECTURE_DECISIONS.md`) và D-30 (`docs/specs/DECISIONS.md`), đổi tên theo D-32: game trước đây tên là SÂN NHÀ, nên mã còn giữ `window.__sanNha`, lớp CSS `sn-` và khóa `sannha.*`.
 
 ## Các lớp
 
@@ -149,7 +149,7 @@ Sau mỗi điểm, `sim/reaction.ts` đọc trận đấu và cho ra một `Reac
 
 Sân thứ hai, chọn ở nhóm "Sân" trên màn hình chọn (`Settings.venue`, kiểu `Venue` trong `src/venue.ts`). Mô phỏng không đổi gì: sân chỉ quyết định cái được vẽ và cái được nghe. `render/scene/index.ts` dựng sân trường hoặc nhà thi đấu sau cùng một giao diện `Stage`; máy vẽ tháo sân cũ và dựng sân mới khi `View.venue` đổi (mất một hai khung hình, chỉ lúc đổi). Chọn sân trên màn hình chọn là thấy ngay sân đó sau menu, trước khi vào trận.
 
-Trong `render/scene/arena.ts`: thảm đấu xanh trên nền thảm sẫm hơn (ảnh vẽ bằng canvas), lưới trên cột mảnh, biển quanh sân và mặt trước khán đài chạy chữ "SÂN NHÀ OPEN · BADMINTON HUB" (giải đấu không có thật), bốn màn hình lớn ở góc, giàn đèn treo trên sân, bảng điểm đèn hai mặt cạnh sân (thay bảng phấn). Nhà tối, sân sáng: màu khán đài và áo khán giả được hạ xuống để mặt sân là thứ sáng nhất.
+Trong `render/scene/arena.ts`: thảm đấu xanh trên nền thảm sẫm hơn (ảnh vẽ bằng canvas), lưới trên cột mảnh, biển quanh sân và mặt trước khán đài chạy chữ "HUYỀN THOẠI SÂN CẦU · BADMINTON HUB" (giải đấu không có thật), bốn màn hình lớn ở góc, giàn đèn treo trên sân, bảng điểm đèn hai mặt cạnh sân (thay bảng phấn). Nhà tối, sân sáng: màu khán đài và áo khán giả được hạ xuống để mặt sân là thứ sáng nhất.
 
 **Trọng tài chính** ngồi ghế cao cạnh cột lưới, ngay giữa sân (z = 0). Đầu quay theo quả cầu; sau mỗi điểm, 0,2 giây sau khi cầu rơi, giơ ngang cánh tay về phía **đầu sân của người vừa thắng điểm** và hạ xuống đúng lúc hết quãng nghỉ sau điểm (`POINT_PAUSE`, 1,6 giây), vì hết ván thì tới lúc đó hai người đã đổi sân (`Stage.react(r, end)`; đầu sân lấy lúc ghi điểm). Đối diện qua lưới là trọng tài giao cầu, bốn góc là bốn trọng tài biên; năm người này ngồi yên. Không ai ngồi sau vạch cuối sân, vì máy quay đứng ở đó. Trong nhà thi đấu không có tiếng còi: điểm được báo bằng tay trọng tài và tiếng khán đài.
 
@@ -176,7 +176,7 @@ Hai nguồn (`audio/sfx.ts`):
 - **Tổng hợp tại chỗ bằng Web Audio**: tiếng vợt (đổi theo loại cú đánh trong `SHOT_SOUND` và theo độ chuẩn: cú chuẩn có tiếng ngân, cú lệch nghe đục), bước chân, giày rít khi phanh gấp, cầu chạm lưới, cầu rơi, còi, tiếng bấm nút.
 - **Bản thu thật, giấy phép CC0** (`audio/samples/`, nguồn ghi trong `licences.txt`): năm đoạn khán giả và một bản nhạc nền. Lần đầu khán giả và tiếng ve được tổng hợp; chủ dự án nghe thử (2026-12-25) thấy tiếng reo "rất kỳ" và tiếng ve vo ve khó chịu, nên cả hai đã bị bỏ. **Không còn tiếng nền nào tự kêu** ngoài nhạc.
 
-Các bản thu (tổng 2,4 MB) chỉ được tải sau lần chạm hoặc bấm phím đầu tiên, và không tải khi người chơi đang tắt tiếng (bật lại mới tải). Tải hoặc giải mã hỏng thì game chạy tiếp, chỉ thiếu đúng tiếng đó. Tệp được Vite đưa vào `assets/` với đường dẫn tương đối, nên chạy được cả ở `/san-nha`.
+Các bản thu (tổng 2,4 MB) chỉ được tải sau lần chạm hoặc bấm phím đầu tiên, và không tải khi người chơi đang tắt tiếng (bật lại mới tải). Tải hoặc giải mã hỏng thì game chạy tiếp, chỉ thiếu đúng tiếng đó. Tệp được Vite đưa vào `assets/` với đường dẫn tương đối, nên chạy được cả ở `/huyen-thoai-san-cau`.
 
 **Khán giả** lên tiếng sau **mọi** điểm (`sfx.crowd`), chậm hơn tiếng cầu rơi 0,14–0,24 giây, chọn bản thu và độ to theo độ nóng của `Reaction`:
 
@@ -236,7 +236,7 @@ Những con số nên thử trước khi sửa mã: `MOVE` (tốc độ, gia t�
 
 ## Hướng thiết kế giao diện
 
-Giao diện game là một thế giới riêng, không dùng `DESIGN.md` của ứng dụng tìm kèo: bảng điểm lật tay và biển hiệu sơn tay. Ba màu: xanh mực `#14261f`, giấy kem `#f4ecd6`, vàng núm cầu `#f2c230`. Hai phông dùng chung với sản phẩm: Barlow Condensed (tiêu đề, số) và Be Vietnam Pro (chữ thường). Vàng dành cho hành động chính và người đang giao cầu.
+Giao diện game là một thế giới riêng, không dùng `DESIGN.md` của ứng dụng tìm kèo: bảng điểm lật tay và biển hiệu sơn tay. Ba màu: xanh mực `#14261f`, giấy kem `#f4ecd6`, vàng núm cầu `#f2c230`. Hai phông dùng chung với sản phẩm: Barlow Condensed (tiêu đề, số) và Be Vietnam Pro (chữ thường). Biển hiệu trong hai sân được vẽ một lần bằng Barlow Condensed, nên `main.ts` chờ phông này (tối đa 1,5 giây) rồi mới dựng sân; `fitLettering` (`render/look.ts`) thu nhỏ chữ khi tên dài hơn tấm biển. Vàng dành cho hành động chính và người đang giao cầu.
 
 ## Lưu trên máy người chơi
 
