@@ -7,6 +7,7 @@ import { demoRoster, featuredMatch, otherMatches, type DemoRosterEntry } from "@
 import { GameClip } from "@/components/landing/game-clip";
 import styles from "@/components/landing/landing.module.css";
 import { ExplainedMatchTile, MatchTile } from "@/components/landing/match-tile";
+import { ProductFilm } from "@/components/landing/product-film";
 import { ShuttleMark, Wordmark } from "@/components/landing/shuttle-mark";
 import { cn } from "@/lib/utils";
 
@@ -135,6 +136,23 @@ function Hero() {
           </span>
         </div>
       </div>
+    </section>
+  );
+}
+
+function Film() {
+  return (
+    <section aria-labelledby="film-title" className="mx-auto max-w-[84rem] px-4 pt-20 sm:px-8 lg:pt-28">
+      <ProductFilm
+        heading={
+          <h2 id="film-title" className="font-display text-4xl leading-none font-bold text-balance text-ink sm:text-5xl">
+            Rủ mãi không đủ người?
+          </h2>
+        }
+      >
+        <PrimaryAction className="mt-3" />
+        <p className="mt-4 text-sm text-ink-muted">Kèo và tên người chơi trong phim là ví dụ minh họa.</p>
+      </ProductFilm>
     </section>
   );
 }
@@ -384,6 +402,7 @@ export default function HomePage() {
     <>
       <main>
         <Hero />
+        <Film />
         <Reasons />
         <Terms />
         <ForHosts />
