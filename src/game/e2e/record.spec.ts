@@ -1,7 +1,8 @@
 /**
- * Records the short clip the landing page shows, straight from the running game: a computer-against-computer
- * rally seen from three cameras. Not a check: run with `npx playwright test record --workers=1`. It writes
- * `src/web/public/media/san-nha-intro.{mp4|webm}` and its opening frame as a poster image beside it.
+ * Records the short clip the landing page shows, straight from the running game: computer-against-computer
+ * rallies in the schoolyard and then in the tournament hall, each seen from three cameras. Not a check: run with
+ * `npx playwright test record --workers=1`. It writes `src/web/public/media/san-nha-intro.{mp4|webm}` and its
+ * opening frame as a poster image beside it.
  *
  * It drives the Edge that ships with Windows, because the Chromium that Playwright downloads cannot encode H.264
  * and an MP4 is the one format every phone plays.
@@ -17,24 +18,30 @@ test.use({
   launchOptions: { args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] },
 });
 
-const SECONDS = 12;
+/** The clip is two matches, one after the other: the schoolyard, then the tournament hall. */
+const PARTS = [
+  { seconds: 7, start: { character: "ti-lua", venue: "yard" }, drift: 1 },
+  { seconds: 9, start: { character: "ly-tong-vy", venue: "arena" }, drift: -1 },
+] as const;
 
 test("@record the landing page clip", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "one recording");
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const out = resolve(import.meta.dirname, "../../web/public/media");
   mkdirSync(out, { recursive: true });
 
   await page.goto("/?auto=1&seed=21");
-  await page.evaluate(() => (window as unknown as { __sanNha: { start: (s: object) => void } }).__sanNha.start({ difficulty: "normal", format: "full" }));
-  // Let the first serve go, so the clip opens on a rally.
-  await page.waitForFunction(() => (window as unknown as { __sanNha: { world: () => { rallyHits: number } | null } }).__sanNha.world()?.rallyHits === 1);
 
   const clip = await page.evaluate(
-    (seconds) =>
+    (parts) =>
       new Promise<{ mime: string; base64: string; poster: string }>((done, fail) => {
         type Vec = { x: number; y: number; z: number };
-        const g = (window as unknown as { __sanNha: { camera: (p: { position: Vec; target: Vec; fovDeg: number } | null) => void; world: () => { players: { A: { pos: Vec } } } | null } }).__sanNha;
+        type Handle = {
+          start: (s: object) => void;
+          camera: (p: { position: Vec; target: Vec; fovDeg: number } | null) => void;
+          world: () => { rallyHits: number; players: { A: { pos: Vec } } } | null;
+        };
+        const g = (window as unknown as { __sanNha: Handle }).__sanNha;
         const canvas = document.querySelector<HTMLCanvasElement>("canvas.sn-canvas");
         if (!canvas) return fail(new Error("no canvas"));
         const mime = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t));
@@ -47,18 +54,41 @@ test("@record the landing page clip", async ({ page }, info) => {
           reader.onload = () => done({ mime, base64: String(reader.result).split(",")[1] ?? "", poster });
           reader.readAsDataURL(new Blob(chunks, { type: mime }));
         };
-        const began = performance.now();
         let poster = "";
+        let part = -1;
+        let began = 0;
+        /** Frames to let pass once a match has its first serve away, so a part never opens on a half-built court. */
+        let settle = 0;
+
+        // The recorder stands still while the next match is set up, so the clip cuts straight from one court to the other.
+        const open = () => {
+          part += 1;
+          const next = parts[part];
+          if (!next) return recorder.stop();
+          if (recorder.state === "recording") recorder.pause();
+          g.start({ ...next.start, difficulty: "normal", format: "full" });
+          settle = 12;
+          requestAnimationFrame(wait);
+        };
+        // Let the first serve go, so each part opens on a rally.
+        const wait = (now: number) => {
+          if (g.world()?.rallyHits !== 1 || (settle -= 1) > 0) return requestAnimationFrame(wait);
+          began = now;
+          if (recorder.state === "inactive") recorder.start();
+          else recorder.resume();
+          requestAnimationFrame(frame);
+        };
         const frame = (now: number) => {
+          const { seconds, drift } = parts[part]!;
           const t = (now - began) / 1000;
           // The poster is the clip's own opening picture, so nothing jumps when the clip starts to play. It is read
           // here, right after the game has drawn the frame and before the browser clears the drawing buffer.
           if (!poster && t > 0.1) poster = canvas.toDataURL("image/jpeg", 0.84).split(",")[1] ?? "";
-          if (t < 4) {
-            // The yard from the street end, drifting.
-            const a = -0.5 + t * 0.12;
+          if (t < seconds * 0.38) {
+            // The court from one end, drifting.
+            const a = drift * (-0.5 + t * 0.12);
             g.camera({ position: { x: Math.sin(a) * 14, y: 4.8, z: Math.cos(a) * 14 }, target: { x: 0, y: 1.2, z: -1 }, fovDeg: 42 });
-          } else if (t < 9) {
+          } else if (t < seconds * 0.78) {
             // The view the game is played from.
             g.camera(null);
           } else {
@@ -68,12 +98,11 @@ test("@record the landing page clip", async ({ page }, info) => {
             g.camera({ position: { x: p.x + 2.6, y: 1.5, z: p.z - toNet * 1.4 }, target: { x: p.x, y: 1.1, z: p.z + toNet * 0.6 }, fovDeg: 44 });
           }
           if (t < seconds) requestAnimationFrame(frame);
-          else recorder.stop();
+          else open();
         };
-        recorder.start();
-        requestAnimationFrame(frame);
+        open();
       }),
-    SECONDS,
+    PARTS,
   );
   const ext = clip.mime.startsWith("video/mp4") ? "mp4" : "webm";
   const file = resolve(out, `san-nha-intro.${ext}`);
