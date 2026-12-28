@@ -72,7 +72,7 @@ Luật (`diveTo` và `DIVE` trong `sim/contact.ts`, dùng trong `sim/world.ts`):
 - Giá phải trả: sau khi vợt đi qua, dù trúng hay hụt, nhân vật nằm sân `DIVE.lock` = 0,6 giây, không chạy và không vung vợt được (cú với hết tầm thường chỉ khoá chân 0,22 giây). Đối thủ đánh ngay về cuối sân là ăn điểm.
 - Không lao qua lưới và không ra khỏi vùng đứng (`BOUNDS`); cầu cao ngang vai trở lên, cầu đã chạm đất và cầu quá xa thì không có cú lao nào, vẫn hụt như cũ.
 - Vòng vàng "bấm được" và phần giữ phím bấm sớm (`pressPlan`) tính cả cú lao người, nên vòng sáng lên là bấm sẽ tới cầu. Người chơi không cần phím riêng.
-- Với người chơi, cú lao người là lựa chọn cuối. Cú bấm sớm được giữ lại (tối đa 0,2 giây như trước) cho tới lúc đánh được bằng chân. Nếu trong quãng đó chỉ còn cách lao người thì lao ngay, trừ khi nhân vật đang chạy về phía quả cầu nhanh hơn `CLOSING` = 1 m/s: lúc đó cú bấm được giữ tới thời điểm muộn nhất mà cú lao còn cứu được, vì chân có thể tới kịp. Đứng yên hoặc đang chạy ra xa thì không chờ, vì chờ là mất luôn cú cứu.
+- Với người chơi, cú lao người là lựa chọn cuối, nhưng không bao giờ bị đánh đổi lấy rủi ro. Cú bấm sớm được giữ lại (tối đa 0,2 giây như trước) cho tới lúc đánh được bằng chân. Nếu trong quãng đó một cú lao người cứu được cầu trước khi chân tới, cú bấm chỉ được giữ tiếp khi chân **chắc chắn** tới kịp một cú đánh sạch: tính theo vận tốc hiện tại của nhân vật, và cả khi nhân vật chậm lại còn 60% (`feetArrive`, `SLOWING` trong `sim/world.ts`). Không chắc thì lao ngay ở thời điểm đầu tiên cú lao được "Tốt". Lý do: giữa tầm với (1,15 m) và khoảng cách cho cú đánh sạch (0,7 m) có một dải mà ở đó không còn lao người được nữa nhưng đánh bằng chân thì chỉ được "Sớm"/"Trễ"; giữ cú bấm mà chân không tới kịp là đổi một cú cứu "Tốt" lấy một cú đánh lệch.
 
 Hình: `render/character/pose.ts` hạ hông xuống thấp, ngả thân ra phía quả cầu, duỗi hai chân ra sau và đưa tay còn lại ra trước; giữ nguyên nửa đầu quãng nằm sân rồi đứng dậy. Cú lao ngắn (dưới 0,9 m) chỉ là một bước xoạc sâu. Tiếng giày rít phát ra từ luật có sẵn (dừng gấp).
 
@@ -90,17 +90,26 @@ Mọi cú lao người của máy đều trúng cầu và đều được "Tốt
 
 Số đo với "người bấm theo vòng sáng" (2026-12-28). Đây là người giả lập trong `tests/assist.test.ts`: chân là chân của máy mức Vừa, mỗi quả cầu bấm "Phông" một lần sau khi vòng sáng một quãng trễ, có phần giữ phím bấm sớm; 5 trận, mỗi trận 30 điểm, đấu với máy Dễ. Mỗi ô là: tỉ lệ cú đánh sạch ("Chuẩn" hoặc "Tốt") / tỉ lệ hụt / số điểm thắng trong 150.
 
-| Bấm trễ | Trước khi có lao người | Bản đầu (bấm sớm là lao ngay) | Bây giờ |
+| Bấm trễ | Trước khi có lao người | Bấm sớm là lao ngay (bản đầu) | Bây giờ |
 |---|---|---|---|
-| 0 giây | 98,8% / 0,2% / 125 | 97,6% / 0,5% / 146, lao người 181 trong 843 cú (21%) | 96,8% / 0,5% / 143, lao người 56 trong 931 cú (6%) |
-| 0,2 giây | 86,6% / 11,2% / 76 | 99,3% / 0,1% / 148, lao người 57 trong 909 cú | 99,7% / 0,1% / 149, lao người 46 trong 927 cú |
-| 0,3 giây | 66,8% / 28,2% / 48 | 97,2% / 2,1% / 130, lao người 80 trong 708 cú | 98,2% / 1,3% / 142, lao người 57 trong 623 cú |
+| 0 giây | 98,8% / 0,2% / 125 | 97,6% / 0,5% / 146, lao người 181 trong 843 cú (21%) | 97,5% / 0,4% / 145, lao người 133 trong 790 cú (17%) |
+| 0,2 giây | 86,6% / 11,2% / 76 | 99,3% / 0,1% / 148, lao người 57 trong 909 cú | 99,2% / 0,2% / 148, lao người 65 trong 883 cú |
+| 0,3 giây | 66,8% / 28,2% / 48 | 97,2% / 2,1% / 130, lao người 80 trong 708 cú | 97,3% / 1,6% / 131, lao người 84 trong 704 cú |
 
-Đọc bảng: bản đầu bắt người bấm **đúng lúc** vòng sáng lao người ở một phần năm số cú đánh, dù chân đang chạy tới nơi; mỗi cú như vậy mất 0,6 giây nằm sân. Bản bây giờ sửa điều đó. Điều không đổi giữa hai bản, và là hệ quả của chính cú lao người: người bấm trễ 0,3 giây trước đây thua máy Dễ (48/150 điểm), nay thắng gần hết (142/150). Trò chơi dễ hơn hẳn với người phản xạ chậm; có dễ quá không là việc của chủ dự án khi chơi thử.
+Đọc bảng:
+
+- Các trận này hỗn loạn theo nghĩa toán học: đổi một cú đánh là cả trận đi khác. Chênh lệch dưới khoảng 1 điểm phần trăm, hay vài điểm thắng, giữa hai cột cuối là nhiễu.
+- Người bấm **đúng lúc** vòng sáng lao người ở khoảng một phần năm số cú đánh, vì vòng sáng lên ngay khi một cú lao tới được cầu, tức là trước khi chân tới. Bản bây giờ chỉ giảm được từ 21% xuống 17%: nó chỉ đổi cú lao lấy cú đánh bằng chân khi nhân vật đã gần tới nơi. Bấm trễ 0,2 giây (phản xạ thường gặp) thì chỉ còn khoảng 7%.
+- Một bản ở giữa (commit `0a574f6`, giữ cú bấm bất cứ khi nào nhân vật đang chạy về phía cầu) giảm được xuống 6%, nhưng lượt soát mã chỉ ra nó biến cú cứu "Tốt" thành cú đánh lệch ở 19 đến 39 trong 54 tình huống chạy chéo hoặc còn xa; bản đó đã bị thay. Muốn giảm tiếp số cú lao của người bấm sớm thì phải đổi luật chứ không phải đổi phần giữ phím: ví dụ cú lao ngắn thì nằm sân ngắn hơn, hoặc vòng sáng chờ thêm khi cầu đang bay tới.
+- Hệ quả của chính cú lao người, không đổi giữa các bản: người bấm trễ 0,3 giây trước đây thua máy Dễ (48/150 điểm), nay thắng phần lớn (131/150). Trò chơi dễ hơn hẳn với người phản xạ chậm; có dễ quá không là việc của chủ dự án khi chơi thử.
 
 Giới hạn của số đo này: người giả lập có đôi chân của máy Vừa, tức là luôn đứng đúng chỗ. Cho nó đấu với máy Vừa thì hai bên cứu được gần như mọi quả, mỗi điểm kéo dài khoảng 80 đến 90 lần chạm cầu (trước khi có lao người là 26), và trận không xong trong giới hạn bước của bài đo. Người thật không có đôi chân đó, nên con số này không nói được trận người đấu máy Vừa dài bao nhiêu.
 
-Phần giữ phím vẫn tính như thể nhân vật đứng yên: đôi khi chân chạy tiếp làm cú đánh bằng chân thành "Sớm" ở chỗ mà cú lao người đã được "Tốt".
+Giới hạn đã biết của phần giữ phím, từ lượt soát mã ngày 2026-12-28:
+
+- Thời điểm trao cú bấm vẫn tính như thể nhân vật đứng yên, như từ trước khi có cú lao người: người đang chạy có thể trôi khỏi cú đánh bằng chân mà phần giữ phím đã thấy trước. Khi có một cú lao người cứu được thì điều này không còn gây hụt, vì cú bấm chỉ được giữ nếu chân đang tới.
+- Người đứng đúng chỗ mà bấm **ngay** khi vòng sáng vẫn có thể bị lao người vào quả cầu đang bay tới mình (khoảng 5% số quả), vì cú bấm chỉ được giữ 0,2 giây; bấm trễ 0,1 giây thì không còn.
+- Máy khi "không chịu lao người" thì bỏ luôn quả đó, kể cả khi chân nó sau đó tới kịp. Đây là chủ ý cho mức Dễ; mức Vừa cũng mất khoảng một phần mười số quả cần lao theo cách này.
 
 ## Máy
 

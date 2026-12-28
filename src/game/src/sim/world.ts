@@ -1,7 +1,7 @@
 import { predictFlight, sampleFlight, solveLaunch, type Flight, type LaunchSpec } from "./ballistics";
 import { DIVE, diveTo, familyFor, handFor, idealPoint, judgeContact, MAX_CONTACT_HEIGHT, REACH, resolveShot, shotTarget, type Judgement } from "./contact";
 import { COURT, inServiceCourt, inSinglesCourt, other, type End, type Side } from "./court";
-import { newPlayer, NO_INPUT, stepPlayer, type Action, type Grade, type Player, type PlayerInput, type Stroke } from "./player";
+import { BOUNDS, newPlayer, NO_INPUT, stepPlayer, type Action, type Grade, type Player, type PlayerInput, type Stroke } from "./player";
 import { makeRng, type Rng } from "./rng";
 import { awardPoint, newScore, serviceCourt, type MatchFormat, type Score } from "./rules";
 import { SHOTS, type ShotType } from "./shots";
@@ -103,9 +103,10 @@ export const EARLY_PRESS = 0.2;
 /**
  * What a press of `action` would come to if it were held back for `wait` seconds and then given: the same test the
  * stroke will make when the racket comes through, and where a dive would take the player if it would be one. Null
- * when no stroke could be started then. Like `swingWouldReach`, it takes the player to be standing still.
+ * when no stroke could be started then. The player is taken to be at `from` when the racket comes through: where
+ * they stand now, unless the caller says otherwise.
  */
-function contactAfter(w: World, side: Side, action: Action, wait: number): { judged: Judgement; dive: ReturnType<typeof diveTo> } | null {
+function contactAfter(w: World, side: Side, action: Action, wait: number, from: Vec3 = w.players[side].pos): { judged: Judgement; dive: ReturnType<typeof diveTo> } | null {
   const p = w.players[side];
   // Given after the wait, the press is taken up on the step that follows.
   const start = w.time + wait + DT;
@@ -116,45 +117,74 @@ function contactAfter(w: World, side: Side, action: Action, wait: number): { jud
   const meet = shuttleAt(w, hitAt);
   if (meet.z * end <= 0) return null;
   const family = familyFor(meet.y);
-  const hand = handFor(p.pos, end, meet);
+  const hand = handFor(from, end, meet);
   // Out of reach but low: the player will throw themselves at it, and the racket comes through from where they land.
-  const dive = diveTo(p.pos, end, meet);
-  const ideal = idealPoint(dive ? { x: dive.x, y: 0, z: dive.z } : p.pos, end, family, hand);
+  const dive = diveTo(from, end, meet);
+  const ideal = idealPoint(dive ? { x: dive.x, y: 0, z: dive.z } : from, end, family, hand);
   const judged = judgeContact(ideal, REACH[family], meet, hitAt, (t) => shuttleAt(w, t));
   return { judged: dive ? saved(judged) : judged, dive };
 }
 
-/** Running at least this fast towards the place a dive would take them, a player may yet get there on their feet. */
-const CLOSING = 1;
+const clean = (judged: Judgement): boolean => judged.grade === "perfect" || judged.grade === "good";
+
+/** How much of the wind-up a running player is carried on for; the swing slows the feet (`MOVE.strokeSlow`). */
+const CARRY = 0.5;
+/** The feet are trusted to get there only if they would at this share of their present speed too. */
+const SLOWING = 0.6;
+
+/**
+ * Will the feet get the player to a good stroke within `horizon`, if they keep running as they are, and also if
+ * they slow down? Unlike the rest of the plan this follows the player along their present speed, because it
+ * answers a different question: not when to give the press, but whether it is worth keeping back from a dive.
+ */
+function feetArrive(w: World, side: Side, action: Action, horizon: number): boolean {
+  const p = w.players[side];
+  const end = courtEnd(w, side);
+  return [1, SLOWING].every((share) => {
+    for (let i = 0; i * DT <= horizon + 1e-9; i += 1) {
+      const run = (i * DT + CARRY * windupFor(WINDUP[action])) * share;
+      const x = Math.max(-BOUNDS.maxAcross, Math.min(BOUNDS.maxAcross, p.pos.x + p.vel.x * run));
+      const depth = Math.max(BOUNDS.minDepth, Math.min(BOUNDS.maxDepth, (p.pos.z + p.vel.z * run) * end));
+      const at = contactAfter(w, side, action, i * DT, { x, y: 0, z: depth * end });
+      if (at && !at.dive && clean(at.judged)) return true;
+    }
+    return false;
+  });
+}
 
 /**
  * When to give a press of `action` that the player makes now: in how many seconds, counted in steps, and never
  * more than `horizon`. It is the first moment at which a stroke played on the feet would be a good one. That is
- * the early edge of "Tốt", never "Chuẩn": the best grade still has to be timed by hand. A dive is the last resort.
- * A press that only a dive could make good is given at the first moment it would, unless the player is running
- * towards the shuttle: then it is kept to the last such moment, because the feet may get there first. If no moment
- * in the horizon is good, it is the one that comes nearest; if the racket cannot get to the shuttle at all in that
- * time, null.
+ * the early edge of "Tốt", never "Chuẩn": the best grade still has to be timed by hand. If no moment in the horizon
+ * is good, it is the one that comes nearest; if the racket cannot get to the shuttle at all in that time, null.
+ *
+ * A dive is the last resort. Where one would save the shuttle before any stroke on the feet could, the press is
+ * kept back from it only while the feet are on their way to a good stroke; otherwise it is given at the first
+ * moment the dive is good, because a save put off is a save put at risk.
  */
 export function pressPlan(w: World, side: Side, action: Action, horizon: number = EARLY_PRESS): number | null {
   if (w.phase !== "rally" || !w.flight || w.shuttle.state !== "flying" || w.lastHitter === side) return null;
-  const p = w.players[side];
   let thrown: number | null = null;
+  let onFeet: number | null = null;
   let nearest: number | null = null;
   let off = Infinity;
-  for (let i = 0; i * DT <= horizon + 1e-9; i += 1) {
+  for (let i = 0; i * DT <= horizon + 1e-9 && onFeet === null; i += 1) {
     const at = contactAfter(w, side, action, i * DT);
     if (!at || at.judged.grade === "miss") continue;
-    if (at.judged.grade === "perfect" || at.judged.grade === "good") {
-      if (!at.dive) return i * DT;
-      const towards = (p.vel.x * (at.dive.x - p.pos.x) + p.vel.z * (at.dive.z - p.pos.z)) / Math.max(at.dive.far, 1e-6);
-      if (thrown === null || towards > CLOSING) thrown = i * DT;
+    if (clean(at.judged)) {
+      if (at.dive) thrown ??= i * DT;
+      else onFeet = i * DT;
     } else if (Math.abs(at.judged.timingError) < off) {
       off = Math.abs(at.judged.timingError);
       nearest = i * DT;
     }
   }
-  return thrown ?? nearest;
+  if (thrown === null) return onFeet ?? nearest;
+  // Kept back, the press is looked at again on the next step, with the player where they then are. There has to
+  // be a next step within the horizon for that.
+  const next = Math.max(DT, thrown);
+  if (next > horizon + 1e-9 || !feetArrive(w, side, action, horizon)) return thrown;
+  return onFeet ?? next;
 }
 
 /**
