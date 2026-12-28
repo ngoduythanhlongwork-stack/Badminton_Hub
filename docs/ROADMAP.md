@@ -7,7 +7,7 @@ This is an outcome-based six-month working plan. Calendar dates begin only after
 Business specification 1.0 is PO-approved; Q-01–Q-17 are closed by D-08–D-24.
 Use the [spec index and backend handoff order](specs/README.md), [decision register](specs/DECISIONS.md)
 and [traceability matrix](specs/TRACEABILITY.md). Start with Identity/onboarding and the free-match
-discovery/join slice, then add paid holds before attendance/recommendations. Resolve the technical ADRs
+discovery/join slice, then attendance/recommendations. Resolve the technical ADRs
 needed by each slice without changing the approved business policy.
 
 ## Stage 0 — Foundation (Weeks 1–2)
@@ -18,7 +18,7 @@ then implement migrations and workflows with module ownership and concurrency te
 Outcome: the team can build and verify one deployable modular monolith and one PWA.
 
 - Pilot city is Ho Chi Minh City (D-31). Confirm the pilot districts and the map provider; email verification is chosen.
-- Direct-to-Host transfers are chosen; payment-provider integration is deferred.
+- The product takes no part in money between players and Hosts (D-32); payment integration would need a new decision.
 - Establish CI, local PostgreSQL/Redis, migrations, telemetry, secret handling, and environments.
 - Create module boundary tests and a thin end-to-end health slice.
 - Define analytics event vocabulary and privacy/retention baseline.
@@ -48,16 +48,15 @@ Outcome: a Host creates a match and a Player finds and joins it safely.
 
 Exit gate: concurrent join tests preserve capacity; primary journey succeeds end to end without payment.
 
-## Stage 3 — Money and cancellation (Weeks 11–14)
+## Stage 3 — Contact and cancellation (Weeks 11–14)
 
-Outcome: deposits/payments/refunds are traceable and resilient.
+Outcome: a player reaches the Host and the Host confirms the place (D-32 replaced the payment ledger built here).
 
-- E11 direct-transfer reports, Host acknowledgements and refund obligations.
-- Idempotent manual confirmations, evidence and reconciliation/case handling.
-- Versioned cancellation policy and refund decisions.
+- E11 fee as information and the Host's contact, shown only after a request.
+- Versioned cancellation without refund outcomes.
+- Removal of the payments module: [plan](superpowers/plans/2026-12-28-remove-payments.md).
 
-Exit gate: manual-payment scenarios pass, including repeated reports/acknowledgements,
-missing/late transfers, full refunds, disputes and cancellation races. MVP has no partial refund tier.
+Exit gate: the contact never reaches a guest, a list or a refused player; cancellation races pass; no screen shows a payment state.
 
 ## Stage 4 — Trust and operations (Weeks 15–18)
 

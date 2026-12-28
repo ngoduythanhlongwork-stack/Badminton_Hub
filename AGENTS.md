@@ -16,9 +16,9 @@
 - Cross-module calls use explicit contracts/events. Avoid a shared-domain dumping ground.
 - PostgreSQL is the source of truth. Redis is disposable acceleration for cache, rate limiting, and short-lived coordination.
 - Enforce permissions through policies/permissions; do not scatter `IsAdmin` checks.
-- Payment data uses lifecycle states and idempotency; never model payment as a single boolean.
+- The product takes no part in money between players and Hosts (D-32): no payment accounts, transfer reports, paid/unpaid marks, deposits or refunds. The fee is display information. The Host's contact is personal data: return it only as MA-BR12 allows, and never log it.
 - Store timestamps in UTC and keep the venue's IANA time-zone identifier for display and scheduling.
-- Treat join capacity, schedule conflicts, payment confirmation, and cancellation as concurrent workflows. Protect invariants in the database/transaction boundary.
+- Treat join capacity, schedule conflicts, and cancellation as concurrent workflows. Protect invariants in the database/transaction boundary.
 
 ## Working agreement
 
