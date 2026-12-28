@@ -11,11 +11,17 @@
  *   A11y          TC5  Positive — no serious or critical axe violations (WCAG 2.2 AA)
  *
  *   Game aside    TC6  Positive — "Chơi nhanh" leads to /huyen-thoai-san-cau (D-30: a link out, never the game itself)
- *                 TC7  Negative — the clip is not downloaded before the visitor scrolls to it
+ *                 TC7  Negative — neither video is downloaded before the visitor scrolls to it
  *                 TC8  Positive — the clip starts when scrolled to, and a visitor who stops it keeps it
  *                                 stopped after scrolling away and back (WCAG 2.2.2)
  *                 TC9  Negative — a visitor who asked for reduced motion gets a still picture until they
  *                                 press play
+ *
+ *   Film          TC10 Positive — the film starts by itself without sound once scrolled to, so the page is
+ *                                 never loud unasked; "Bật tiếng" starts it again from the beginning with
+ *                                 sound, and "Tắt tiếng" silences it without stopping it
+ *                 TC11 Negative — once stopped it stays stopped after scrolling away and back (WCAG 2.2.2)
+ *                 TC12 Negative — reduced motion leaves the film still
  *
  * Read-only: the page has no state to undo.
  */
@@ -68,7 +74,7 @@ test.describe("Landing — game aside", () => {
     await expect(landing.quickPlayLink()).toHaveAttribute("href", "/huyen-thoai-san-cau");
   });
 
-  test("TC7 — Negative: the clip is not downloaded before it is on screen", async ({ page }) => {
+  test("TC7 — Negative: no video is downloaded before it is on screen", async ({ page }) => {
     const clips: string[] = [];
     page.on("request", (request) => {
       if (new URL(request.url()).pathname.endsWith(".mp4")) clips.push(request.url());
@@ -106,5 +112,51 @@ test.describe("Landing — game aside", () => {
     test.skip(!(await landing.clipCanPlay()), "this browser build cannot decode H.264, so the clip cannot play here");
     await landing.startClipButton().click();
     await expect.poll(() => landing.clipIsPaused()).toBe(false);
+  });
+});
+
+test.describe("Landing — film", () => {
+  let landing: LandingPage;
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: test.info().title.startsWith("TC12") ? "reduce" : "no-preference" });
+    landing = new LandingPage(page);
+    await landing.goto();
+  });
+
+  test("TC10 — Positive: starts silent, and Bật tiếng plays it from the beginning with sound", async () => {
+    test.skip(!(await landing.clipCanPlay()), "this browser build cannot decode H.264, so the film cannot play here");
+
+    await landing.film().scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await landing.filmState()).time).toBeGreaterThan(1);
+    expect((await landing.filmState()).muted).toBe(true);
+
+    await landing.soundOnButton().click();
+    const loud = await landing.filmState();
+    expect(loud.muted).toBe(false);
+    expect(loud.time).toBeLessThan(1);
+
+    await landing.soundOffButton().click();
+    expect(await landing.filmState()).toMatchObject({ muted: true, paused: false });
+  });
+
+  test("TC11 — Negative: a stopped film stays stopped after scrolling away and back", async ({ page }) => {
+    test.skip(!(await landing.clipCanPlay()), "this browser build cannot decode H.264, so the film cannot play here");
+
+    await landing.film().scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await landing.filmState()).paused).toBe(false);
+    await landing.stopFilmButton().click();
+    await landing.scrollToTop();
+    await landing.film().scrollIntoViewIfNeeded();
+    // Long enough for it to have started if it were going to.
+    await page.waitForTimeout(1500);
+
+    expect((await landing.filmState()).paused).toBe(true);
+  });
+
+  test("TC12 — Negative: reduced motion leaves the film still", async ({ page }) => {
+    await landing.film().scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1500);
+
+    expect((await landing.filmState()).paused).toBe(true);
   });
 });

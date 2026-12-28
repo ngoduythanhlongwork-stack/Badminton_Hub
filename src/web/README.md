@@ -19,6 +19,7 @@ The browser game in `src/game` is a separate static build (D-30, ADR-024). `npm 
 - The game's dependencies must be installed once: `npm ci` in `src/game`.
 - `npm run dev` still starts when the game cannot be built; `/huyen-thoai-san-cau` then answers 404. `npm run build` stops instead. `SKIP_GAME=1` skips the game in both.
 - No page of the app loads game code, and the game calls no API. `e2e/game.spec.ts` checks both.
+- The landing page shows the 45-second product film under its first screen (`components/landing/product-film.tsx`): it starts silent when scrolled to, and "Bật tiếng" starts it again with sound. It is exported from the owner's Motion artifact, compressed, and committed with its poster in `public/media/`; its hall and schoolyard scenes are recorded from the game. It follows the same download, reduced-motion and reduced-data rules as the clip below.
 - The landing page shows a 16-second silent clip of the game (the schoolyard, then the tournament hall) with a "Chơi nhanh" link under it (`components/landing/game-clip.tsx`). The clip and its poster are committed in `public/media/` and are recorded from the game itself: `npx playwright test record` in `src/game` makes them again. The clip is not downloaded until it is scrolled to, and does not start by itself for a visitor who asked for reduced motion or reduced data.
 
 ## Checks
