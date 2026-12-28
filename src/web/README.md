@@ -12,12 +12,12 @@ npm run dev                         # http://localhost:3000
 
 The server refuses to start without `SESSION_SECRET` (at least 32 characters) or with an `API_BASE_URL` that is not an http(s) URL.
 
-## The SÂN NHÀ game at `/san-nha`
+## The HUYỀN THOẠI SÂN CẦU game at `/huyen-thoai-san-cau`
 
-The browser game in `src/game` is a separate static build (D-30, ADR-024). `npm run dev` and `npm run build` first run `scripts/copy-game.mjs`, which builds the game when its sources are newer than the last build and copies it to `public/san-nha/` (not committed). `next.config.ts` rewrites `/san-nha` to its `index.html`, and `proxy.ts` lists `/san-nha` as a public path.
+The browser game in `src/game` is a separate static build (D-30, ADR-024). `npm run dev` and `npm run build` first run `scripts/copy-game.mjs`, which builds the game when its sources are newer than the last build and copies it to `public/huyen-thoai-san-cau/` (not committed). `next.config.ts` rewrites `/huyen-thoai-san-cau` to its `index.html`, and `proxy.ts` lists it as a public path. The game's first address, `/san-nha`, redirects there permanently (D-32).
 
 - The game's dependencies must be installed once: `npm ci` in `src/game`.
-- `npm run dev` still starts when the game cannot be built; `/san-nha` then answers 404. `npm run build` stops instead. `SKIP_GAME=1` skips the game in both.
+- `npm run dev` still starts when the game cannot be built; `/huyen-thoai-san-cau` then answers 404. `npm run build` stops instead. `SKIP_GAME=1` skips the game in both.
 - No page of the app loads game code, and the game calls no API. `e2e/game.spec.ts` checks both.
 - The landing page shows a 16-second silent clip of the game (the schoolyard, then the tournament hall) with a "Chơi nhanh" link under it (`components/landing/game-clip.tsx`). The clip and its poster are committed in `public/media/` and are recorded from the game itself: `npx playwright test record` in `src/game` makes them again. The clip is not downloaded until it is scrolled to, and does not start by itself for a visitor who asked for reduced motion or reduced data.
 

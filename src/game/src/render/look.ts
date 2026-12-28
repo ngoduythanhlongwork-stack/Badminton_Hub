@@ -69,6 +69,19 @@ export function paint(width: number, height: number, draw: (c: CanvasRenderingCo
   return texture;
 }
 
+/**
+ * Sets the sign lettering on `c`: at `size` pixels, or smaller when `text` would be wider than `room`, so a long
+ * name is never cut off or squeezed. Returns the width the text takes.
+ */
+export function fitLettering(c: CanvasRenderingContext2D, text: string, size: number, room: number): number {
+  const set = (px: number) => {
+    c.font = `700 ${px}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    return c.measureText(text).width;
+  };
+  const width = set(size);
+  return width <= room ? width : set(Math.floor((size * room) / width));
+}
+
 export const hex = (color: number): string => `#${color.toString(16).padStart(6, "0")}`;
 
 /** A repeatable stand-in for Math.random, so the yard looks the same on every visit. */

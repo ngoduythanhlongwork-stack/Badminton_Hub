@@ -461,12 +461,13 @@ What this costs:
 
 Revisit when: a tracker that runs on WebGPU in real time is available, or two cameras are supported.
 
-## ADR-024 — SÂN NHÀ as a separate static game package
+## ADR-024 — HUYỀN THOẠI SÂN CẦU as a separate static game package
 
 Status: **Accepted — 2026-12-25**
 
-The browser game SÂN NHÀ (D-30) lives in `src/game`: TypeScript strict, Vite, Three.js
-(`WebGLRenderer`). It builds to static files and is served on the web origin under `/san-nha/`.
+The browser game HUYỀN THOẠI SÂN CẦU (D-30; named SÂN NHÀ until D-32) lives in `src/game`: TypeScript strict, Vite, Three.js
+(`WebGLRenderer`). It builds to static files and is served on the web origin under
+`/huyen-thoai-san-cau/`; its first address, `/san-nha`, redirects there.
 It shares no code with `src/web` or `src/backend`, calls no API, needs no session and loads nothing
 from another origin at run time.
 
@@ -483,7 +484,7 @@ Constraints:
 - The player and the AI drive their characters through the same action interface.
 - Art, animation and sound are generated in code; fonts and libraries are bundled and listed in
   `src/game/licences.txt`. No asset of unclear licence.
-- The web build copies the game's build into `src/web/public/san-nha/` (not committed), so a
+- The web build copies the game's build into `src/web/public/huyen-thoai-san-cau/` (not committed), so a
   production build must run from the repository root.
 
 ## Open decisions

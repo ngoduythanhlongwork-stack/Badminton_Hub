@@ -109,8 +109,8 @@ test.each(["/matches/new", "/matches/0b8f6c1e-0000-4000-8000-000000000001/manage
   },
 );
 
-// Only the game's own address is open (D-30). A neighbouring path must not ride along on a loose pattern.
-test.each(["/san-nha-admin", "/san-nha/settings"])("no session on %s, next to the game, redirects to login", async (path) => {
+// Only the game's own address and its old one are open (D-30, D-32). A neighbouring path must not ride along on a loose pattern.
+test.each(["/huyen-thoai-san-cau-admin", "/huyen-thoai-san-cau/settings", "/san-nha-admin", "/san-nha/settings"])("no session on %s, next to the game, redirects to login", async (path) => {
   const response = await proxy(await request(path));
   expect(response.headers.get("location")).toBe(`http://web.test/login?next=${encodeURIComponent(path)}`);
 });
@@ -120,7 +120,7 @@ test("the redirect keeps the query string in next", async () => {
   expect(response.headers.get("location")).toBe("http://web.test/login?next=%2Fpayments%3Ftab%3Ddue");
 });
 
-test.each(["/", "/matches", "/matches/0b8f6c1e-0000-4000-8000-000000000001", "/venues", "/venues/v1", "/players/0b8f6c1e-0000-4000-8000-000000000002", "/login", "/register", "/verify-email", "/forgot-password", "/reset-password", "/san-nha"])(
+test.each(["/", "/matches", "/matches/0b8f6c1e-0000-4000-8000-000000000001", "/venues", "/venues/v1", "/players/0b8f6c1e-0000-4000-8000-000000000002", "/login", "/register", "/verify-email", "/forgot-password", "/reset-password", "/huyen-thoai-san-cau", "/san-nha"])(
   "no session on public route %s goes through",
   async (path) => {
     const response = await proxy(await request(path));

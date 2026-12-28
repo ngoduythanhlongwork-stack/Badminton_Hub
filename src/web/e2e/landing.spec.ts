@@ -10,7 +10,7 @@
  *
  *   A11y          TC5  Positive — no serious or critical axe violations (WCAG 2.2 AA)
  *
- *   Game aside    TC6  Positive — "Chơi nhanh" leads to /san-nha (D-30: a link out, never the game itself)
+ *   Game aside    TC6  Positive — "Chơi nhanh" leads to /huyen-thoai-san-cau (D-30: a link out, never the game itself)
  *                 TC7  Negative — the clip is not downloaded before the visitor scrolls to it
  *                 TC8  Positive — the clip starts when scrolled to, and a visitor who stops it keeps it
  *                                 stopped after scrolling away and back (WCAG 2.2.2)
@@ -64,8 +64,8 @@ test.describe("Landing — game aside", () => {
     await landing.goto();
   });
 
-  test("TC6 — Positive: Chơi nhanh links to /san-nha", async () => {
-    await expect(landing.quickPlayLink()).toHaveAttribute("href", "/san-nha");
+  test("TC6 — Positive: Chơi nhanh links to /huyen-thoai-san-cau", async () => {
+    await expect(landing.quickPlayLink()).toHaveAttribute("href", "/huyen-thoai-san-cau");
   });
 
   test("TC7 — Negative: the clip is not downloaded before it is on screen", async ({ page }) => {
