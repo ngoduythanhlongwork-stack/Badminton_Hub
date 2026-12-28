@@ -150,12 +150,17 @@ test("a match in the tournament hall: picked on the setup screen, drawn, and pla
     await expect.poll(triangles, { timeout: 20_000 }).toBeGreaterThan(hall - 5_000);
     return page.evaluate(() => ({ geometries: window.__sanNha.stats()?.geometries, textures: window.__sanNha.stats()?.textures }));
   };
-  const first = await held();
-  for (let i = 0; i < 2; i += 1) {
+  const change = async () => {
     await page.evaluate(() => window.__sanNha.start({ venue: "yard" }));
     await expect.poll(triangles, { timeout: 20_000 }).toBeLessThan(hall - 50_000);
     await page.evaluate(() => window.__sanNha.start({ venue: "arena" }));
-  }
+  };
+  // The hall that stood behind the menu has had a match played in it, and still holds what a point brings into the
+  // picture; how much depends on how long the menu was open. So the count starts from a hall just put up.
+  await change();
+  const first = await held();
+  await change();
+  await change();
   expect(await held()).toEqual(first);
   await page.evaluate(() => window.__sanNha.camera(null));
   await serve(page, info.project.name);
