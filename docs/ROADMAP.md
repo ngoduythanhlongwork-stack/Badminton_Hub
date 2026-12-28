@@ -17,7 +17,7 @@ then implement migrations and workflows with module ownership and concurrency te
 
 Outcome: the team can build and verify one deployable modular monolith and one PWA.
 
-- Confirm pilot city/district and map provider; email verification is chosen.
+- Pilot city is Ho Chi Minh City (D-31). Confirm the pilot districts and the map provider; email verification is chosen.
 - Direct-to-Host transfers are chosen; payment-provider integration is deferred.
 - Establish CI, local PostgreSQL/Redis, migrations, telemetry, secret handling, and environments.
 - Create module boundary tests and a thin end-to-end health slice.
