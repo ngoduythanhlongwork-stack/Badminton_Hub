@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { familyFor, handFor, idealPoint, judgeContact, REACH, resolveShot, shotTarget } from "../src/sim/contact";
 import { COURT, inServiceCourt, inSinglesCourt } from "../src/sim/court";
 import { makeRng } from "../src/sim/rng";
+import type { Action } from "../src/sim/player";
 import { v3 } from "../src/sim/vec";
 
 const feet = v3(0, 0, 4);
@@ -60,16 +61,74 @@ describe("which shot a button gives", () => {
     ["drop", 0.8, 4, "drop"],
     ["smash", 2.5, 4, "smash"],
     ["smash", 1.5, 4, "drive"],
-    ["smash", 0.6, 4, "lift"],
+    // A smash cannot be played downwards from below the tape, but it is still a hard flat hit, never a lob.
+    ["smash", 0.6, 4, "drive"],
     ["drive", 1.3, 3, "drive"],
-    ["drive", 0.5, 3, "lift"],
+    ["drive", 0.5, 3, "drive"],
+    ["drive", 0.3, 1.2, "drive"],
   ] as const)("%s at %s m high, %s m from the net → %s", (action, height, toNet, shot) => {
     expect(resolveShot(action, height, toNet)).toBe(shot);
   });
 });
 
+describe("a button never gives another button's kind of shot", () => {
+  const heights = [0.2, 0.5, 0.9, 1.3, 1.7, 2.1, 2.6, 3.0];
+  const depths = [0.6, 1.5, 3, 5, 6.6];
+  const each = (action: Action) => heights.flatMap((h) => depths.map((d) => resolveShot(action, h, d)));
+
+  it("only the clear button lobs", () => {
+    expect(new Set(each("clear"))).toEqual(new Set(["clear", "lift"]));
+    for (const action of ["drop", "drive", "smash"] as const) {
+      expect(each(action)).not.toContain("lift");
+      expect(each(action)).not.toContain("clear");
+    }
+  });
+
+  it("only the drop button plays the two soft shots", () => {
+    expect(new Set(each("drop"))).toEqual(new Set(["drop", "net"]));
+    expect(new Set(each("drive"))).toEqual(new Set(["drive"]));
+    expect(new Set(each("smash"))).toEqual(new Set(["smash", "drive"]));
+  });
+});
+
 describe("where a shot is aimed", () => {
   const contact = v3(0.4, 2.4, 5);
+
+  describe("a drive", () => {
+    const aimed = (at: ReturnType<typeof v3>, aim = { right: 0, forward: 0 }) => shotTarget("drive", 1, at, aim, "perfect", () => 0.5);
+    const depth = (at: ReturnType<typeof v3>, aim?: { right: number; forward: number }) => -aimed(at, aim).z;
+
+    it("goes deep from the front and the middle of the court", () => {
+      for (const at of [v3(0, 1.4, 1.2), v3(0, 0.3, 3), v3(0, 0.6, 5)]) expect(depth(at)).toBeGreaterThan(5.4);
+    });
+
+    it("dug out from under the tape near the net is pushed to mid-court, and from right under the net only just over it", () => {
+      expect(depth(v3(0, 0.3, 1.2))).toBeLessThan(3.6);
+      expect(depth(v3(0, 0.3, 1.2))).toBeGreaterThan(2.4);
+      expect(depth(v3(0, 0.3, 0.4))).toBeLessThan(1.6);
+      expect(depth(v3(0, 0.3, 0.4))).toBeGreaterThan(0.9);
+      // It has to go nearly straight up: holding forward cannot make a deep shot of it.
+      expect(depth(v3(0, 0.3, 0.4), { right: 0, forward: 1 })).toBeCloseTo(depth(v3(0, 0.3, 0.4)), 5);
+    });
+
+    it("from the back of the court comes down shorter, however it is aimed: no further than a flat shot carries", () => {
+      expect(depth(v3(0, 1.6, 7.5))).toBeLessThan(3.5);
+      expect(depth(v3(0, 1.6, 7.5))).toBeGreaterThan(3);
+      // A mistimed one scatters, but not past what a flat shot carries.
+      const rng = makeRng(5);
+      for (let i = 0; i < 200; i += 1) {
+        const from = v3(-2, 0.3, 7.9);
+        const to = shotTarget("drive", 1, from, { right: 1, forward: 1 }, "late", rng);
+        expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeLessThanOrEqual(10.8 + 1e-6);
+      }
+      for (const aim of [{ right: -1, forward: 1 }, { right: 1, forward: 1 }, { right: 0, forward: 1 }]) {
+        const from = v3(2.4, 1.6, 7.5);
+        const to = aimed(from, aim);
+        expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeLessThanOrEqual(10.8 + 1e-6);
+        expect(-to.z).toBeGreaterThan(1.5);
+      }
+    });
+  });
 
   it("goes to the side that is held, inside the singles lines", () => {
     const rng = makeRng(1);

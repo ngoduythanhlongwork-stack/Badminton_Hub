@@ -51,6 +51,12 @@
  *     And the two tournament players are on the board
  *     And a serve can be struck and the browser console shows no error
  *
+ *   Scenario: Playing as one of the two women
+ *     Given the setup screen, on a computer or on a phone
+ *     When the player picks "Út Mai" and presses "Vào trận"
+ *     Then Út Mai and Chị Sen are on the board and drawn
+ *     And the browser console shows no error
+ *
  * The game keeps no state on a server and each test opens a fresh page, so there is nothing to undo.
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -165,6 +171,21 @@ test("a match in the tournament hall: picked on the setup screen, drawn, and pla
   await page.evaluate(() => window.__sanNha.camera(null));
   await serve(page, info.project.name);
   await expect.poll(() => flying(page), { timeout: 20_000 }).toBe("flying");
+  expect(errors).toEqual([]);
+});
+
+test("one of the two women can be picked and meets the other across the net", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/?debug=1&seed=7");
+  await page.getByRole("button", { name: "Đánh nhanh" }).click();
+  // Picked the way a player does it: by pressing the card with her name on.
+  await page.getByRole("radio", { name: /^Út Mai/ }).click();
+  await expect(page.locator('input[name="character"][value="ut-mai"]')).toBeChecked();
+  await page.getByRole("button", { name: "Vào trận" }).click();
+  await expect.poll(() => page.evaluate(() => window.__sanNha.world()?.phase)).toBe("serve");
+  await expect(page.locator(".sn-board-name")).toHaveText(["Út Mai", "Chị Sen"]);
+  const picture = await page.locator("canvas.sn-canvas").screenshot();
+  expect(picture.byteLength).toBeGreaterThan(15_000);
   expect(errors).toEqual([]);
 });
 

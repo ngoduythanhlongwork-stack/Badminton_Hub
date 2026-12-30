@@ -3,11 +3,14 @@ import type { Grade } from "../sim/player";
 import type { PointReason } from "../sim/world";
 import type { Venue } from "../venue";
 
-export type CharacterId = "ti-lua" | "anh-hai" | "ly-tong-vy" | "lam-dan";
+export type CharacterId = "ti-lua" | "anh-hai" | "ut-mai" | "chi-sen" | "ly-tong-vy" | "lam-dan";
 
 export const CHARACTERS: Record<CharacterId, { name: string; blurb: string; color: string }> = {
   "ti-lua": { name: "Tí Lửa", blurb: "Nhỏ con, nhanh chân, thích đập cầu.", color: "#e4572e" },
   "anh-hai": { name: "Anh Hai", blurb: "Điềm tĩnh, chắc tay, đánh đâu ra đó.", color: "#2c4f9e" },
+  // The two women are made up, names and looks both (owner's request of 2026-12-30).
+  "ut-mai": { name: "Út Mai", blurb: "Lanh lẹ, khéo tay, bỏ nhỏ sát lưới.", color: "#e0a80b" },
+  "chi-sen": { name: "Chị Sen", blurb: "Dẻo dai, bền bỉ, không bỏ quả nào.", color: "#d9507f" },
   // The two tournament players carry the names of two real players, by the owner's decision (2026-12-25). Only the
   // names: how they look is made up (render/character/looks.ts) and is nobody's likeness. Whether the names may be
   // used is the owner's to clear with the players before the game is shown to the public.
@@ -15,10 +18,12 @@ export const CHARACTERS: Record<CharacterId, { name: string; blurb: string; colo
   "lam-dan": { name: "Lâm Đan", blurb: "Tuyển thủ. Lì đòn, cú đập như sấm.", color: "#6a2c91" },
 };
 
-/** Who stands across the net from each character: the yard's two play each other, and so do the two tournament players. */
+/** Who stands across the net from each character: the yard's two play each other, so do the two women, and so do the two tournament players. */
 export const FOE: Record<CharacterId, CharacterId> = {
   "ti-lua": "anh-hai",
   "anh-hai": "ti-lua",
+  "ut-mai": "chi-sen",
+  "chi-sen": "ut-mai",
   "ly-tong-vy": "lam-dan",
   "lam-dan": "ly-tong-vy",
 };

@@ -1,5 +1,5 @@
 import { PATH_DT } from "./ballistics";
-import { familyFor, idealPoint } from "./contact";
+import { familyFor, idealPoint, JUMP } from "./contact";
 import { COURT, other, type End, type ServiceCourt, type Side } from "./court";
 import { MOVE, NO_INPUT, type Action, type Family, type PlayerInput } from "./player";
 import { gauss, makeRng, type Rng } from "./rng";
@@ -46,6 +46,8 @@ const ACTIONS: Action[] = ["clear", "drop", "smash", "drive"];
 /** Where it waits between shots: on the centre line, this far from the net. */
 const BASE_DEPTH = 3.6;
 const REPLAN_EVERY = 0.15;
+/** The highest it plans to meet the shuttle with its feet on the floor. */
+const STANDING_TOP = 2.5;
 
 /**
  * An opponent that plays through the same inputs as a person. It sees the world as it is, but only
@@ -112,8 +114,11 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
     return { action, right, forward };
   };
 
-  /** The earliest point on the incoming flight that it can get to, which is also the highest. */
-  const makePlan = (w: World, end: End): Plan | null => {
+  /**
+   * The earliest point on the incoming flight that it can get to, which is also the highest. Once it has made up
+   * its mind to smash it looks higher, for a point it can jump to.
+   */
+  const makePlan = (w: World, end: End, top: number): Plan | null => {
     const flight = w.flight;
     if (!flight) return null;
     const me = w.players[side].pos;
@@ -136,7 +141,7 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
     let fallback: Plan | null = null;
     for (let i = first; i < flight.path.length; i += 1) {
       const p = flight.path[i]!;
-      if (p.z * end < 0.25 || p.y > 2.5 || p.y < 0.15) continue;
+      if (p.z * end < 0.25 || p.y > top || p.y < 0.15) continue;
       const at = w.flightStart + i * PATH_DT;
       const seen = { x: p.x + ox, y: p.y, z: p.z + oz };
       const family = familyFor(seen.y);
@@ -194,7 +199,7 @@ export function createAi(side: Side, difficulty: Difficulty, seed: number): AiCo
       if (w.time < reactAt) return moveTo(w, end, base);
 
       if (w.time >= nextPlanAt) {
-        plan = makePlan(w, end);
+        plan = makePlan(w, end, choice?.action === "smash" ? STANDING_TOP + JUMP.lift : STANDING_TOP);
         nextPlanAt = w.time + REPLAN_EVERY;
         if (plan && !choice) choice = choose(w, end, plan.family, { x: plan.stand.x, y: 0, z: plan.stand.z });
       }

@@ -1,5 +1,5 @@
 import { predictFlight, sampleFlight, solveLaunch, type Flight, type LaunchSpec } from "./ballistics";
-import { DIVE, diveTo, familyFor, handFor, idealPoint, judgeContact, MAX_CONTACT_HEIGHT, REACH, resolveShot, shotTarget, type Judgement } from "./contact";
+import { DIVE, diveTo, familyFor, handFor, idealPoint, judgeContact, JUMP, liftFor, MAX_CONTACT_HEIGHT, mishitPace, REACH, resolveShot, shotTarget, type Judgement } from "./contact";
 import { COURT, inServiceCourt, inSinglesCourt, other, type End, type Side } from "./court";
 import { BOUNDS, newPlayer, NO_INPUT, stepPlayer, type Action, type Grade, type Player, type PlayerInput, type Stroke } from "./player";
 import { makeRng, type Rng } from "./rng";
@@ -74,9 +74,10 @@ export function swingWouldReach(w: World, side: Side, action: Action, dt: number
   if (w.phase !== "rally" || !w.flight || w.shuttle.state !== "flying" || w.lastHitter === side || p.stroke) return false;
   const end = courtEnd(w, side);
   const meet = shuttleAt(w, w.time + dt + windupFor(WINDUP[action]));
-  if (meet.z * end <= 0 || meet.y > MAX_CONTACT_HEIGHT || meet.y < 0.05) return false;
+  const lift = liftFor(action, meet.y);
+  if (meet.z * end <= 0 || meet.y > MAX_CONTACT_HEIGHT + lift || meet.y < 0.05) return false;
   const family = familyFor(meet.y);
-  return dist(meet, idealPoint(p.pos, end, family, handFor(p.pos, end, meet))) <= REACH[family] || diveTo(p.pos, end, meet) !== null;
+  return dist(meet, idealPoint(p.pos, end, family, handFor(p.pos, end, meet), lift)) <= REACH[family] || diveTo(p.pos, end, meet) !== null;
 }
 
 /** Would a press of `action` given now be a dive: a low shuttle that only a throw of the body can get to? */
@@ -120,8 +121,10 @@ function contactAfter(w: World, side: Side, action: Action, wait: number, from: 
   const hand = handFor(from, end, meet);
   // Out of reach but low: the player will throw themselves at it, and the racket comes through from where they land.
   const dive = diveTo(from, end, meet);
-  const ideal = idealPoint(dive ? { x: dive.x, y: 0, z: dive.z } : from, end, family, hand);
-  const judged = judgeContact(ideal, REACH[family], meet, hitAt, (t) => shuttleAt(w, t));
+  // High, and asked for as a smash: the player will jump for it.
+  const lift = liftFor(action, meet.y);
+  const ideal = idealPoint(dive ? { x: dive.x, y: 0, z: dive.z } : from, end, family, hand, lift);
+  const judged = judgeContact(ideal, REACH[family], meet, hitAt, (t) => shuttleAt(w, t), MAX_CONTACT_HEIGHT + lift);
   return { judged: dive ? saved(judged) : judged, dive };
 }
 
@@ -240,13 +243,13 @@ function setUpServe(w: World): void {
   w.phaseSince = w.time;
 }
 
-function launch(w: World, from: Vec3, target: Vec3, shot: ShotType, grade: Grade): Vec3 {
+function launch(w: World, from: Vec3, target: Vec3, shot: ShotType, grade: Grade, pace = 1): Vec3 {
   let spec: LaunchSpec = SHOTS[shot].launch;
-  if (spec.mode === "speed" && grade === "perfect") spec = { ...spec, speed: spec.speed * 1.12 };
+  if (spec.mode === "speed") spec = { ...spec, speed: spec.speed * pace * (grade === "perfect" ? 1.12 : 1) };
   const vel = solveLaunch(from, target, spec);
   if (grade === "early" || grade === "late") {
-    // A mistimed shot comes off the frame: less pace, and nobody checked that it clears the net.
-    const k = 0.8 + 0.22 * w.rng();
+    // A mistimed shot comes off the frame: nobody checked that it clears the net.
+    const k = mishitPace(spec.mode === "flat", w.rng());
     vel.x *= k;
     vel.y *= k;
     vel.z *= k;
@@ -286,11 +289,14 @@ function startStroke(w: World, side: Side, action: Action, input: PlayerInput, e
     reachFor: { ...meet },
     grade: null,
     dive: null,
+    lift: 0,
   };
   if (!serve && w.shuttle.state === "flying" && w.lastHitter !== side && meet.z * end > 0) {
     const to = diveTo(p.pos, end, meet);
     // Thrown so as to arrive as the racket comes through.
     if (to) stroke.dive = { vx: (to.x - p.pos.x) / (hitAt - w.time), vz: (to.z - p.pos.z) / (hitAt - w.time), far: to.far };
+    // A dive is for a low shuttle and a jump for a high one, so the two never meet.
+    stroke.lift = liftFor(action, meet.y);
   }
   p.stroke = stroke;
   events.push({ type: "swing", side, action });
@@ -337,19 +343,22 @@ function resolveStroke(w: World, side: Side, events: WorldEvent[]): void {
     // The shuttle may have been struck since the button was pressed; read it again.
     stroke.family = familyFor(s.pos.y);
     stroke.hand = handFor(p.pos, end, s.pos);
-    const ideal = idealPoint(p.pos, end, stroke.family, stroke.hand);
-    const reached = judgeContact(ideal, REACH[stroke.family], s.pos, w.time, (t) => shuttleAt(w, t));
+    // The player is in the air already if they jumped; the jump only helps while the shuttle is still up there.
+    const lift = stroke.family === "overhead" ? stroke.lift : 0;
+    const ideal = idealPoint(p.pos, end, stroke.family, stroke.hand, lift);
+    const reached = judgeContact(ideal, REACH[stroke.family], s.pos, w.time, (t) => shuttleAt(w, t), MAX_CONTACT_HEIGHT + lift);
     const judged = stroke.dive ? saved(reached) : reached;
+    if (stroke.lift > 0) p.lockedUntil = w.time + JUMP.lock;
     if (judged.grade !== "miss") {
       const at = { ...s.pos };
       const shot = resolveShot(stroke.action, at.y, Math.abs(p.pos.z));
       const target = shotTarget(shot, end, at, stroke.aim, judged.grade, w.rng);
-      sendShuttle(w, side, shot, launch(w, at, target, shot, judged.grade));
+      sendShuttle(w, side, shot, launch(w, at, target, shot, judged.grade, lift > 0 && shot === "smash" ? JUMP.pace : 1));
       stroke.grade = judged.grade;
       stroke.reachFor = at;
       stroke.endsAt = stroke.hitAt + SHOTS[shot].recovery;
       if (stroke.dive) land(p, stroke, w.time);
-      else if (distXZ(at, p.pos) > LUNGE_FROM) p.lockedUntil = w.time + LUNGE_LOCK;
+      else if (stroke.lift === 0 && distXZ(at, p.pos) > LUNGE_FROM) p.lockedUntil = w.time + LUNGE_LOCK;
       events.push({ type: "hit", side, shot, grade: judged.grade, speed: Math.hypot(s.vel.x, s.vel.y, s.vel.z), at });
       return;
     }

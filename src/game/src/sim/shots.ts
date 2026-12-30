@@ -20,7 +20,7 @@ export const SHOTS: Record<ShotType, ShotProfile> = {
   drop: { launch: { mode: "flat", margin: 0.15 }, depth: 2.1, depthAim: 0.5, recovery: 0.26, spread: 0.6 },
   net: { launch: { mode: "flat", margin: 0.12 }, depth: 0.75, depthAim: 0.25, recovery: 0.22, spread: 0.45 },
   smash: { launch: { mode: "speed", speed: 46, margin: 0.1 }, depth: 4.6, depthAim: 1.2, recovery: 0.4, spread: 1 },
-  drive: { launch: { mode: "speed", speed: 34, margin: 0.1 }, depth: 5.7, depthAim: 0.7, recovery: 0.24, spread: 1 },
+  drive: { launch: { mode: "speed", speed: 34, margin: 0.1, flatten: { over: 0.5, speed: 44 } }, depth: 5.7, depthAim: 0.7, recovery: 0.24, spread: 1 },
   serveHigh: { launch: { mode: "angle", elevationDeg: 50 }, depth: 6.1, depthAim: 0.3, recovery: 0.3, spread: 0.6 },
   serveShort: { launch: { mode: "flat", margin: 0.12 }, depth: 2.33, depthAim: 0.2, recovery: 0.3, spread: 0.45 },
 };

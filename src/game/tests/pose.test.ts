@@ -3,6 +3,7 @@ import { createGait, stepGait } from "../src/render/character/gait";
 import { LOOKS } from "../src/render/character/looks";
 import { createAnimator, setMood, stepAnimator, type Build, type Pose } from "../src/render/character/pose";
 import { createAi } from "../src/sim/ai";
+import { idealPoint } from "../src/sim/contact";
 import { NO_INPUT, type Action, type PlayerInput } from "../src/sim/player";
 import { FORMATS } from "../src/sim/rules";
 import { DT } from "../src/sim/shuttle";
@@ -230,7 +231,9 @@ describe("a smash", () => {
   function smash(build: Build): { at: number; pose: Pose; planted: boolean }[] {
     const w = rally();
     const land = w.flight!.landing;
-    w.players.A.pos = { x: land.x, y: 0, z: land.z };
+    // Stood for a forehand: the shuttle comes down on the racket side, a little in front.
+    const own = idealPoint({ x: 0, y: 0, z: 0 }, 1, "overhead", "fore");
+    w.players.A.pos = { x: land.x - own.x, y: 0, z: land.z - own.z };
     const a = createAnimator(build);
     while (!swingWouldReach(w, "A", "smash")) {
       stepWorld(w, idle);

@@ -51,19 +51,34 @@ export type LaunchSpec =
   | { mode: "angle"; elevationDeg: number }
   /** The lowest arc that still clears the tape by `margin`: the soft shots. */
   | { mode: "flat"; margin: number }
-  /** Top speed, elevation solved for the distance; pace comes off if the net is in the way: the hard shots. */
-  | { mode: "speed"; speed: number; margin: number };
+  /**
+   * Top speed, elevation solved for the distance; pace comes off if the net is in the way: the hard shots. With
+   * `flatten`, a shot that would cross more than `over` above the tape is struck harder, up to `speed`, until it
+   * does not: from the back of the court a flat shot needs more pace than from the middle.
+   */
+  | { mode: "speed"; speed: number; margin: number; flatten?: { over: number; speed: number } };
 
 const RAD = Math.PI / 180;
+/** A hard shot that would hit the net is tried this much steeper at a time, and never steeper than `MAX_RISE`. */
+const RISE = 8 * RAD;
+const MAX_RISE = 86 * RAD;
+const MAX_STEPS = Math.round(MAX_FLIGHT / DT);
 
 function velocity(dirX: number, dirZ: number, speed: number, elevation: number): Vec3 {
   const h = Math.cos(elevation) * speed;
   return { x: dirX * h, y: Math.sin(elevation) * speed, z: dirZ * h };
 }
 
+/**
+ * How far along its line a shuttle struck this way comes down, with no net in the way. One shot is solved by
+ * flying a few hundred of these on the step the racket meets the shuttle, so they keep no path.
+ */
 function reach(from: Vec3, dirX: number, dirZ: number, speed: number, elevation: number): number {
-  const f = predictFlight(from, velocity(dirX, dirZ, speed, elevation), false);
-  return (f.landing.x - from.x) * dirX + (f.landing.z - from.z) * dirZ;
+  const s = newShuttle(from);
+  s.vel = velocity(dirX, dirZ, speed, elevation);
+  s.state = "flying";
+  for (let i = 0; i < MAX_STEPS && s.state === "flying"; i += 1) stepShuttle(s, DT, false);
+  return (s.pos.x - from.x) * dirX + (s.pos.z - from.z) * dirZ;
 }
 
 function speedFor(from: Vec3, dirX: number, dirZ: number, distance: number, elevation: number): number {
@@ -77,10 +92,11 @@ function speedFor(from: Vec3, dirX: number, dirZ: number, distance: number, elev
   return (lo + hi) / 2;
 }
 
-function elevationFor(from: Vec3, dirX: number, dirZ: number, distance: number, speed: number): number {
+/** `halvings` sets how finely: 22 for the shot that is played, fewer for one that is only being tried. */
+function elevationFor(from: Vec3, dirX: number, dirZ: number, distance: number, speed: number, halvings = 22): number {
   let lo = -80 * RAD;
   let hi = 28 * RAD;
-  for (let i = 0; i < 22; i += 1) {
+  for (let i = 0; i < halvings; i += 1) {
     const mid = (lo + hi) / 2;
     if (reach(from, dirX, dirZ, speed, mid) < distance) lo = mid;
     else hi = mid;
@@ -88,10 +104,26 @@ function elevationFor(from: Vec3, dirX: number, dirZ: number, distance: number, 
   return (lo + hi) / 2;
 }
 
+/** Height above the tape where a shuttle struck this way crosses the net; null when it comes down before it. */
+function crossing(from: Vec3, vel: Vec3): number | null {
+  const s = newShuttle(from);
+  s.vel = { ...vel };
+  s.state = "flying";
+  for (let i = 0; i < MAX_STEPS && s.state === "flying" && s.netClearance === null; i += 1) stepShuttle(s, DT);
+  return s.netClearance;
+}
+
 const clears = (from: Vec3, vel: Vec3, margin: number): boolean => {
-  const c = predictFlight(from, vel).netClearance;
+  const c = crossing(from, vel);
   return c === null || c >= margin;
 };
+
+/** The soft shots try arcs this far apart, from `FLAT_FROM` degrees up. */
+const FLAT_STEP = 2;
+const FLAT_FROM = -10;
+const FLAT_ARCS = 46;
+/** Of those, only every `FLAT_STRIDE`th is tried at first. */
+const FLAT_STRIDE = 5;
 
 /**
  * The launch velocity that carries the shuttle from `from` to `target` under the real flight model.
@@ -110,24 +142,88 @@ export function solveLaunch(from: Vec3, target: Vec3, spec: LaunchSpec): Vec3 {
   }
 
   if (spec.mode === "flat") {
-    let best: Vec3 | null = null;
-    for (let deg = -10; deg <= 80; deg += 2) {
-      const e = deg * RAD;
+    // The lowest of the arcs that reaches the spot and clears the tape. An arc is a whole search for its pace, so
+    // they are not tried one after the other: every fifth, and then the four below the first of those that works.
+    // The arcs that work are one unbroken run (too low goes into the net or cannot reach, far too high cannot reach
+    // either), so this finds the same arc as trying each would.
+    const arc = (i: number): Vec3 | null => {
+      const e = (FLAT_FROM + FLAT_STEP * i) * RAD;
       const speed = speedFor(from, dirX, dirZ, distance, e);
-      if (speed >= 139) continue;
-      const vel = velocity(dirX, dirZ, speed, e);
-      best = vel;
-      if (clears(from, vel, spec.margin)) return vel;
+      return speed >= 139 ? null : velocity(dirX, dirZ, speed, e);
+    };
+    for (let i = 0; i < FLAT_ARCS; i += FLAT_STRIDE) {
+      const vel = arc(i);
+      if (!vel || !clears(from, vel, spec.margin)) continue;
+      let lowest = vel;
+      for (let j = i - 1; j > i - FLAT_STRIDE && j >= 0; j -= 1) {
+        const lower = arc(j);
+        if (!lower || !clears(from, lower, spec.margin)) break;
+        lowest = lower;
+      }
+      return lowest;
     }
-    return best ?? velocity(dirX, dirZ, 10, 45 * RAD);
+    // None of the arcs tried works: the run of those that do, if there is one, lies between two of them. If there
+    // is none at all, the steepest arc that reaches the spot is the nearest thing to it.
+    let steepest: Vec3 | null = null;
+    for (let i = 0; i < FLAT_ARCS; i += 1) {
+      const vel = arc(i);
+      if (!vel) continue;
+      steepest = vel;
+      if (i % FLAT_STRIDE !== 0 && clears(from, vel, spec.margin)) return vel;
+    }
+    return steepest ?? velocity(dirX, dirZ, 10, 45 * RAD);
   }
 
-  // Struck from too low or too far back, a full-pace shot to that spot would go into the net. The
-  // player takes pace off until the arc to the same spot clears the tape.
-  let vel = velocity(dirX, dirZ, spec.speed, elevationFor(from, dirX, dirZ, distance, spec.speed));
-  for (let k = 0.92; k >= 0.4 && !clears(from, vel, spec.margin); k -= 0.08) {
-    const speed = spec.speed * k;
-    vel = velocity(dirX, dirZ, speed, elevationFor(from, dirX, dirZ, distance, speed));
+  const struck = (speed: number, halvings?: number): Vec3 =>
+    velocity(dirX, dirZ, speed, elevationFor(from, dirX, dirZ, distance, speed, halvings));
+  const flat = spec.flatten;
+  let vel = struck(spec.speed);
+  const over = crossing(from, vel);
+  if (over !== null && over < spec.margin) {
+    // Struck from too low or too far back, a full-pace shot to that spot would go into the net. It is sent up more
+    // steeply, with no more pace than still finds the spot, and no more steeply than it takes to clear the tape:
+    // however low it is struck from, the answer is the flattest shot that gets over, never a lob. The arcs are
+    // tried `RISE` apart, and the least steep one is then found by halving between the first that clears and the
+    // one below it.
+    const pace = Math.max(spec.speed, flat?.speed ?? 0);
+    const lifted = (e: number): Vec3 => velocity(dirX, dirZ, Math.min(pace, speedFor(from, dirX, dirZ, distance, e)), e);
+    let lo = Math.atan2(vel.y, Math.hypot(vel.x, vel.z));
+    let hi = lo;
+    do {
+      hi = Math.min(MAX_RISE, hi + RISE);
+      vel = lifted(hi);
+      if (clears(from, vel, spec.margin)) break;
+      lo = hi;
+    } while (hi < MAX_RISE);
+    for (let i = 0; i < 3 && lo < hi; i += 1) {
+      const mid = (lo + hi) / 2;
+      const tried = lifted(mid);
+      if (clears(from, tried, spec.margin)) {
+        hi = mid;
+        vel = tried;
+      } else lo = mid;
+    }
+    return vel;
+  }
+  // Only a shot that has to be sent upwards floats. One struck level or downwards from above the tape is as flat
+  // as it can be already, and more pace would only make a smash of it.
+  const floats = (v: Vec3): boolean => {
+    if (v.y <= 0) return false;
+    const c = crossing(from, v);
+    return c !== null && c > flat!.over;
+  };
+  if (flat && flat.speed > spec.speed && floats(vel)) {
+    // The harder it is struck, the lower it crosses: find the least pace that takes it over at `flat.over`.
+    let lo = spec.speed;
+    let hi = flat.speed;
+    for (let i = 0; i < 5; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (floats(struck(mid, 12))) lo = mid;
+      else hi = mid;
+    }
+    // `hi` no longer floats, unless even the top pace does: then it is the top pace.
+    vel = struck(hi);
+    if (!clears(from, vel, spec.margin)) vel = struck(lo);
   }
   return vel;
 }
