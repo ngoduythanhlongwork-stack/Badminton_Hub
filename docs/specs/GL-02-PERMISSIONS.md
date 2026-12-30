@@ -36,7 +36,7 @@ Một người có thể giữ nhiều khả năng, nhưng vẫn bị giới h�
 - **GL02-BR03 [CHỐT guardrail]:** kiểm quyền ở mỗi thay đổi, không dựa vào nút đã hiển thị trước đó.
 - **GL02-BR04 [CHỐT D-09]:** mặc định không cấp quyền nếu không có chính sách; hạn chế liên hệ/email/DOB theo nhu cầu.
 - **GL02-BR05 [CHỐT D-19]:** khóa/thu hồi quyền không xóa case đang mở; xử lý qua kênh riêng, không mở toàn bộ quyền.
-- **GL02-BR06 [CHỐT D-32]:** Admin không xác nhận hay phân xử tiền giữa hai bên.
+- **GL02-BR06 [CHỐT D-33]:** Admin không xác nhận hay phân xử tiền giữa hai bên.
 
 ## Luồng / trạng thái / dữ liệu
 

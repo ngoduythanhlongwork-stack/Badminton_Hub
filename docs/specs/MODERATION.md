@@ -1,9 +1,9 @@
 # Moderation — MO-01 đến MO-06
 
-PO APPROVED 1.0 — Nguồn PRD §6, E08–E11; D-18, D-19, D-21, D-24, D-25, D-32.
+PO APPROVED 1.0 — Nguồn PRD §6, E08–E11; D-18, D-19, D-21, D-24, D-25, D-33.
 Mục tiêu: tiếp nhận và giải quyết vi phạm/tranh chấp có lịch sử. Actor: người báo, bên bị báo, Admin có quyền.
 Tiền điều kiện: đối tượng báo cáo xác định được; hậu điều kiện: case có quyết định hoặc yêu cầu bổ sung, owner thực thi có kết quả.
-Không phân xử tiền giữa hai bên (D-32): báo cáo về tiền là báo cáo hành vi, thường với lý do Fraud; kết quả chỉ có thể là biện pháp với tài khoản hoặc kèo.
+Không phân xử tiền giữa hai bên (D-33): báo cáo về tiền là báo cáo hành vi, thường với lý do Fraud; kết quả chỉ có thể là biện pháp với tài khoản hoặc kèo.
 
 ## Luồng theo spec
 

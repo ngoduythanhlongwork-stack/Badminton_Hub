@@ -1,6 +1,6 @@
 # Matches — MA-01 đến MA-11
 
-PO APPROVED 1.0, sửa theo D-32 (2026-12-28) — Nguồn PRD E05–E11; D-03–D-05, D-12, D-15, D-18, D-25, D-32.
+PO APPROVED 1.0, sửa theo D-33 (2026-12-28) — Nguồn PRD E05–E11; D-03–D-05, D-12, D-15, D-18, D-25, D-33.
 Mục tiêu: một suất hợp lệ, đúng lịch, đủ điều kiện và có thể vận hành/đối soát.
 Actor: Player, Host của kèo, Admin có case. Tiền điều kiện công bố theo GL-02; hậu điều kiện mọi lượt/capacity/lịch nhất quán.
 Không đặt hộ, waitlist, QR hoặc giải đấu trong MVP.
@@ -14,7 +14,7 @@ Không đặt hộ, waitlist, QR hoặc giải đấu trong MVP.
 | MA-03 Eligibility | Kèo mở/tương lai → tài khoản/hồ sơ → chặn → level/trust → lịch → suất | Mismatch skill có thể chuyển request nếu Host cho phép; không override trùng lịch/sức chứa |
 | MA-04 Tham gia | Request (mặc định) hoặc instant → người chơi thấy liên hệ Host → hai bên tự trao đổi → Host duyệt → kiểm lại → JOINED | Bị từ chối không giữ suất; trạng thái chờ phải hiển thị rõ |
 | MA-05 Suất | Suất chỉ được cấp khi JOINED; request không giữ chỗ | Duyệt nhiều người cùng lúc phải xét suất tại thời điểm cam kết |
-| MA-06 Host quản lý | Nhận thông báo có request → xem request/confirmed → duyệt/từ chối/loại có lý do | Lý do hiển thị cho người chơi; tiền do hai bên tự giải quyết (D-32) |
+| MA-06 Host quản lý | Nhận thông báo có request → xem request/confirmed → duyệt/từ chối/loại có lý do | Lý do hiển thị cho người chơi; tiền do hai bên tự giải quyết (D-33) |
 | MA-07 Hủy/thay đổi | Ghi người/lý do/time/policy → rút/hủy → xử lý suất/lịch/thông báo | Khi có JOINED áp hạn chế thay đổi D-15; không âm thầm đổi thỏa thuận |
 | MA-08 Điểm danh | Host xác nhận có mặt/no-show trong cửa sổ → người chơi được biết → khiếu nại/sửa sai | Chưa check-in không tự no-show; sửa sau đóng qua case |
 | MA-09 Vòng đời | Đến giờ bắt đầu → kết thúc → Host chốt attendance → hoàn thành | Sau end+24h tự hoàn thành; attendance chưa kết luận giữ UNKNOWN theo D-18 |
@@ -36,22 +36,22 @@ Không đặt hộ, waitlist, QR hoặc giải đấu trong MVP.
 | Lượt | CHECKED_IN → COMPLETED | Kèo hoàn thành; NO_SHOW giữ kết quả riêng |
 
 Đây là các outcome nghiệp vụ đã duyệt, không bắt buộc tên enum vật lý.
-REQUESTED không giữ chỗ và không giữ lịch. Duyệt khi đã hết suất hoặc trùng lịch phải trả lý do. Không có hold hay trạng thái chờ thanh toán (D-32).
+REQUESTED không giữ chỗ và không giữ lịch. Duyệt khi đã hết suất hoặc trùng lịch phải trả lý do. Không có hold hay trạng thái chờ thanh toán (D-33).
 
 ## Quy tắc
 
 - **MA-BR01 [CHỐT D-03/D-05]:** chỉ công bố khi quyền hiệu lực và Host xác nhận sân ngoài app.
 - **MA-BR02 [CHỐT PRD E07]:** không nhận trùng lượt có hiệu lực; kiểm khoảng giao nhau existingStart < newEnd AND existingEnd > newStart; giờ liền kề không trùng.
-- **MA-BR03 [CHỐT D-32]:** occupied = lượt JOINED/CHECKED_IN chưa rút/loại; occupied <= capacity.
+- **MA-BR03 [CHỐT D-33]:** occupied = lượt JOINED/CHECKED_IN chưa rút/loại; occupied <= capacity.
 - **MA-BR04 [CHỐT D-12]:** Host chỉ chiếm suất nếu khai có chơi, tạo lượt tương ứng; không đồng nhất Host với participant. Host không tự đánh giá mình.
-- **MA-BR05 [CHỐT D-32]:** Host duyệt chỉ chuyển JOINED nếu kèo còn nhận, còn suất và lịch/quyền còn hợp lệ. Không trạng thái nào phụ thuộc vào tiền.
-- **MA-BR06 [CHỐT D-15]:** không giảm capacity dưới occupied; khi có JOINED cấm đổi venue, start/end, format, phí; Host phải hủy và tạo kèo mới. Mô tả, tăng capacity và liên hệ (D-32) sửa được.
+- **MA-BR05 [CHỐT D-33]:** Host duyệt chỉ chuyển JOINED nếu kèo còn nhận, còn suất và lịch/quyền còn hợp lệ. Không trạng thái nào phụ thuộc vào tiền.
+- **MA-BR06 [CHỐT D-15]:** không giảm capacity dưới occupied; khi có JOINED cấm đổi venue, start/end, format, phí; Host phải hủy và tạo kèo mới. Mô tả, tăng capacity và liên hệ (D-33) sửa được.
 - **MA-BR07 [CHỐT PRD E09]:** Host xác nhận no-show, không tự gán do thiếu check-in.
 - **MA-BR08 [CHỐT D-18]:** một CHECKED_IN/COMPLETED participant có một đánh giá/kèo/đích trong 7 ngày từ match `completedAt`; sửa qua case có lịch sử; không tự rate.
 - **MA-BR09 [CHỐT ADR]:** retry join/hủy/điểm danh không tạo thêm kết quả; phiên bản sửa phải phân biệt với request gửi lặp.
-- **MA-BR10 [CHỐT D-15/D-32]:** hủy hết hiệu lực suất/lịch ngay; không phát sinh kết quả hoàn tiền trong hệ thống.
-- **MA-BR11 [CHỐT D-32]:** phí là thông tin Host công bố (số nguyên VND, >= 0). Nơi nào hiện phí trước khi tham gia phải nói trả trực tiếp cho Host và Badminton Hub không giữ hay xác nhận tiền.
-- **MA-BR12 [CHỐT D-32]:** liên hệ Host chỉ trả cho Host và người có lượt REQUESTED (trước giờ chơi), JOINED, CHECKED_IN, COMPLETED, NO_SHOW, UNKNOWN, hoặc CANCELLED do Host hủy kèo; ẩn sau end+7 ngày, xóa sau end+30 ngày. Danh sách, tìm kiếm, gợi ý, log và thông báo không mang liên hệ. Tối đa 20 yêu cầu/tài khoản/24 giờ.
+- **MA-BR10 [CHỐT D-15/D-33]:** hủy hết hiệu lực suất/lịch ngay; không phát sinh kết quả hoàn tiền trong hệ thống.
+- **MA-BR11 [CHỐT D-33]:** phí là thông tin Host công bố (số nguyên VND, >= 0). Nơi nào hiện phí trước khi tham gia phải nói trả trực tiếp cho Host và Badminton Hub không giữ hay xác nhận tiền.
+- **MA-BR12 [CHỐT D-33]:** liên hệ Host chỉ trả cho Host và người có lượt REQUESTED (trước giờ chơi), JOINED, CHECKED_IN, COMPLETED, NO_SHOW, UNKNOWN, hoặc CANCELLED do Host hủy kèo; ẩn sau end+7 ngày, xóa sau end+30 ngày. Danh sách, tìm kiếm, gợi ý, log và thông báo không mang liên hệ. Tối đa 20 yêu cầu/tài khoản/24 giờ.
 
 ## Bảng quyết định tham gia
 
@@ -95,5 +95,5 @@ Liên hệ Host không xuất trên match card. Quyền GL-02.
 
 ## Quyết định áp dụng
 
-D-12, D-15 và D-18 đóng Host/capacity, hủy/thay đổi và attendance/review; D-32 bỏ hold, cọc và mọi trạng thái tiền.
+D-12, D-15 và D-18 đóng Host/capacity, hủy/thay đổi và attendance/review; D-33 bỏ hold, cọc và mọi trạng thái tiền.
 Tên bảng/enum có thể khác nhưng phải giữ độc lập Match và Participation lifecycle.

@@ -1,6 +1,6 @@
 # Payments — PA-01 đến PA-06 (đã rút khỏi phạm vi)
 
-> **Rút bởi D-32 (2026-12-28).** Badminton Hub không ghi nhận, xác nhận hay phân xử tiền giữa người chơi và Host.
+> **Rút bởi D-33 (2026-12-28).** Badminton Hub không ghi nhận, xác nhận hay phân xử tiền giữa người chơi và Host.
 > Toàn bộ BR/AC dưới đây không còn hiệu lực nghiệm thu; giữ lại để tra cứu lịch sử. Phí kèo và liên hệ Host: [MATCHES](MATCHES.md), MA-BR11–12.
 
 PO APPROVED 1.0 — Nguồn PRD E11; D-06, D-13–D-17, D-25.

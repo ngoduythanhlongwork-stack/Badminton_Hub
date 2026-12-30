@@ -121,7 +121,7 @@ Instrument the funnel before treating any target as validated.
 
 Email/password authentication, adult onboarding, player profile, skill level, venue
 listing/discovery, approved Hosts creating/managing matches, find/join, contact
-with the Host to agree the place and the fee outside the app (D-32), check-in, reliability, ratings,
+with the Host to agree the place and the fee outside the app (D-33), check-in, reliability, ratings,
 in-app/email notifications, match-scoped communication and explainable basic recommendation.
 Hosts book courts outside the app. Natural-language search is deferred from the current spec baseline.
 

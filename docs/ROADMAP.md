@@ -18,7 +18,7 @@ then implement migrations and workflows with module ownership and concurrency te
 Outcome: the team can build and verify one deployable modular monolith and one PWA.
 
 - Pilot city is Ho Chi Minh City (D-31). Confirm the pilot districts and the map provider; email verification is chosen.
-- The product takes no part in money between players and Hosts (D-32); payment integration would need a new decision.
+- The product takes no part in money between players and Hosts (D-33); payment integration would need a new decision.
 - Establish CI, local PostgreSQL/Redis, migrations, telemetry, secret handling, and environments.
 - Create module boundary tests and a thin end-to-end health slice.
 - Define analytics event vocabulary and privacy/retention baseline.
@@ -50,7 +50,7 @@ Exit gate: concurrent join tests preserve capacity; primary journey succeeds end
 
 ## Stage 3 — Contact and cancellation (Weeks 11–14)
 
-Outcome: a player reaches the Host and the Host confirms the place (D-32 replaced the payment ledger built here).
+Outcome: a player reaches the Host and the Host confirms the place (D-33 replaced the payment ledger built here).
 
 - E11 fee as information and the Host's contact, shown only after a request.
 - Versioned cancellation without refund outcomes.

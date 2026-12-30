@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.26 + pgx, PostgreSQL 17, Next.js 16, React 19, Vitest, Playwright.
 
-**Spec:** [D-32](../../specs/DECISIONS.md), [MATCHES](../../specs/MATCHES.md) (MA-BR03, 05, 06, 10–12; MA-AC03, 08, 10–14), [PRD E11](../../PRD.md), [ADR-025](../../ARCHITECTURE_DECISIONS.md).
+**Spec:** [D-33](../../specs/DECISIONS.md), [MATCHES](../../specs/MATCHES.md) (MA-BR03, 05, 06, 10–12; MA-AC03, 08, 10–14), [PRD E11](../../PRD.md), [ADR-025](../../ARCHITECTURE_DECISIONS.md).
 
 ## Global Constraints
 
@@ -34,7 +34,7 @@
 
 | PR | Nhánh | Task | Sau khi merge |
 | --- | --- | --- | --- |
-| 1 | `docs/remove-payments-decision` | D-32, spec, kế hoạch này | Chỉ tài liệu |
+| 1 | `docs/remove-payments-decision` | D-33, spec, kế hoạch này | Chỉ tài liệu |
 | 2 | `matches/host-contact` | 1–5 | Web không còn màn hình tiền; API cũ còn nhưng không ai gọi |
 | 3 | `backend/remove-payments` | 6–9 | Không còn code hay bảng thanh toán |
 
@@ -148,7 +148,7 @@ Hiện Host **không** nhận thông báo khi có yêu cầu mới dù PRD E12 �
 
 **Files:** Modify `matches/{matches,postgres,postgres_r3,activity}.go` và test, `internal/httpapi/r1.go`, `cmd/api/r1.go`, `cmd/e2e-fixture/`, `docs/api/openapi.json`; web: `lib/matches/authoring.ts` (bỏ `depositMinor`), `lib/participations/join-state.ts`, `lib/matches/labels.ts`, `e2e/support/seed.ts`, `lib/api/schema.d.ts`
 
-**Interfaces:** Bỏ `Hold`, `HoldStatus`, `PaymentRequiredEvent`, `ParticipationAwaitingPayment`, `ParticipationExpired`, `ErrHoldExpired`, `ErrNoHold`, `ReportTransfer`, `ApplyTransferReport`, `ConfirmPayment(At)`, `ExpireDueHolds`, `Draft/Match.{DepositMinor, PaymentRecipient, PaymentInstructions, PaymentInstructionVersion}`, `CancellationEvent.RefundOutcome`. `CancellationPolicyVersion` mới: `MVP-2026-12-D32`.
+**Interfaces:** Bỏ `Hold`, `HoldStatus`, `PaymentRequiredEvent`, `ParticipationAwaitingPayment`, `ParticipationExpired`, `ErrHoldExpired`, `ErrNoHold`, `ReportTransfer`, `ApplyTransferReport`, `ConfirmPayment(At)`, `ExpireDueHolds`, `Draft/Match.{DepositMinor, PaymentRecipient, PaymentInstructions, PaymentInstructionVersion}`, `CancellationEvent.RefundOutcome`. `CancellationPolicyVersion` mới: `MVP-2026-12-D33`.
 
 - [ ] **Step 1: Test thất bại** `TestFeeDoesNotDelayJoining`: kèo phí 80.000, vào ngay → `JOINED`; cần duyệt → `REQUESTED` rồi `JOINED` (MA-AC03). `TestApprovingPastTheLastPlaceIsRefused` với kèo có phí: duyệt lượt thứ hai → `ErrFull`, lượt đó vẫn `REQUESTED` (MA-AC10).
 - [ ] **Step 2:** Mọi phép đếm suất và lịch chỉ còn `status IN ('JOINED','CHECKED_IN')`; bỏ mọi `JOIN matches.holds`. Giữ các test đồng thời hiện có về suất cuối và trùng lịch, đổi sang kèo không cọc; không xóa test nào không thuộc riêng hold.
@@ -172,7 +172,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM payments.transfer_reports)
         OR EXISTS (SELECT 1 FROM payments.receipts)
         OR EXISTS (SELECT 1 FROM payments.refunds) THEN
-        RAISE EXCEPTION 'payments holds money records: export them and get a retention decision (D-24, D-32) before dropping';
+        RAISE EXCEPTION 'payments holds money records: export them and get a retention decision (D-24, D-33) before dropping';
     END IF;
 END $$;
 DROP SCHEMA payments CASCADE;

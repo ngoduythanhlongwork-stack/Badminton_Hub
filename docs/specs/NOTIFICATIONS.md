@@ -1,6 +1,6 @@
 # Notifications — NO-01 đến NO-05
 
-PO APPROVED 1.0 — Nguồn PRD E12; D-10, D-18, D-20, D-24, D-25, D-32. Actor: người nhận, Host, vận hành.
+PO APPROVED 1.0 — Nguồn PRD E12; D-10, D-18, D-20, D-24, D-25, D-33. Actor: người nhận, Host, vận hành.
 Mục tiêu: thông báo đúng trạng thái đã được xác nhận. Tiền điều kiện: sự kiện owner hợp lệ; hậu điều kiện: nghĩa vụ thông báo có kết quả gửi.
 Phạm vi in-app/email; push và quảng cáo không nằm đợt này.
 

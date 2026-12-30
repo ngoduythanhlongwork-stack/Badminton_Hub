@@ -11,7 +11,7 @@ Player and Host remain capabilities of the same account; match ownership defines
 
 Hosts arrange courts outside the app and attest that they have a court. The app
 does not reserve court inventory or guarantee that a booking was verified.
-Badminton Hub takes no part in money between a Player and a Host (D-32): the fee is information
+Badminton Hub takes no part in money between a Player and a Host (D-33): the fee is information
 the Host publishes, and the two settle it directly. A Player who has sent a join request sees the
 Host's contact for that match, and the Host confirms the place by approving the request.
 Online payment and in-app court booking are future scope and need a new decision.
@@ -89,7 +89,7 @@ arranged outside the app, and supplies:
 - Game mode/format and play style.
 - Minimum/maximum rating or level.
 - Maximum participant count.
-- Cost per player, as information only (D-32), and the Host's contact for this match.
+- Cost per player, as information only (D-33), and the Host's contact for this match.
 - Join mode: Instant Join or Approval Required.
 - Reliability requirement and match rules.
 
@@ -141,7 +141,7 @@ Reliability receives positive signals for completion, negative signals for late 
 
 ### E11 Fee information and Host contact
 
-Replaces the payment lifecycle (D-32, 2026-12-28).
+Replaces the payment lifecycle (D-33, 2026-12-28).
 
 - A match states its fee per Player in VND, or that it is free. The fee is information: the app does not collect, confirm, track or refund it.
 - The Host gives one contact for each match. Only the Host and Players who have sent a request to that match can read it; guests, lists and search never carry it.
@@ -213,7 +213,7 @@ REQUESTED -> JOINED -> CHECKED_IN -> COMPLETED
 JOINED -> CANCELLED | NO_SHOW
 ```
 
-Instant Join skips `REQUESTED`. No state depends on money (D-32).
+Instant Join skips `REQUESTED`. No state depends on money (D-33).
 
 ## 5. Roles and permissions
 
@@ -276,5 +276,5 @@ Home
 - Gamification beyond the four play badges of D-26: no points, leaderboards, streaks, levels-as-rewards or comparisons between players. The browser game SÂN NHÀ (D-30, 2026-12-25) is a marketing piece outside the product journey and is not gamification of the product: it has no account link, stores nothing on the server and feeds nothing into recommendations.
 - Complex league ranking.
 - In-app court booking.
-- Any part in money between players and Hosts (D-32): payment accounts, transfer reports, paid/unpaid marks, deposits, refunds, payment gateways and custody of money.
+- Any part in money between players and Hosts (D-33): payment accounts, transfer reports, paid/unpaid marks, deposits, refunds, payment gateways and custody of money.
 - AI search beta, waitlist, QR check-in and push are outside the current specification baseline.

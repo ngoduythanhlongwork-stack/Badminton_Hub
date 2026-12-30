@@ -18,7 +18,7 @@ Tác nhân: tất cả actor; tiền điều kiện: đọc sổ quyết định
 | Kèo | Buổi chơi do một Host tổ chức, có khoảng thời gian, địa điểm, thể thức, sức chứa và điều kiện | Matches |
 | Lượt tham gia | Quan hệ một Player với một kèo và vòng đời yêu cầu/tham gia | Matches |
 | Suất | Một đơn vị sức chứa người chơi; số người trên sân cùng lúc khác số người của buổi chơi | Matches |
-| Phí tham gia | Số tiền mỗi người Host công bố, trả trực tiếp cho Host; chỉ là thông tin (D-32); khác giá thuê sân | Matches |
+| Phí tham gia | Số tiền mỗi người Host công bố, trả trực tiếp cho Host; chỉ là thông tin (D-33); khác giá thuê sân | Matches |
 | Liên hệ Host | Cách liên lạc Host ghi cho một kèo; chỉ người đã gửi yêu cầu thấy (MA-BR12) | Matches |
 | No-show | Vắng mặt được Host xác nhận, không tự suy từ thiếu check-in | Matches |
 | Trình độ | Ước lượng năng lực chơi, khác số trận và khác độ tin cậy | Players |
@@ -29,9 +29,9 @@ Tác nhân: tất cả actor; tiền điều kiện: đọc sổ quyết định
 
 - **GL01-BR01 [CHỐT D-04]:** không tạo tài khoản Host riêng; kiểm quyền trên từng kèo.
 - **GL01-BR02 [CHỐT D-05]:** xác nhận sân từ Host là lời khai có thời điểm/người xác nhận, không phải bảo chứng booking.
-- **GL01-BR03 [CHỐT D-32]:** tiền là việc riêng giữa Player và Host; nền tảng không giữ, ghi nhận, xác nhận hay phân xử.
+- **GL01-BR03 [CHỐT D-33]:** tiền là việc riêng giữa Player và Host; nền tảng không giữ, ghi nhận, xác nhận hay phân xử.
 - **GL01-BR04 [CHỐT PRD E07]:** lưu tách lifecycle kèo và lượt tham gia.
-- **GL01-BR05 [CHỐT D-32]:** Matches quyết định đủ điều kiện/suất; không quyết định nào phụ thuộc vào tiền.
+- **GL01-BR05 [CHỐT D-33]:** Matches quyết định đủ điều kiện/suất; không quyết định nào phụ thuộc vào tiền.
 - **GL01-BR06 [CHỐT ADR]:** mỗi module sở hữu dữ liệu/quyết định của mình; không đọc bảng nội bộ module khác.
 
 ## Luồng phối hợp và ngoại lệ
@@ -57,4 +57,4 @@ Chi tiết dữ liệu: GL-06. Quyền: GL-02.
 
 ## Quyết định áp dụng
 
-D-12, D-15 và D-32 chốt suất, thay đổi kèo và ranh giới về tiền. Thuật ngữ này không bắt buộc tên bảng/enum vật lý.
+D-12, D-15 và D-33 chốt suất, thay đổi kèo và ranh giới về tiền. Thuật ngữ này không bắt buộc tên bảng/enum vật lý.

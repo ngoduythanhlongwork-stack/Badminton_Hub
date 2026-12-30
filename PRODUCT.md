@@ -23,13 +23,13 @@ The pilot tests three hypotheses: players will join games with people outside th
 
 Promise: **"Muốn đánh cầu — luôn có kèo phù hợp."**
 
-Instead of hunting for a game in Facebook/Zalo groups: matches are filtered by skill level, area and time; every recommendation states its reasons ("cùng trình độ", "cách 1,5 km", "đúng giờ bạn hay chơi"), never an unexplained percentage; Host and player reliability is visible before joining; the player reaches the Host directly to agree the place and the fee, and the app takes no part in the money (D-32). It is not a court-booking app.
+Instead of hunting for a game in Facebook/Zalo groups: matches are filtered by skill level, area and time; every recommendation states its reasons ("cùng trình độ", "cách 1,5 km", "đúng giờ bạn hay chơi"), never an unexplained percentage; Host and player reliability is visible before joining; the player reaches the Host directly to agree the place and the fee, and the app takes no part in the money (D-33). It is not a court-booking app.
 
 ## Operating Context
 
 - Pilot area: Ho Chi Minh City (TP. Hồ Chí Minh). Distances, venue examples and map defaults assume HCMC.
 - Players use mid-range Android phones outdoors and at courts; sessions are short and interrupted.
-- The fee is information the Host publishes (D-32). Players and Hosts settle it between themselves, usually over Zalo or the phone; the app shows no payment account and no paid/unpaid state.
+- The fee is information the Host publishes (D-33). Players and Hosts settle it between themselves, usually over Zalo or the phone; the app shows no payment account and no paid/unpaid state.
 - Match times display in the venue's time zone; money is shown from integer minor units plus currency.
 - Admin and moderation work happens at a desk.
 
@@ -39,10 +39,10 @@ Instead of hunting for a game in Facebook/Zalo groups: matches are filtered by s
 - Accounts: email + password with email verification; adults only; onboarding is explicit and resumable (level, experience, formats, style, usual times, area).
 - Match lifecycle: DRAFT → OPEN → FULL → IN_PROGRESS → COMPLETED, or CANCELLED. Join is Instant or Approval Required; skill mismatch prefers a join request over a hard block.
 - Joining and cancelling are never shown as done before the server confirms; a request is not a place; offline mode must never fake a join.
-- Cancelling less than 6 hours before the start lowers a Player's reliability (D-22). The app decides nothing about refunds (D-32).
+- Cancelling less than 6 hours before the start lowers a Player's reliability (D-22). The app decides nothing about refunds (D-33).
 - The Host's contact is private: only players who have sent a request to that match see it, never guests, lists or notifications.
 - Communication is match-scoped only; no general messenger. Notifications: in-app and email; push is deferred.
-- Out of scope for the MVP: in-app court booking, any payment, deposit or refund tracking (D-32), wallet, social feed, clubs, coaches, tournaments, gamification beyond the four play badges of D-26 (no points, leaderboards, streaks or comparisons), complex rankings, QR check-in, waitlist, AI search.
+- Out of scope for the MVP: in-app court booking, any payment, deposit or refund tracking (D-33), wallet, social feed, clubs, coaches, tournaments, gamification beyond the four play badges of D-26 (no points, leaderboards, streaks or comparisons), complex rankings, QR check-in, waitlist, AI search.
 - Terminology: "kèo" (a match), "Host" (match owner), "trình độ" (level bands Beginner → Competitive), "độ tin cậy" (reliability).
 
 ## Brand Commitments

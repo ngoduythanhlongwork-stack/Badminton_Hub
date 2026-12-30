@@ -9,7 +9,7 @@ Tiền điều kiện: sự kiện nguồn đã có outcome; hậu điều kiệ
 OnboardingCompleted, SearchSubmitted, RecommendationExposed, MatchDetailViewed,
 JoinStarted, JoinConfirmed, JoinRejected,
 ParticipationCancelled, MatchCancelled, AttendanceConfirmed/Corrected,
-MatchCompleted, ReviewSubmitted, CaseResolved. (Các sự kiện tiền đã bỏ theo D-32.)
+MatchCompleted, ReviewSubmitted, CaseResolved. (Các sự kiện tiền đã bỏ theo D-33.)
 Đây là tên nghiệp vụ, chưa là schema kỹ thuật. Mỗi event cần ID, source/version, occurredAt,
 actor pseudonymous khi phù hợp, match/participation tham chiếu, reason và metric-definition version.
 Không ghi JoinConfirmed từ một request chưa duyệt. Frontend retry/exposure nhiều lần phải có quy tắc phiên/count rõ.

@@ -26,10 +26,10 @@ Actor: BA, PO, QA, developer; tiền điều kiện: hiểu glossary; hậu đi�
 
 - **GL06-BR01 [CHỐT ADR]:** mỗi nhóm một owner; tham chiếu liên module không cho phép sửa dữ liệu của nhau.
 - **GL06-BR02 [CHỐT ADR]:** timestamp nghiệp vụ UTC + IANA timezone cho lịch; DOB là ngày lịch, không biến thành thời điểm UTC.
-- **GL06-BR03 [CHỐT D-32]:** phí là số nguyên + currency, chỉ để hiển thị; không lưu tài khoản nhận tiền, báo chuyển hay trạng thái đã trả.
+- **GL06-BR03 [CHỐT D-33]:** phí là số nguyên + currency, chỉ để hiển thị; không lưu tài khoản nhận tiền, báo chuyển hay trạng thái đã trả.
 - **GL06-BR04 [CHỐT D-25]:** quyết định nhạy cảm có actor/time/reason/source/version, giữ dấu vết correction.
 - **GL06-BR05 [CHỐT guardrail]:** mật khẩu/token/liên hệ Host/chat riêng/vị trí chính xác không đưa vào log hoặc analytics.
-- **GL06-BR06 [CHỐT D-21/D-24]:** áp retention/xóa/ẩn danh theo loại dữ liệu; không mặc định lưu vô hạn. Liên hệ Host xóa 30 ngày sau giờ kết thúc kèo (D-32).
+- **GL06-BR06 [CHỐT D-21/D-24]:** áp retention/xóa/ẩn danh theo loại dữ liệu; không mặc định lưu vô hạn. Liên hệ Host xóa 30 ngày sau giờ kết thúc kèo (D-33).
 
 ## Luồng kiểm soát thay đổi và trạng thái
 
@@ -47,4 +47,4 @@ ERD phải thể hiện một suất/tài khoản/kèo, và Host participation t
 
 ## Quyết định áp dụng
 
-D-09–D-12, D-21–D-24 và D-32 đóng privacy, identity, cardinality và retention. Gate dữ liệu đã đạt.
+D-09–D-12, D-21–D-24 và D-33 đóng privacy, identity, cardinality và retention. Gate dữ liệu đã đạt.

@@ -1,6 +1,6 @@
 # GL-03 — Hành trình đầu cuối và phối hợp liên module
 
-Trạng thái: PO APPROVED 1.0. Nguồn D-01–D-25, sửa theo D-32.
+Trạng thái: PO APPROVED 1.0. Nguồn D-01–D-25, sửa theo D-33.
 Mục tiêu: khép kín vòng khám phá → tham gia → chơi → đánh giá → đề xuất.
 Actor: Player, Host, Admin, Court Manager. Không có cổng thanh toán hoặc hệ thống booking trong hành trình MVP.
 
@@ -19,8 +19,8 @@ Actor: Player, Host, Admin, Court Manager. Không có cổng thanh toán hoặc 
 
 - **GL03-BR01 [CHỐT D-02/D-03]:** hoàn tất onboarding không tự cấp quyền tổ chức.
 - **GL03-BR02 [CHỐT PRD E07]:** kiểm lại eligibility/sức chứa tại thời điểm xác nhận, không chỉ lúc xem kèo.
-- **GL03-BR03 [CHỐT D-32]:** gửi yêu cầu không giữ suất; chỉ Host duyệt mới cấp suất.
-- **GL03-BR04 [CHỐT D-32]:** không bước nào của hành trình ghi nhận hoặc phụ thuộc vào tiền.
+- **GL03-BR03 [CHỐT D-33]:** gửi yêu cầu không giữ suất; chỉ Host duyệt mới cấp suất.
+- **GL03-BR04 [CHỐT D-33]:** không bước nào của hành trình ghi nhận hoặc phụ thuộc vào tiền.
 - **GL03-BR05 [CHỐT ADR]:** retry cùng thao tác không tạo thêm lượt/thông báo.
 - **GL03-BR06 [CHỐT D-20/D-25]:** notification/email lỗi không đảo kết quả nghiệp vụ; dùng sự kiện đã được owner xác nhận.
 
@@ -50,4 +50,4 @@ Quyền theo GL-02; dữ liệu chi tiết GL-06; không thiết kế API wire f
 
 ## Quyết định áp dụng
 
-D-12, D-15, D-18–D-21 và D-32 đóng các nhánh tham gia và vận hành. Luồng liên module này là baseline kiểm thử E2E.
+D-12, D-15, D-18–D-21 và D-33 đóng các nhánh tham gia và vận hành. Luồng liên module này là baseline kiểm thử E2E.

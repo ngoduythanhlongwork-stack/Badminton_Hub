@@ -489,7 +489,7 @@ Constraints:
 
 ## ADR-025 — Payments removed; the Host's contact is match data
 
-Status: **Accepted — 2026-12-28** (D-32). Implementation follows
+Status: **Accepted — 2026-12-28** (D-33). Implementation follows
 [the plan](superpowers/plans/2026-12-28-remove-payments.md).
 
 The Payments module, payment holds and every money state are removed, not hidden. Matches owns the fee
@@ -510,6 +510,6 @@ private chat before joining (general messaging is out of scope; a phone number i
 ## Open decisions
 
 1. Production email relay/provider (the SMTP adapter and production guard are decided in ADR-020).
-2. Online payment is out of the product (D-32, ADR-025); adding it later needs a new decision.
+2. Online payment is out of the product (D-33, ADR-025); adding it later needs a new decision.
 3. Map/geocoding provider and cost/privacy constraints.
 4. Production hosting and object storage.

@@ -13,8 +13,8 @@ Q-01–Q-17 đã đóng bằng D-08–D-24; toàn bộ AC có hiệu lực nghi�
 | E01 / D-01–04 | [ID-01–05](IDENTITY.md) | ID-BR01–06 | ID-AC01–06 |
 | E02, E03, E10 | [PL-01–05](PLAYERS.md) | PL-BR01–06 | PL-AC01–05 |
 | E04, E05 / D-05 | [VE-01–05](VENUES.md) | VE-BR01–06 | VE-AC01–05 |
-| E05–E11 / D-03–05, D-32 | [MA-01–11](MATCHES.md) | MA-BR01–12 | MA-AC01–14 |
-| E11 cũ / D-06 | [PA-01–06](PAYMENTS.md) | Rút theo D-32 | Rút theo D-32 |
+| E05–E11 / D-03–05, D-33 | [MA-01–11](MATCHES.md) | MA-BR01–12 | MA-AC01–14 |
+| E11 cũ / D-06 | [PA-01–06](PAYMENTS.md) | Rút theo D-33 | Rút theo D-33 |
 | PRD §6, E09–E11 | [MO-01–06](MODERATION.md) | MO-BR01–06 | MO-AC01–05 |
 | E12 | [NO-01–05](NOTIFICATIONS.md) | NO-BR01–05 | NO-AC01–05 |
 | E13 | [CO-01–04](COMMUNICATION.md) | CO-BR01–05 | CO-AC01–04 |
@@ -63,14 +63,14 @@ MA-07–10 và PL-04; không tạo tài liệu trùng nguồn chính sách.
 | Trùng lịch | MA-BR02 | MA-AC02 |
 | Lộ liên hệ Host | MA-BR12, GL02-BR04 | MA-AC11, MA-AC12, GL02-AC04 |
 | Gom số điện thoại qua yêu cầu hàng loạt | MA-BR12 | MA-AC14 |
-| Host không phản hồi | GL03-BR03 / D-32 | Kịch bản E2E-01 bên dưới |
+| Host không phản hồi | GL03-BR03 / D-33 | Kịch bản E2E-01 bên dưới |
 | Hủy kèo có phí | MA-BR10, MA-BR12 | MA-AC08, MA-AC13 |
 | Sửa điểm danh | PL-BR05, MO-BR04 | PL-AC04, MO-AC04 |
 
 ## Nghiệm thu liên module bổ sung
 
-- **E2E-01 [CHỐT D-32]:** Given Player gửi yêu cầu nhưng Host không phản hồi; When tới giờ chơi; Then lượt không tự JOINED, không chiếm suất và liên hệ Host không còn hiện.
-- **E2E-02 [CHỐT D-15/D-32]:** Given Host hủy kèo có phí; When hủy được chấp nhận; Then lượt/suất kết thúc, người chơi được báo kèm lý do, vẫn thấy liên hệ Host và không có thông báo nào nói về hoàn tiền.
+- **E2E-01 [CHỐT D-33]:** Given Player gửi yêu cầu nhưng Host không phản hồi; When tới giờ chơi; Then lượt không tự JOINED, không chiếm suất và liên hệ Host không còn hiện.
+- **E2E-02 [CHỐT D-15/D-33]:** Given Host hủy kèo có phí; When hủy được chấp nhận; Then lượt/suất kết thúc, người chơi được báo kèm lý do, vẫn thấy liên hệ Host và không có thông báo nào nói về hoàn tiền.
 - **E2E-03 [CHỐT D-18]:** Given Admin sửa no-show; When correction event được phát lại; Then Matches giữ revision, Players thay tín hiệu một lần và analytics phản ánh kết quả mới.
 - **E2E-04 [CHỐT D-03]:** Given verified + COMPLETE nhưng chưa duyệt quyền tổ chức; When tạo hành động công bố; Then bị từ chối ở mọi giao diện.
 - **E2E-05 [CHỐT D-19/D-21]:** Given Player bị hạn chế có case; When phòng kèo thu hồi quyền; Then case vẫn truy cập theo quyền riêng.
