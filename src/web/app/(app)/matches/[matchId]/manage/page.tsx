@@ -181,12 +181,6 @@ function DraftReview({ match }: { match: Match }) {
           </div>
           <Prose title="Về kèo này">{match.description}</Prose>
           <Prose title="Luật của Host">{match.rules}</Prose>
-          {match.paymentInstruction && (
-            // Players see this on their payment page once they join (F8), not on the public match page.
-            <Prose title="Thông tin chuyển khoản">
-              {[match.paymentInstruction.recipient, match.paymentInstruction.instructions].filter(Boolean).join("\n")}
-            </Prose>
-          )}
         </section>
         <section
           id="publish"
@@ -199,9 +193,22 @@ function DraftReview({ match }: { match: Match }) {
           <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
             Khi đăng, kèo hiện trong danh sách tìm kèo
             {match.joinMode === "APPROVAL_REQUIRED" ? " và người chơi gửi yêu cầu để bạn duyệt." : " và người chơi tham gia được ngay."}
-            {match.hostPlays && " Bạn giữ một chỗ trong kèo."} Sau khi đăng, bạn chỉ sửa được mô tả và số chỗ.
+            {match.hostPlays && " Bạn giữ một chỗ trong kèo."} Sau khi đăng, bạn chỉ sửa được mô tả, số chỗ và liên hệ.
           </p>
-          <PublishButton matchId={match.id} />
+          {match.hostContact ? (
+            <>
+              <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
+                Người đã gửi yêu cầu sẽ thấy liên hệ của bạn:{" "}
+                <span className="font-semibold [overflow-wrap:anywhere]">{match.hostContact}</span>
+              </p>
+              <PublishButton matchId={match.id} />
+            </>
+          ) : (
+            // A draft from before contacts existed: the API would refuse it without saying why.
+            <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
+              Nháp này chưa có liên hệ của bạn. <TextLink href={`/matches/${match.id}/edit`}>Thêm liên hệ</TextLink> rồi đăng.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-4">
             <Link href={`/matches/${match.id}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-sm:w-full")}>
               Sửa nháp
@@ -389,7 +396,7 @@ function Published({
           </h2>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
             <Link href={edit} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-sm:w-full")}>
-              Sửa mô tả và số chỗ
+              Sửa mô tả, số chỗ, liên hệ
             </Link>
             <ReasonToggle
               label="Hủy kèo"

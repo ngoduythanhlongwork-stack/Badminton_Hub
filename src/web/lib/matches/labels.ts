@@ -63,6 +63,9 @@ export function openSlots(match: Pick<Match, "capacity" | "occupied">): number {
   return Math.max(0, match.capacity - match.occupied);
 }
 
+/** Said wherever a fee is shown before joining (MA-BR11), word for word. */
+export const FEE_NOTE = "Trả trực tiếp cho Host. Badminton Hub không giữ hay xác nhận tiền.";
+
 /** "Miễn phí" or "80.000 ₫/người". */
 export function feeText(match: Pick<Match, "feeMinor" | "currency">): string {
   return match.feeMinor === 0 ? "Miễn phí" : `${formatMoney(match.feeMinor, match.currency)}/người`;

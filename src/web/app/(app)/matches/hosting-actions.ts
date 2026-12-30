@@ -82,7 +82,7 @@ export async function updateDraft(_previous: FormState, formData: FormData): Pro
   redirect(doneUrl(matchId, "saved"));
 }
 
-/** A published match: description and capacity only (PATCH), never below the places taken. */
+/** A published match: description, capacity and contact only (PATCH), never below the places taken. */
 export async function updatePublished(_previous: FormState, formData: FormData): Promise<FormState> {
   const matchId = field(formData, "matchId");
   const key = field(formData, "key");

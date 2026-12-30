@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { formatMatchTime } from "@/lib/format/datetime";
-import { formatMoney } from "@/lib/format/money";
-import { JOIN_MODE, levelRange, openSlots, feeText, type Match } from "@/lib/matches/labels";
+import { FEE_NOTE, feeText, JOIN_MODE, levelRange, openSlots, type Match } from "@/lib/matches/labels";
 import { LevelRuler } from "@/components/players/level-insignia";
 import { FORMATS, labelOf, PLAY_STYLES } from "@/lib/players/labels";
 
@@ -11,7 +10,7 @@ import { FORMATS, labelOf, PLAY_STYLES } from "@/lib/players/labels";
  * misread it. The address is text: no map until a provider is chosen.
  */
 export function MatchFacts({ match }: { match: Match }) {
-  // How to join and what to pay only matter while someone still can; a cancelled match keeps the plain facts.
+  // How the fee is paid only matters while someone still can join; a cancelled match keeps the plain facts.
   const joinable = match.status === "OPEN" || match.status === "FULL";
   const open = openSlots(match);
   const rows: { term: string; value: React.ReactNode }[] = [
@@ -75,17 +74,7 @@ export function MatchFacts({ match }: { match: Match }) {
       value: (
         <>
           <span className="font-semibold">{feeText(match)}</span>
-          {match.depositMinor > 0 && (
-            <span className="block text-sm text-ink-muted">
-              {joinable
-                ? `Cần chuyển cọc ${formatMoney(match.depositMinor, match.currency)} cho Host để giữ chỗ.`
-                : `Cọc ${formatMoney(match.depositMinor, match.currency)}.`}
-            </span>
-          )}
-          {/* A fee without a deposit: the place is taken at once and the money goes to the Host before the start (F8 shape). */}
-          {match.feeMinor > 0 && match.depositMinor === 0 && (
-            <span className="block text-sm text-ink-muted">Không cần cọc. Chuyển phí cho Host trước giờ chơi.</span>
-          )}
+          {match.feeMinor > 0 && joinable && <span className="block text-sm text-ink-muted">{FEE_NOTE}</span>}
         </>
       ),
     },

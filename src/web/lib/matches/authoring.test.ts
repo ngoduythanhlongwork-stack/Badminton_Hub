@@ -37,6 +37,7 @@ function form(overrides: Record<string, string | null> = {}): FormData {
     hostPlays: "on",
     rules: "Đến trước 10 phút.",
     courtAttested: "on",
+    hostContact: "0901 234 567 (Zalo)",
     ...overrides,
   };
   const data = new FormData();
@@ -107,36 +108,35 @@ describe("readDraft", () => {
   test("not playing leaves the Host out of the places", () => {
     expect(readDraft(form({ hostPlays: null }), VN, NOW).request?.hostPlays).toBe(false);
   });
-  test("a paid match carries its fee, deposit and where to send the money", () => {
-    const { request, errors } = readDraft(
-      form({ fee: "80.000", deposit: "30000", paymentRecipient: "Ngân hàng Demo · 0000", paymentInstructions: "Ghi tên bạn" }),
-      VN,
-      NOW,
-    );
+
+  test("a fee is only a figure to show: no account to pay to and no deposit is asked for (D-33)", () => {
+    const { request, errors } = readDraft(form({ fee: "80.000" }), VN, NOW);
     expect(errors).toEqual({});
-    expect(request).toMatchObject({ feeMinor: 80000, depositMinor: 30000, paymentRecipient: "Ngân hàng Demo · 0000", paymentInstructions: "Ghi tên bạn" });
-  });
-
-  test("a deposit cannot exceed the fee: the player would be asked for more than the match costs", () => {
-    expect(readDraft(form({ fee: "50000", deposit: "60000", paymentRecipient: "x", paymentInstructions: "y" }), VN, NOW).errors.deposit).toBeDefined();
-  });
-
-  test("a fee without payment details is refused even with no deposit: the player must know where to pay", () => {
-    const { errors } = readDraft(form({ fee: "80000", deposit: "0" }), VN, NOW);
-    expect(Object.keys(errors).sort()).toEqual(["paymentInstructions", "paymentRecipient"]);
-  });
-
-  test("a free match drops payment details typed before the fee went back to 0", () => {
-    const { request } = readDraft(form({ fee: "0", paymentRecipient: "Ngân hàng Demo", paymentInstructions: "Ghi tên" }), VN, NOW);
-    expect(request?.feeMinor).toBe(0);
+    expect(request).toMatchObject({ feeMinor: 80000, depositMinor: 0, hostContact: "0901 234 567 (Zalo)" });
     expect(request).not.toHaveProperty("paymentRecipient");
+    expect(request).not.toHaveProperty("paymentInstructions");
+  });
+
+  test("a match without a contact is refused: players settle the place with the Host themselves", () => {
+    expect(readDraft(form({ hostContact: "  " }), VN, NOW).errors).toEqual({
+      hostContact: "Ghi số điện thoại hoặc Zalo để người chơi liên hệ với bạn.",
+    });
   });
 });
 
 describe("readPublishedUpdate", () => {
   test("capacity may not drop below the places already taken, and says how many", () => {
     expect(readPublishedUpdate(form({ capacity: "2" }), 3).errors.capacity).toBe("Đã có 3 người giữ chỗ, nên số chỗ phải ít nhất 3.");
-    expect(readPublishedUpdate(form({ capacity: "3" }), 3).update).toEqual({ description: "Kèo giao lưu vui vẻ.", capacity: 3 });
+    expect(readPublishedUpdate(form({ capacity: "3" }), 3).update).toEqual({
+      description: "Kèo giao lưu vui vẻ.",
+      capacity: 3,
+      hostContact: "0901 234 567 (Zalo)",
+    });
+  });
+
+  test("a mistyped number is corrected on the published match, but never emptied", () => {
+    expect(readPublishedUpdate(form({ hostContact: " 0987 654 321 " }), 3).update?.hostContact).toBe("0987 654 321");
+    expect(Object.keys(readPublishedUpdate(form({ hostContact: "" }), 3).errors)).toEqual(["hostContact"]);
   });
 });
 

@@ -10,13 +10,13 @@ import { FormAlert } from "@/components/form/form-message";
 import { TextLink } from "@/components/form/text-link";
 import { useCheckedAction } from "@/components/form/use-checked-action";
 import { useErrorFocus } from "@/components/form/use-error-focus";
+import { HostContact } from "@/components/matches/host-contact";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { FormState } from "@/lib/actions/form";
 import { useIdempotencyKey } from "@/lib/actions/idempotency";
 import { formatClock, formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
-import { formatMoney } from "@/lib/format/money";
 import { matchesHref } from "@/lib/matches/filters";
-import { feeText, JOIN_MODE, levelLabel, levelRange, openSlots, type Match } from "@/lib/matches/labels";
+import { FEE_NOTE, feeText, JOIN_MODE, levelLabel, levelRange, openSlots, type Match } from "@/lib/matches/labels";
 import {
   CANCEL_REASONS,
   cancelReason,
@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
 
 type PanelMatch = Pick<
   Match,
-  "id" | "capacity" | "occupied" | "status" | "feeMinor" | "depositMinor" | "currency" | "minLevel" | "maxLevel" | "startAt" | "endAt"
+  "id" | "capacity" | "occupied" | "status" | "feeMinor" | "currency" | "minLevel" | "maxLevel" | "startAt" | "endAt" | "hostContact"
 > & { venue: Pick<Match["venue"], "name" | "timeZone"> };
 
 /*
@@ -46,13 +46,10 @@ export function JoinPanel({
   state,
   late,
   viewerLevel,
-  money = null,
   now,
 }: {
   match: PanelMatch;
   state: JoinState;
-  /** A paid participation's money, read from its ledger (F8); null for a free match or before the amounts exist. */
-  money?: PanelMoney | null;
   /** Less than 6 hours before the start: cancelling now is a late cancellation (D-15). */
   late: boolean;
   viewerLevel: number | null;
@@ -89,18 +86,9 @@ export function JoinPanel({
       className="scroll-mt-6 space-y-4 border-2 border-ink bg-card p-4 sm:p-5"
     >
       <h2 id="join-heading" tabIndex={-1} className="font-display text-[1.5rem] leading-none font-bold text-ink">
-        Tham gia kèo
+        {state.kind === "cancelled_match" ? "Kèo đã bị hủy" : "Tham gia kèo"}
       </h2>
-      <PanelBody
-        match={match}
-        state={state}
-        late={late}
-        viewerLevel={viewerLevel}
-        money={money}
-        here={here}
-        now={new Date(now)}
-        cheer={cheer}
-      />
+      <PanelBody match={match} state={state} late={late} viewerLevel={viewerLevel} here={here} now={new Date(now)} cheer={cheer} />
     </section>
   );
 }
@@ -110,7 +98,6 @@ function PanelBody({
   state,
   late,
   viewerLevel,
-  money,
   here,
   now,
   cheer,
@@ -119,7 +106,6 @@ function PanelBody({
   state: JoinState;
   late: boolean;
   viewerLevel: number | null;
-  money: PanelMoney | null;
   here: string;
   now: Date;
   cheer: boolean;
@@ -144,34 +130,20 @@ function PanelBody({
             {new Date(match.startAt).getTime() - now.getTime() > 2 * 3_600_000 && "Bạn sẽ có thông báo nhắc trước giờ chơi. "}
             Kèo đã nằm trong <TextLink href="/activity">Hoạt động</TextLink> của bạn.
           </Outcome>
-          {match.feeMinor > 0 && <JoinedMoney match={match} participation={state.participation} money={money} />}
-          {state.cancellable && (
-            <CancelFlow match={match} participation={state.participation} late={late} withdraw={false} money={money} now={now} />
-          )}
+          {match.hostContact && <HostContact contact={match.hostContact} />}
+          {state.cancellable && <CancelFlow match={match} participation={state.participation} late={late} withdraw={false} now={now} />}
         </>
       );
     case "requested":
       return (
         <>
-          {/* Tách waits with the player, but never beside an amount they will still have to send. */}
-          {match.feeMinor === 0 && <Mascot pose="wait" size={72} />}
+          <Mascot pose="wait" size={72} />
           <Outcome icon={Clock} tone="text-ink" title="Đang chờ Host duyệt">
-            Host xem hồ sơ của bạn rồi nhận hoặc từ chối. Khi được nhận, bạn sẽ có thông báo.
-            {match.feeMinor > 0 &&
-              (match.depositMinor > 0
-                ? ` Lúc đó bạn có 30 phút để chuyển ${formatMoney(match.depositMinor, match.currency)} tiền cọc và báo đã chuyển.`
-                : " Phí chuyển cho Host trước giờ chơi.")}
+            Bạn chưa có chỗ cho tới khi Host duyệt. {match.hostContact ? "Nhắn hoặc gọi cho Host để hẹn và chốt chỗ. " : ""}Khi được nhận,
+            bạn sẽ có thông báo.
           </Outcome>
+          {match.hostContact && <HostContact contact={match.hostContact} />}
           {state.cancellable && <CancelFlow match={match} participation={state.participation} late={false} withdraw now={now} />}
-        </>
-      );
-    case "awaiting_payment":
-      return (
-        <>
-          <HoldOutcome match={match} participation={state.participation} now={now} />
-          {state.cancellable && (
-            <CancelFlow match={match} participation={state.participation} late={late} withdraw={false} money={money} now={now} />
-          )}
         </>
       );
     case "declined":
@@ -192,12 +164,21 @@ function PanelBody({
       );
     case "played":
       return (
-        <Outcome icon={CircleCheck} tone="text-ink-muted" title="Kèo đã kết thúc">
-          Lượt của bạn: {PARTICIPATION_STATUS[state.status].toLocaleLowerCase("vi")}.
-        </Outcome>
+        <>
+          <Outcome icon={CircleCheck} tone="text-ink-muted" title="Kèo đã kết thúc">
+            Lượt của bạn: {PARTICIPATION_STATUS[state.status].toLocaleLowerCase("vi")}.
+          </Outcome>
+          {match.hostContact && <HostContact contact={match.hostContact} />}
+        </>
       );
     case "cancelled_match":
-      return <Note>Kèo đã bị hủy nên không nhận người nữa.</Note>;
+      // Shown only to someone who was in it: money already handed over is between them and the Host (MA-AC13).
+      return (
+        <>
+          <Note>Bạn vẫn liên hệ được với Host đến 7 ngày sau giờ kèo, ví dụ để nhận lại tiền đã đưa.</Note>
+          {match.hostContact && <HostContact contact={match.hostContact} />}
+        </>
+      );
     case "closed":
       return <Note>Kèo đã bắt đầu nên không nhận thêm người.</Note>;
     case "full":
@@ -306,12 +287,19 @@ function JoinForm({
             Còn {slots}/{match.capacity} chỗ
           </span>
         </p>
-        {/* "Có tên ngay" is not true while a deposit holds the place: the fee terms below say what happens instead. */}
-        {(needsApproval || match.depositMinor === 0) && (
-          <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">{mode.description}</p>
-        )}
+        <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">{mode.description}</p>
       </div>
-      {match.feeMinor > 0 && <FeeTerms match={match} needsApproval={needsApproval} />}
+      {match.feeMinor > 0 && (
+        <p className="flex gap-2.5 text-[0.9375rem] leading-relaxed text-pretty text-ink">
+          <Wallet className="mt-0.5 size-5 shrink-0 text-ink-muted" aria-hidden="true" />
+          <span>{FEE_NOTE}</span>
+        </p>
+      )}
+      <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
+        {needsApproval
+          ? "Gửi yêu cầu xong, bạn sẽ thấy liên hệ của Host để hẹn và chốt chỗ."
+          : "Tham gia xong, bạn sẽ thấy liên hệ của Host để hẹn."}
+      </p>
       {state && !state.ok && (
         <FormAlert ref={alert}>
           <p>{state.message}</p>
@@ -343,15 +331,12 @@ function CancelFlow({
   participation,
   late,
   withdraw,
-  money = null,
   now,
 }: {
   match: PanelMatch;
   participation: Participation;
   late: boolean;
   withdraw: boolean;
-  /** What the Host has confirmed so far and what is still waiting on them: the refund follows the first only. */
-  money?: PanelMoney | null;
   now: Date;
 }) {
   const matchId = match.id;
@@ -407,7 +392,6 @@ function CancelFlow({
             (ít nhất 6 tiếng trước giờ bắt đầu) thì không bị tính là hủy muộn. Chỗ của bạn sẽ được nhường cho người khác.
           </p>
         ))}
-      {!withdraw && match.feeMinor > 0 && <CancelMoney late={late} money={money} currency={match.currency} />}
       <form
         ref={form}
         action={formAction}
@@ -468,120 +452,6 @@ function ReasonText({ error }: { error?: string }) {
         aria-invalid={error ? true : undefined}
         className="block w-full min-w-0 border border-input bg-card px-3.5 py-3 text-[0.9375rem] leading-relaxed text-ink aria-[invalid=true]:border-destructive"
       />
-    </div>
-  );
-}
-
-/** What a paid participation still owes, from its ledger (F8): confirmed by the Host, still to send, waiting on the Host. */
-export type PanelMoney = { received: number; left: number; reported: number; notFound: boolean };
-
-/**
- * D-15 in money: what cancelling does to what was already sent. Only an amount the Host confirmed is
- * refunded (in full before the 6-hour line, not at all after it); a report still waiting is not part of it.
- */
-function CancelMoney({ late, money, currency }: { late: boolean; money: PanelMoney | null; currency: string }) {
-  const amount = (minor: number) => formatMoney(minor, currency);
-  const received = money?.received ?? 0;
-  const waiting =
-    money && money.reported > 0 ? ` Khoản ${amount(money.reported)} bạn đã báo chuyển mà Host chưa xác nhận không nằm trong đó.` : "";
-  let text: string;
-  if (money && received === 0 && money.reported === 0) text = "Bạn chưa chuyển khoản nào cho kèo này nên không có gì cần hoàn.";
-  else if (late) text = `Hủy lúc này thì số tiền đã chuyển không được hoàn.`;
-  else if (received > 0)
-    text = `Host đã xác nhận nhận ${amount(received)} của bạn. Khoản này được hoàn đủ: Host chuyển lại trong 48 giờ, bạn theo dõi ở trang Hoàn tiền.${waiting}`;
-  else if (money) text = `Chỉ số tiền Host đã xác nhận nhận được mới được hoàn.${waiting}`;
-  else text = "Số tiền Host đã xác nhận nhận được sẽ được hoàn đủ: Host chuyển lại trong 48 giờ, bạn theo dõi ở trang Hoàn tiền.";
-  return <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">{text}</p>;
-}
-
-/** The match goes along: right after joining, the API has not written the amounts and the page checks ownership by it. */
-function payHref(participation: Participation): string {
-  return `/participations/${participation.id}/payment?match=${participation.matchId}`;
-}
-
-/** Before joining a paid match: what is paid when, so nobody joins without knowing (F8 shape: say it plainly). */
-function FeeTerms({ match, needsApproval }: { match: PanelMatch; needsApproval: boolean }) {
-  const deposit = formatMoney(match.depositMinor, match.currency);
-  if (needsApproval) {
-    // Nothing is held or owed until the Host accepts: the hold and the amounts start then (backend: approval enqueues payment).
-    return (
-      <p className="flex gap-2.5 text-[0.9375rem] leading-relaxed text-pretty text-ink">
-        <Wallet className="mt-0.5 size-5 shrink-0 text-ink-muted" aria-hidden="true" />
-        <span>
-          {match.depositMinor > 0 ? (
-            <>
-              <span className="font-semibold">Chưa cần chuyển gì lúc gửi yêu cầu.</span> Khi Host nhận, bạn có 30 phút để chuyển {deposit}{" "}
-              tiền cọc và báo đã chuyển; phần còn lại chuyển trước giờ chơi.
-            </>
-          ) : (
-            <>
-              <span className="font-semibold">Không cần cọc.</span> Khi Host nhận, bạn chuyển phí cho Host trước giờ chơi.
-            </>
-          )}
-        </span>
-      </p>
-    );
-  }
-  return (
-    <p className="flex gap-2.5 text-[0.9375rem] leading-relaxed text-pretty text-ink">
-      <Wallet className="mt-0.5 size-5 shrink-0 text-ink-muted" aria-hidden="true" />
-      <span>
-        {match.depositMinor > 0 ? (
-          <>
-            <span className="font-semibold">Đặt cọc {deposit} khi tham gia.</span> Chỗ được giữ 30 phút để bạn chuyển khoản cho Host và báo
-            đã chuyển; phần còn lại chuyển trước giờ chơi.
-          </>
-        ) : (
-          <>
-            <span className="font-semibold">Không cần cọc.</span> Bạn có chỗ ngay, rồi chuyển phí cho Host trước giờ chơi.
-          </>
-        )}
-      </span>
-    </p>
-  );
-}
-
-/** A place held for the deposit: until when (the server's time), and the way to pay. */
-function HoldOutcome({ match, participation, now }: { match: PanelMatch; participation: Participation; now: Date }) {
-  const hold = participation.hold;
-  const until = hold
-    ? `${formatClock(hold.expiresAt, match.venue.timeZone)}, ${formatMatchDay(hold.expiresAt, match.venue.timeZone, now).toLocaleLowerCase("vi")}`
-    : null;
-  const reported = Boolean(hold?.transferReportedAt);
-  return (
-    <div className="space-y-4">
-      {/* Once the transfer is reported the next move is the Host's: Tách waits with the player. */}
-      {reported && <Mascot pose="wait" size={72} />}
-      <Outcome icon={Wallet} tone="text-ink" title={until ? `Đang giữ chỗ đến ${until}` : "Đang giữ chỗ, chờ chuyển cọc"}>
-        {reported
-          ? "Bạn đã báo chuyển cọc. Bạn có chỗ khi Host xác nhận đã nhận."
-          : `Chuyển ${formatMoney(match.depositMinor, match.currency)} tiền cọc cho Host rồi báo đã chuyển trước giờ này. Quá giờ mà chưa báo, chỗ được trả lại cho kèo.`}
-      </Outcome>
-      <Link href={payHref(participation)} className={cn(buttonVariants(), "w-full")}>
-        Chuyển khoản
-      </Link>
-    </div>
-  );
-}
-
-/** In, with money still to send (or waiting on the Host): say how much, and the way to the payment page. */
-function JoinedMoney({ match, participation, money }: { match: PanelMatch; participation: Participation; money: PanelMoney | null }) {
-  if (money && money.left === 0) {
-    return <p className="text-[0.9375rem] text-ink">Host đã xác nhận nhận đủ tiền.</p>;
-  }
-  const line = !money
-    ? `Phí ${feeText(match)}: chuyển cho Host trước giờ chơi.`
-    : money.reported > 0
-      ? `Còn ${formatMoney(money.left, match.currency)}: bạn đã báo chuyển ${formatMoney(money.reported, match.currency)}, chờ Host xác nhận.`
-      : money.notFound
-        ? `Còn ${formatMoney(money.left, match.currency)}: Host chưa thấy khoản bạn báo, kiểm tra rồi báo lại.`
-        : `Còn ${formatMoney(money.left, match.currency)} cần chuyển cho Host trước giờ chơi.`;
-  return (
-    <div className="space-y-3 border-t-2 border-border pt-4">
-      <p className="text-[0.9375rem] leading-relaxed font-semibold text-pretty text-ink tabular-nums">{line}</p>
-      <Link href={payHref(participation)} className={cn(buttonVariants(), "w-full")}>
-        Chuyển khoản
-      </Link>
     </div>
   );
 }

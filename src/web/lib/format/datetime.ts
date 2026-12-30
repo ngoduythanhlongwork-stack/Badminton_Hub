@@ -35,3 +35,9 @@ export function formatMatchDay(startAt: string, timeZone: string, now: Date): st
   const part = (type: string) => parts.find((item) => item.type === type)?.value;
   return `${weekday}, ${part("day")}/${part("month")}`;
 }
+
+/** "19:00, thứ Bảy, 05/12": a moment inside a sentence, on the venue's clock. */
+export function atTime(instant: string, timeZone: string, now: Date): string {
+  const day = formatMatchDay(instant, timeZone, now);
+  return `${formatClock(instant, timeZone)}, ${day.charAt(0).toLowerCase()}${day.slice(1)}`;
+}

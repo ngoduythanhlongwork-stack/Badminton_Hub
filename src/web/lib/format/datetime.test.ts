@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { formatClock, formatMatchDay, formatMatchTime, formatTimeRange } from "./datetime";
+import { atTime, formatClock, formatMatchDay, formatMatchTime, formatTimeRange } from "./datetime";
 
 beforeAll(() => {
   // A browser or server in another zone must not shift the match time (plan Review Focus 4).
@@ -42,4 +42,10 @@ describe("formatClock", () => {
     expect(formatClock("2026-12-09T06:46:00Z", "Asia/Ho_Chi_Minh")).toBe("13:46");
     expect(formatClock("2026-12-09T06:46:00Z", "America/New_York")).toBe("01:46");
   });
+});
+
+test("atTime puts the moment inside a sentence, on the venue's day even when UTC is still on the day before", () => {
+  const now = new Date("2026-12-04T05:00:00Z");
+  expect(atTime("2026-12-05T18:30:00Z", "Asia/Ho_Chi_Minh", now)).toBe("01:30, chủ Nhật, 06/12");
+  expect(atTime("2026-12-04T12:00:00Z", "Asia/Ho_Chi_Minh", now)).toBe("19:00, hôm nay");
 });

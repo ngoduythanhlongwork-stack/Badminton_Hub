@@ -2,6 +2,7 @@ import type { components } from "@/lib/api/schema";
 import type { ParticipationStatus } from "@/lib/participations/join-state";
 import { AMOUNT_MAX, formatMoney, parseAmount } from "@/lib/format/money";
 import { isUuid } from "@/lib/ids";
+import { contactProblem } from "./contact";
 import type { Match } from "./labels";
 
 /*
@@ -20,8 +21,6 @@ export const CAPACITY_MIN = 2;
 export const CAPACITY_MAX = 40;
 export const APPLICATION_MAX = 1000;
 export const CONTACT_MAX = 200;
-export const RECIPIENT_MAX = 200;
-export const INSTRUCTIONS_MAX = 1000;
 
 /* ------------------------------------------------------------------ wall clock in the venue's zone */
 
@@ -92,9 +91,8 @@ export type DraftCheck = { request: MatchDraftRequest | null; errors: Record<str
 
 /**
  * The form's fields as the API's draft, or the problem with each field. `now` keeps the start in the
- * future. Money (F8): a fee of 0 is a free match; the deposit is the part paid on joining and holds the
- * place. Wherever there is a fee the player must know where to send it, so recipient and instructions
- * are required then (the API asks only when there is a deposit).
+ * future. The fee is a figure players read before joining, 0 for a free match; they pay the Host
+ * directly, so no account and no deposit is asked for (D-33). The contact is how they reach the Host.
  */
 export function readDraft(form: FormData, timeZone: string, now: Date): DraftCheck {
   const errors: Record<string, string> = {};
@@ -144,21 +142,13 @@ export function readDraft(form: FormData, timeZone: string, now: Date): DraftChe
   if (form.get("courtAttested") !== "on") errors.courtAttested = "Xác nhận bạn đã đặt sân trước khi lưu.";
 
   const fee = text(form, "fee") === "" ? 0 : parseAmount(text(form, "fee"));
-  const deposit = text(form, "deposit") === "" ? 0 : parseAmount(text(form, "deposit"));
-  const recipient = text(form, "paymentRecipient");
-  const instructions = text(form, "paymentInstructions");
-  if (fee === null || fee > AMOUNT_MAX) errors.fee = `Nhập phí bằng số đồng, tối đa ${formatMoney(AMOUNT_MAX, "VND")}; để 0 nếu kèo miễn phí.`;
-  if (deposit === null) errors.deposit = "Nhập tiền cọc bằng số đồng; để 0 nếu không thu cọc.";
-  else if (fee !== null && deposit > fee) errors.deposit = "Tiền cọc không được lớn hơn phí mỗi người.";
-  if (fee !== null && fee > 0) {
-    if (!recipient) errors.paymentRecipient = "Ghi tài khoản nhận tiền để người chơi biết chuyển cho ai.";
-    if (!instructions) errors.paymentInstructions = "Ghi cách chuyển khoản, ví dụ nội dung cần ghi.";
-  }
-  if (recipient.length > RECIPIENT_MAX) errors.paymentRecipient = `Tài khoản nhận tiền tối đa ${RECIPIENT_MAX} ký tự.`;
-  if (instructions.length > INSTRUCTIONS_MAX) errors.paymentInstructions = `Hướng dẫn tối đa ${INSTRUCTIONS_MAX} ký tự.`;
+  if (fee === null || fee > AMOUNT_MAX)
+    errors.fee = `Nhập phí bằng số đồng, tối đa ${formatMoney(AMOUNT_MAX, "VND")}; để 0 nếu kèo miễn phí.`;
+  const hostContact = text(form, "hostContact");
+  const problem = contactProblem(hostContact);
+  if (problem) errors.hostContact = problem;
 
   if (Object.keys(errors).length > 0) return { request: null, errors };
-  const paid = fee! > 0;
   return {
     request: {
       title,
@@ -174,20 +164,22 @@ export function readDraft(form: FormData, timeZone: string, now: Date): DraftChe
       maxLevel: maxLevel!,
       capacity,
       feeMinor: fee!,
-      depositMinor: deposit!,
+      // Kept until the API drops deposits.
+      depositMinor: 0,
       currency: "VND",
-      // A free match keeps no payment details, even if some were typed before the fee went back to 0.
-      ...(paid && { paymentRecipient: recipient, paymentInstructions: instructions }),
       joinMode: joinMode!,
       hostPlays: form.get("hostPlays") === "on",
       courtAttested: true,
+      hostContact,
     },
     errors,
   };
 }
 
-/** A published match changes only its description and capacity, and never below the places taken. */
-export function readPublishedUpdate(form: FormData, occupied: number): { update: { description: string; capacity: number } | null; errors: Record<string, string> } {
+export type PublishedUpdate = { description: string; capacity: number; hostContact: string };
+
+/** A published match changes only its description, its capacity (never below the places taken) and the Host's contact. */
+export function readPublishedUpdate(form: FormData, occupied: number): { update: PublishedUpdate | null; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
   const description = text(form, "description");
   const capacityText = text(form, "capacity");
@@ -202,7 +194,10 @@ export function readPublishedUpdate(form: FormData, occupied: number): { update:
         ? `Đã có ${occupied} người giữ chỗ, nên số chỗ phải ít nhất ${occupied}.`
         : `Số người từ ${CAPACITY_MIN} đến ${CAPACITY_MAX}.`;
   }
-  return Object.keys(errors).length > 0 ? { update: null, errors } : { update: { description, capacity }, errors };
+  const hostContact = text(form, "hostContact");
+  const problem = contactProblem(hostContact);
+  if (problem) errors.hostContact = problem;
+  return Object.keys(errors).length > 0 ? { update: null, errors } : { update: { description, capacity, hostContact }, errors };
 }
 
 /** The organizer application: both answers are read by an Admin, so neither may be blank. */

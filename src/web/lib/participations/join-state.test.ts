@@ -104,9 +104,8 @@ describe("joinState", () => {
     expect(joinState(match(), null, { kind: "incomplete" }, NOW).kind).toBe("incomplete");
   });
 
-  test("a paid match is joined like any other: the money is shown and paid by transfer after joining (F8)", () => {
+  test("a match with a fee is joined like any other: the fee is only information (D-33)", () => {
     expect(joinState(match({ feeMinor: 80000 }), null, PLAYER, NOW).kind).toBe("open");
-    expect(joinState(match({ feeMinor: 80000, depositMinor: 30000 }), null, PLAYER, NOW).kind).toBe("open");
   });
 
   test("an instant match outside the player's level is explained, but the Host may approve anyone", () => {

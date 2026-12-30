@@ -10,16 +10,8 @@ import { TextLink } from "@/components/form/text-link";
 import { useCheckedAction } from "@/components/form/use-checked-action";
 import { Button } from "@/components/ui/button";
 import { useIdempotencyKey } from "@/lib/actions/idempotency";
-import {
-  CAPACITY_MAX,
-  CAPACITY_MIN,
-  INSTRUCTIONS_MAX,
-  readDraft,
-  readPublishedUpdate,
-  RECIPIENT_MAX,
-  TEXT_MAX,
-  TITLE_MAX,
-} from "@/lib/matches/authoring";
+import { HOST_CONTACT_MAX } from "@/lib/matches/contact";
+import { CAPACITY_MAX, CAPACITY_MIN, readDraft, readPublishedUpdate, TEXT_MAX, TITLE_MAX } from "@/lib/matches/authoring";
 import { FORMATS, PLAY_STYLES, SKILL_LEVELS, type Option } from "@/lib/players/labels";
 import { cn } from "@/lib/utils";
 
@@ -41,11 +33,9 @@ export type DraftValues = {
   hostPlays: boolean;
   rules: string;
   courtAttested: boolean;
-  /** Money (F8), in đồng as typed; "" or "0" is free. */
+  /** In đồng as typed; "" or "0" is free. */
   fee: string;
-  deposit: string;
-  paymentRecipient: string;
-  paymentInstructions: string;
+  hostContact: string;
 };
 
 export const EMPTY_DRAFT: DraftValues = {
@@ -60,24 +50,22 @@ export const EMPTY_DRAFT: DraftValues = {
   minLevel: "1",
   maxLevel: String(SKILL_LEVELS.length),
   capacity: "",
-  joinMode: "INSTANT",
+  joinMode: "APPROVAL_REQUIRED",
   hostPlays: true,
   rules: "",
   courtAttested: false,
   fee: "0",
-  deposit: "0",
-  paymentRecipient: "",
-  paymentInstructions: "",
+  hostContact: "",
 };
 
 /** Written for the Host: what each way of joining means for the people who ask (backend Join). */
 const JOIN_MODES: Option<"INSTANT" | "APPROVAL_REQUIRED">[] = [
-  { value: "INSTANT", label: "Vào ngay", description: "Người chơi trong khoảng trình độ trên vào thẳng khi còn chỗ." },
   {
     value: "APPROVAL_REQUIRED",
     label: "Host duyệt",
     description: "Bạn xem hồ sơ rồi nhận hoặc từ chối từng người, kể cả người ngoài khoảng trình độ.",
   },
+  { value: "INSTANT", label: "Vào ngay", description: "Người chơi trong khoảng trình độ trên vào thẳng khi còn chỗ." },
 ];
 
 const LEVELS = SKILL_LEVELS.map((level, index) => ({ value: String(index + 1), label: level.label }));
@@ -225,8 +213,8 @@ export function DraftForm({
         </Check>
       </Group>
 
-      <Group title="Phí và chuyển khoản">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <Group title="Phí và liên hệ">
+        <div className="sm:max-w-[16rem]">
           <TextField
             label="Phí mỗi người"
             name="fee"
@@ -238,38 +226,10 @@ export function DraftForm({
             hint="Số đồng mỗi người trả. Để 0 nếu kèo miễn phí."
             error={errors.fee}
           />
-          <TextField
-            label="Tiền cọc khi tham gia"
-            name="deposit"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1000}
-            defaultValue={values.deposit}
-            hint="Phần phí chuyển ngay khi tham gia; chỗ được giữ 30 phút để chuyển. Để 0 nếu chỉ thu phí trước giờ chơi."
-            error={errors.deposit}
-          />
         </div>
-        <TextField
-          label="Tài khoản nhận tiền"
-          name="paymentRecipient"
-          maxLength={RECIPIENT_MAX}
-          autoComplete="off"
-          defaultValue={values.paymentRecipient}
-          hint="Ngân hàng, số tài khoản và tên chủ tài khoản. Chỉ người đã tham gia kèo thấy."
-          error={errors.paymentRecipient}
-        />
-        <TextAreaField
-          label="Hướng dẫn chuyển khoản"
-          name="paymentInstructions"
-          rows={3}
-          maxLength={INSTRUCTIONS_MAX}
-          defaultValue={values.paymentInstructions}
-          hint="Nội dung chuyển khoản cần ghi, và bạn xác nhận tiền vào lúc nào."
-          error={errors.paymentInstructions}
-        />
+        <ContactField value={values.hostContact} error={errors.hostContact} />
         <p className="text-sm leading-relaxed text-pretty text-ink-muted">
-          Người chơi chuyển khoản thẳng cho bạn, ngoài Badminton Hub. Bạn xác nhận từng khoản nhận được; sau khi đăng, phí và cọc không đổi được.
+          Người chơi trả phí trực tiếp cho bạn; Badminton Hub không giữ hay xác nhận tiền. Sau khi đăng, phí không đổi được.
         </p>
       </Group>
 
@@ -296,17 +256,19 @@ export function DraftForm({
   );
 }
 
-/** A published match keeps its time, place and rules: players joined for those. Only description and capacity change. */
+/** A published match keeps its time, place and rules: players joined for those. Description, capacity and contact change. */
 export function PublishedForm({
   matchId,
   description,
   capacity,
   occupied,
+  hostContact,
 }: {
   matchId: string;
   description: string;
   capacity: number;
   occupied: number;
+  hostContact: string;
 }) {
   const { key } = useIdempotencyKey();
   const { failure, pending, errors, form, alert, onSubmit, formAction } = useCheckedAction(
@@ -318,7 +280,8 @@ export function PublishedForm({
       <input type="hidden" name="matchId" value={matchId} />
       <input type="hidden" name="key" value={key} />
       <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
-        Kèo đã đăng chỉ sửa được mô tả và số chỗ. Muốn đổi giờ, sân hay trình độ, hãy hủy kèo này rồi tạo kèo mới để người chơi được báo.
+        Kèo đã đăng chỉ sửa được mô tả, số chỗ và liên hệ của bạn. Muốn đổi giờ, sân hay trình độ, hãy hủy kèo này rồi tạo kèo mới để người
+        chơi được báo.
       </p>
       {failure && (
         <FormAlert ref={alert}>
@@ -339,10 +302,26 @@ export function PublishedForm({
           error={errors.capacity}
         />
       </div>
+      <ContactField value={hostContact} error={errors.hostContact} />
       <Button type="submit" disabled={pending} className="max-sm:w-full sm:min-w-48">
         {pending ? "Đang lưu…" : "Lưu thay đổi"}
       </Button>
     </form>
+  );
+}
+
+function ContactField({ value, error }: { value: string; error?: string }) {
+  return (
+    <TextField
+      label="Liên hệ của bạn"
+      name="hostContact"
+      maxLength={HOST_CONTACT_MAX}
+      autoComplete="off"
+      placeholder="0901 234 567 (Zalo)"
+      defaultValue={value}
+      hint="Chỉ người đã gửi yêu cầu vào kèo này thấy."
+      error={error}
+    />
   );
 }
 
