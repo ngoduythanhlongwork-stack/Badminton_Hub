@@ -17,14 +17,14 @@ type PostgresRepository struct{ pool *pgxpool.Pool }
 
 func NewPostgresRepository(p *pgxpool.Pool) *PostgresRepository { return &PostgresRepository{p} }
 
-const insertMatch = `INSERT INTO matches.matches(id,host_id,title,description,venue_id,venue_name,venue_address,venue_area,venue_time_zone,court,start_at,end_at,format,style,rules,min_level,max_level,capacity,fee_minor,currency,join_mode,host_plays,court_attested,court_attested_at,status,created_at,updated_at,deposit_minor,payment_recipient,payment_instructions,payment_instruction_version,cancellation_policy_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)`
+const insertMatch = `INSERT INTO matches.matches(id,host_id,title,description,venue_id,venue_name,venue_address,venue_area,venue_time_zone,court,start_at,end_at,format,style,rules,min_level,max_level,capacity,fee_minor,currency,join_mode,host_plays,court_attested,court_attested_at,status,created_at,updated_at,deposit_minor,payment_recipient,payment_instructions,payment_instruction_version,cancellation_policy_version,host_contact) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)`
 
-func (r *PostgresRepository) Create(c context.Context, m Match) (Match, error) {
-	_, e := r.pool.Exec(c, insertMatch, m.ID, m.HostID, m.Title, m.Description, m.Venue.ID, m.Venue.Name, m.Venue.Address, m.Venue.Area, m.Venue.TimeZone, m.Venue.Court, m.StartAt, m.EndAt, m.Format, m.Style, m.Rules, m.MinLevel, m.MaxLevel, m.Capacity, m.FeeMinor, m.Currency, m.JoinMode, m.HostPlays, m.CourtAttested, m.CourtAttestedAt, m.Status, m.CreatedAt, m.UpdatedAt, m.DepositMinor, m.PaymentRecipient, m.PaymentInstructions, m.PaymentInstructionVersion, m.CancellationPolicyVersion)
+func (r *PostgresRepository) Create(c context.Context, m Match, hostContact string) (Match, error) {
+	_, e := r.pool.Exec(c, insertMatch, m.ID, m.HostID, m.Title, m.Description, m.Venue.ID, m.Venue.Name, m.Venue.Address, m.Venue.Area, m.Venue.TimeZone, m.Venue.Court, m.StartAt, m.EndAt, m.Format, m.Style, m.Rules, m.MinLevel, m.MaxLevel, m.Capacity, m.FeeMinor, m.Currency, m.JoinMode, m.HostPlays, m.CourtAttested, m.CourtAttestedAt, m.Status, m.CreatedAt, m.UpdatedAt, m.DepositMinor, m.PaymentRecipient, m.PaymentInstructions, m.PaymentInstructionVersion, m.CancellationPolicyVersion, hostContact)
 	return m, e
 }
-func (r *PostgresRepository) UpdateDraft(c context.Context, m Match) (Match, error) {
-	tag, e := r.pool.Exec(c, `UPDATE matches.matches SET title=$3,description=$4,venue_id=$5,venue_name=$6,venue_address=$7,venue_area=$8,venue_time_zone=$9,court=$10,start_at=$11,end_at=$12,format=$13,style=$14,rules=$15,min_level=$16,max_level=$17,capacity=$18,fee_minor=$19,currency=$20,join_mode=$21,host_plays=$22,court_attested=$23,court_attested_at=$24,updated_at=$25,deposit_minor=$26,payment_recipient=$27,payment_instructions=$28,payment_instruction_version=$29,cancellation_policy_version=$30 WHERE id=$1 AND host_id=$2 AND status='DRAFT'`, m.ID, m.HostID, m.Title, m.Description, m.Venue.ID, m.Venue.Name, m.Venue.Address, m.Venue.Area, m.Venue.TimeZone, m.Venue.Court, m.StartAt, m.EndAt, m.Format, m.Style, m.Rules, m.MinLevel, m.MaxLevel, m.Capacity, m.FeeMinor, m.Currency, m.JoinMode, m.HostPlays, m.CourtAttested, m.CourtAttestedAt, m.UpdatedAt, m.DepositMinor, m.PaymentRecipient, m.PaymentInstructions, m.PaymentInstructionVersion, m.CancellationPolicyVersion)
+func (r *PostgresRepository) UpdateDraft(c context.Context, m Match, hostContact *string) (Match, error) {
+	tag, e := r.pool.Exec(c, `UPDATE matches.matches SET title=$3,description=$4,venue_id=$5,venue_name=$6,venue_address=$7,venue_area=$8,venue_time_zone=$9,court=$10,start_at=$11,end_at=$12,format=$13,style=$14,rules=$15,min_level=$16,max_level=$17,capacity=$18,fee_minor=$19,currency=$20,join_mode=$21,host_plays=$22,court_attested=$23,court_attested_at=$24,updated_at=$25,deposit_minor=$26,payment_recipient=$27,payment_instructions=$28,payment_instruction_version=$29,cancellation_policy_version=$30,host_contact=coalesce($31,host_contact) WHERE id=$1 AND host_id=$2 AND status='DRAFT'`, m.ID, m.HostID, m.Title, m.Description, m.Venue.ID, m.Venue.Name, m.Venue.Address, m.Venue.Area, m.Venue.TimeZone, m.Venue.Court, m.StartAt, m.EndAt, m.Format, m.Style, m.Rules, m.MinLevel, m.MaxLevel, m.Capacity, m.FeeMinor, m.Currency, m.JoinMode, m.HostPlays, m.CourtAttested, m.CourtAttestedAt, m.UpdatedAt, m.DepositMinor, m.PaymentRecipient, m.PaymentInstructions, m.PaymentInstructionVersion, m.CancellationPolicyVersion, hostContact)
 	if e != nil {
 		return Match{}, e
 	}
@@ -808,7 +808,7 @@ func (r *PostgresRepository) CancelMatch(ctx context.Context, host, matchID, key
 	return m, nil
 }
 
-func (r *PostgresRepository) UpdatePublished(ctx context.Context, host, matchID, key, description string, capacity int, now time.Time) (Match, error) {
+func (r *PostgresRepository) UpdatePublished(ctx context.Context, host, matchID, key, description string, capacity int, contact *string, now time.Time) (Match, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return Match{}, err
@@ -818,7 +818,7 @@ func (r *PostgresRepository) UpdatePublished(ctx context.Context, host, matchID,
 	if err = lockIdempotency(ctx, tx, host, action, key); err != nil {
 		return Match{}, err
 	}
-	fingerprint := fmt.Sprintf("%s:%d:%s", matchID, capacity, description)
+	fingerprint := updateFingerprint(matchID, capacity, description, contact)
 	var storedFingerprint, resourceID string
 	err = tx.QueryRow(ctx, `SELECT fingerprint,resource_id FROM matches.command_results WHERE actor_id=$1 AND action=$2 AND idempotency_key=$3`, host, action, key).Scan(&storedFingerprint, &resourceID)
 	if err == nil {
@@ -849,7 +849,7 @@ func (r *PostgresRepository) UpdatePublished(ctx context.Context, host, matchID,
 		return Match{}, ErrCapacityBelowOccupied
 	}
 	m.Description, m.Capacity, m.UpdatedAt = description, capacity, now
-	if _, err = tx.Exec(ctx, `UPDATE matches.matches SET description=$2,capacity=$3,updated_at=$4 WHERE id=$1`, matchID, description, capacity, now); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE matches.matches SET description=$2,capacity=$3,updated_at=$4,host_contact=coalesce($5,host_contact) WHERE id=$1`, matchID, description, capacity, now, contact); err != nil {
 		return Match{}, err
 	}
 	if err = r.refresh(ctx, tx, matchID, capacity, now); err != nil {

@@ -106,6 +106,9 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			if _, err := matchService.ExpireDueHolds(ctx, 100); err != nil {
 				return fmt.Errorf("expire holds: %w", err)
 			}
+			if _, err := matchService.PurgeHostContacts(ctx); err != nil {
+				return fmt.Errorf("purge host contacts: %w", err)
+			}
 			if _, err := paymentService.MarkOverdue(ctx, 100); err != nil {
 				return fmt.Errorf("mark refunds overdue: %w", err)
 			}

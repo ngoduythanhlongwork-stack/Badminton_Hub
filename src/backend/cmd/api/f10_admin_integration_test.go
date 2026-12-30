@@ -121,7 +121,7 @@ func TestF10AdminConsoleAPIsOverHTTP(t *testing.T) {
 
 	// A match and a room message to report.
 	start := time.Now().UTC().Add(48 * time.Hour)
-	matchBody := map[string]any{"title": "Keo F10", "description": "Moderation", "format": "DOUBLES", "style": "SOCIAL", "rules": "Dung gio", "venueId": venueID, "court": "Court 1", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 0, "currency": "VND", "joinMode": "INSTANT", "hostPlays": true, "courtAttested": true}
+	matchBody := map[string]any{"title": "Keo F10", "description": "Moderation", "format": "DOUBLES", "style": "SOCIAL", "rules": "Dung gio", "venueId": venueID, "court": "Court 1", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 0, "currency": "VND", "joinMode": "INSTANT", "hostPlays": true, "courtAttested": true, "hostContact": "0900 000 000"}
 	matchID := stringField(t, requestJSON(t, http.MethodPost, base+"/matches", host.AccessToken, "", matchBody, http.StatusCreated), "id")
 	requestJSON(t, http.MethodPost, base+"/matches/"+matchID+"/publish", host.AccessToken, "", nil, http.StatusOK)
 	requestJSON(t, http.MethodPost, base+"/matches/"+matchID+"/join", player.AccessToken, "f10-join", nil, http.StatusCreated)

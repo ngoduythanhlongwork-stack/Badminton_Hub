@@ -141,7 +141,7 @@ func TestBadgesAndAvatarPresetsOverHTTP(t *testing.T) {
 	venueID := stringField(t, requestJSON(t, http.MethodPost, base+"/venues", admin.AccessToken, "", map[string]any{"name": "San Badge", "address": "1 Le Loi", "area": "Quan 1", "timeZone": "Asia/Ho_Chi_Minh", "latitude": 10.77, "longitude": 106.69, "openingHours": []string{"06:00-22:00"}, "courts": []string{"Court 1"}}, http.StatusCreated), "id")
 	requestJSON(t, http.MethodPost, base+"/venues/"+venueID+"/publish", admin.AccessToken, "", nil, http.StatusOK)
 	start := time.Now().UTC().Add(48 * time.Hour)
-	matchBody := map[string]any{"title": "Keo Badge", "description": "Badges", "format": "DOUBLES", "style": "SOCIAL", "rules": "Dung gio", "venueId": venueID, "court": "Court 1", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 0, "currency": "VND", "joinMode": "INSTANT", "hostPlays": true, "courtAttested": true}
+	matchBody := map[string]any{"title": "Keo Badge", "description": "Badges", "format": "DOUBLES", "style": "SOCIAL", "rules": "Dung gio", "venueId": venueID, "court": "Court 1", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 0, "currency": "VND", "joinMode": "INSTANT", "hostPlays": true, "courtAttested": true, "hostContact": "0900 000 000"}
 	matchID := stringField(t, requestJSON(t, http.MethodPost, base+"/matches", host.AccessToken, "", matchBody, http.StatusCreated), "id")
 	requestJSON(t, http.MethodPost, base+"/matches/"+matchID+"/publish", host.AccessToken, "", nil, http.StatusOK)
 	requestJSON(t, http.MethodPost, base+"/matches/"+matchID+"/join", player.AccessToken, "badge-join-player", nil, http.StatusCreated)

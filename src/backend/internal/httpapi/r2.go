@@ -87,19 +87,20 @@ func (routes R1Routes) updatePublishedMatch(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var body struct {
-		Description string `json:"description"`
-		Capacity    int    `json:"capacity"`
+		Description string  `json:"description"`
+		Capacity    int     `json:"capacity"`
+		HostContact *string `json:"hostContact"`
 	}
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
 	principal, _ := PrincipalFromContext(r.Context())
-	item, err := routes.Matches.UpdatePublished(r.Context(), principal.AccountID, r.PathValue("matchID"), key, body.Description, body.Capacity)
+	item, err := routes.Matches.UpdatePublished(r.Context(), principal.AccountID, r.PathValue("matchID"), key, body.Description, body.Capacity, body.HostContact)
 	if err != nil {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponseFor(item, principal.AccountID))
+	routes.writeMatch(w, r, http.StatusOK, item, principal.AccountID)
 }
 
 func (routes R1Routes) cancelParticipation(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +142,7 @@ func (routes R1Routes) cancelMatch(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponseFor(item, principal.AccountID))
+	routes.writeMatch(w, r, http.StatusOK, item, principal.AccountID)
 }
 
 func (routes R1Routes) paymentObligations(w http.ResponseWriter, r *http.Request) {
