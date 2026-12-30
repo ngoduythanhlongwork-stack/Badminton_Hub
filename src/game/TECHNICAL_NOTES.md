@@ -111,6 +111,41 @@ Giới hạn đã biết của phần giữ phím, từ lượt soát mã ngày 
 - Người đứng đúng chỗ mà bấm **ngay** khi vòng sáng vẫn có thể bị lao người vào quả cầu đang bay tới mình (khoảng 5% số quả), vì cú bấm chỉ được giữ 0,2 giây; bấm trễ 0,1 giây thì không còn.
 - Máy khi "không chịu lao người" thì bỏ luôn quả đó, kể cả khi chân nó sau đó tới kịp. Đây là chủ ý cho mức Dễ; mức Vừa cũng mất khoảng một phần mười số quả cần lao theo cách này.
 
+### Nút nào ra cú đó (Đợt 2b, 2026-12-30)
+
+Chủ dự án chơi thử và thấy bấm một nút mà ra cú của nút khác. Đo lại thì đúng ở ba chỗ, và cả ba đều do luật cũ cố ý làm:
+
+| Bấm | Cầu ở đâu | Trước | Nay |
+|---|---|---|---|
+| Đập | thấp hơn 1,2 m | hất cầu, đỉnh 5 đến 12 m | đánh ngang |
+| Ngang | thấp hơn 0,9 m | hất cầu, đỉnh 5 đến 11 m | đánh ngang |
+| Ngang | cao 1 đến 1,8 m, đứng cách lưới từ 5 m trở ra | bay vồng: đỉnh 3,3 đến 4,3 m, bay 1,4 đến 1,7 giây | đỉnh không quá 2,5 m, qua lưới cao không quá 1 m, bay 1,0 đến 1,2 giây |
+
+Bỏ nhỏ đo ra vẫn đúng là bỏ nhỏ ở mọi vị trí khi đón cầu dưới 2,3 m (đỉnh không quá 2,4 m, rơi cách lưới 2 m), nên không đổi. Chủ dự án có nhắc "bỏ nhỏ mà lại phông"; phép đo không tái hiện được trường hợp đó.
+
+Luật nay (`resolveShot` trong `sim/contact.ts`): chỉ nút Phông cho ra hai cú cao (phông, hất cầu); Bỏ nhỏ cho ra hai cú nhẹ; Ngang luôn là đánh ngang; Đập là đập khi cầu cao từ 2 m, thấp hơn là đánh ngang (cùng một cú với nút Ngang). Để cú đánh ngang thật sự thấp ở mọi chỗ, có bốn thay đổi:
+
+- **Cầu vướng lưới** (`solveLaunch`, `sim/ballistics.ts`): thay vì giảm lực theo từng nấc rồi thôi, đường bay được nâng lên 8° một lần cho tới khi qua lưới, rồi chia đôi ba lần giữa góc vừa qua và góc ngay dưới nó (chính xác khoảng 1°), lực chỉ vừa đủ tới điểm rơi. Kết quả là đường thấp nhất còn qua được lưới. Góc cao nhất là 86°.
+- **Cầu bay vồng** (`flatten`, chỉ cú đánh ngang có): cú nào phải đánh lên mà qua lưới cao hơn 0,5 m thì được thêm lực, tối đa 44 m/s lúc rời vợt, cho tới khi hết vồng. Mức đó thấp hơn cú đập (46 m/s), nên từ cuối sân cú đập vẫn là cú nhanh nhất. Cú đánh xuống từ trên cao thì giữ lực thường 34 m/s, nếu không nó thành cú đập.
+- **Vét cầu sát lưới** (`DIG` trong `shotTarget`): cú đánh ngang vét từ sát sàn ngay trước lưới không thể vừa thấp vừa sâu, vì phải leo dốc mới qua lưới. Dốc vừa thì điểm rơi rút về giữa sân (3 m sau lưới); dốc gắt (ví dụ cầu cao 0,3 m, cách lưới từ 0,45 m trở vào) thì chỉ còn 1,2 m sau lưới, gần như một cú đẩy qua lưới, và hướng lên/xuống đang giữ không còn tác dụng.
+- **Đánh từ cuối sân** (`DRIVE_RUN`): với lực của cú đánh ngang, cầu không bay thấp được quá khoảng 11 m (ở 11,5 m nó đã vồng lên 3 m). Điểm rơi được kéo lại để quãng bay không quá 10,8 m, tính sau khi đã cộng độ lệch của cú đánh, nên đứng ở vạch cuối sân thì cầu rơi cách lưới chừng 3 m thay vì 5,7 m, đánh chéo sân thì ngắn hơn nữa.
+
+Kiểm thử bay thử mọi cú đánh ngang trên lưới điểm: cao 0,3 đến 2,8 m, cách lưới 0,35 đến 7,9 m, từ giữa sân và từ sát biên, với cả chín hướng bấm. Tất cả qua lưới, rơi trong sân, đỉnh không quá 2,9 m (hoặc 0,6 m trên điểm chạm nếu điểm chạm cao hơn 2,3 m).
+
+**Còn lại, chưa sửa được:** cầu thấp hơn 0,9 m mà cách lưới chưa tới 0,25 m thì hình học không cho đường nào thấp: cú đánh ngang vọt lên 3 đến 6 m rồi rơi cách lưới chừng 1 m. Cầu sát sàn cách lưới 0,1 m thì vướng lưới. Bấm Phông hoặc Bỏ nhỏ ở đó mới là cú hợp.
+
+**Chi phí tính đường bay.** Mỗi lần vợt chạm cầu, `solveLaunch` bay thử nhiều đường để tìm vận tốc ban đầu, ngay trong bước mô phỏng đó. Trên `main` các cú nhẹ (bỏ nhỏ, bỏ nhỏ sát lưới, giao ngắn) thử lần lượt tới 46 góc, mỗi góc 22 lần bay. Nay chỉ thử mỗi góc thứ năm rồi lùi lại tìm góc thấp nhất; các lần bay thử không còn ghi lại đường đi. So với mã cũ trên 10.935 trường hợp (ba cú nhẹ, điểm chạm và điểm rơi khắp sân): vận tốc ra **giống hệt**, thời gian tính trung bình còn khoảng một nửa (2,0 → 1,0 ms trong Node). Phông, hất cầu và giao cao cũng giống hệt. Cú đánh ngang tốn khoảng 0,9 ms (trên `main` khoảng 0,4 đến 1 ms, khi nó chỉ là một lần tìm góc; bản nháp đầu của đợt này tốn hơn 4 ms, người soát mã đo ra và nó được viết lại). Cả bộ kiểm thử đơn vị chạy 13–18 giây thay vì 25 giây.
+
+Hệ quả đo được, hai máy mức Vừa đấu nhau 10 phút, ba hạt giống: một loạt đánh trung bình 9,5 đến 10,1 lần chạm (trên `main` 10,5 đến 13,3), 34 đến 51 cú đánh ngang (trước 7 đến 24), 23 đến 44 cú đập (trước 18 đến 23); 73 đến 89 % số điểm kết thúc bằng cầu rơi trong sân, phần còn lại là cầu vướng lưới hoặc ra ngoài. Máy Vừa thắng máy Dễ cả 18 ván trong ba lượt 10 phút.
+
+**Bỏ nhỏ bấm lệch nhịp** (`mishitPace` trong `sim/contact.ts`). Lần chơi thử mù thứ hai đo được: cú bỏ nhỏ bấm trễ rúc lưới 11 trên 20 lần, trong khi ba nút kia chỉ 2 trên 12 đến 15 lần. Lý do: cú lệch nhịp nào cũng bị bớt tới một phần năm lực, mà cú nhẹ vốn được tính cho vừa đủ qua mép lưới. Đo trên lưới điểm: 46 % cú bỏ nhỏ lệch nhịp không qua lưới, ba nút kia 4 đến 5 %. Nay cú nhẹ lệch nhịp chỉ đổi lực trong khoảng 92 đến 106 %: còn 9 % không qua lưới, và vẫn bị phạt bằng điểm rơi lệch (như mọi cú lệch nhịp). Điểm rơi của mọi cú, kể cả cú lệch nhịp, giờ không bao giờ gần lưới hơn 0,3 m: trước đây một cú bỏ nhỏ sát lưới lệch nhịp có thể bị nhắm vào chính phần sân mình. Đây có thể là điều chủ dự án gặp khi nói "bỏ nhỏ mà lại phông" (một cú bỏ nhỏ trễ từ sát sàn vọt lên 3 m rồi rơi lại bên mình); **chưa được chủ dự án xác nhận.**
+
+### Nhảy đập
+
+Không có nút nhảy. Bấm Đập mà lúc vợt đi qua cầu còn cao từ 2,7 m thì cú đánh được chơi trên không (`liftFor`, `JUMP` trong `sim/contact.ts`; `Stroke.lift`). Mô phỏng chỉ đổi năm thứ: điểm đẹp của cú vung cao thêm 0,3 m (2,75 m), tầm với cao nhất thêm 0,3 m (3,35 m), cầu rời vợt nhanh hơn 6 %, tiếp đất xong chân bị giữ 0,18 giây, đánh trúng hay hụt cũng vậy, và quãng giữ chân đó thay cho quãng giữ chân của một cú với xa (`LUNGE_LOCK`). Người đứng dưới đất với tới 3,05 m, nên từ 2,7 đến 3,05 m cú nhảy là để đón cầu sớm và cao hơn, trên 3,05 m thì không nhảy là hụt. Phần hình không cần hoạt ảnh mới: thân người vốn được nâng lên đúng bằng đoạn tay còn thiếu để vợt tới cầu.
+
+Vòng báo bấm và cú bấm được giữ lại (`pressPlan`) dùng chung phép thử này, nên bấm Đập theo vòng sáng dưới một quả phông cao thì gần như luôn thành nhảy đập. Máy cũng nhảy: khi đã chọn đập, nó tìm điểm đón cao tới 2,8 m thay vì 2,5 m; đo được từ một phần ba đến một nửa số cú đập của máy là nhảy đập.
+
 ## Máy
 
 Máy chỉ đọc một cú đánh sau độ trễ phản xạ, đoán điểm rơi có sai số (sai số nhỏ dần khi cầu tới gần), chọn điểm đón sớm nhất nó chạy kịp, và bấm nút với sai số thời gian. Dễ và Vừa khác nhau ở bảy con số trong `AI` (`sim/ai.ts`); con số thứ bảy là `dive`, xem "Lao người cứu cầu".
@@ -214,11 +249,13 @@ Làm lại ở đợt nâng hình ảnh 2026-12-28 (giao diện `Stage` không �
 
 Hai dãy cuối sân đặt lùi ra xa (từ 22,5 m) vì máy quay trên màn hình dọc lùi tới 20 m và cao tới 16 m; kiểm thử `tests/stands.test.ts` kiểm rằng với mọi tỉ lệ màn hình, máy quay không bao giờ nằm giữa khán giả.
 
-### Bốn nhân vật
+### Sáu nhân vật
+
+Đợt 2b thêm hai nhân vật nữ theo yêu cầu của chủ dự án (2026-12-30): **Út Mai** (áo vàng hoa mai viền xanh lá, váy trắng, tóc đuôi ngựa) và **Chị Sen** (áo hồng sen vai kem, váy xanh lá sen, tóc ngang cằm). Cả tên lẫn hình đều tự đặt, không mô phỏng ai. Hai người đấu với nhau (`FOE`). Sáu thẻ nhân vật xếp ba cột từ màn hình rộng 640 px trở lên, hai cột trên điện thoại cầm dọc; bảng chọn vì thế cao hơn màn hình ở hầu hết các cỡ, nên hàng nút "Vào trận" và "Quay lại" được ghim ở cuối màn hình, các lựa chọn cuộn bên dưới nó. Bộ dựng hình thêm hai kiểu tóc, một chiếc váy ngắn cùng màu với quần bên trong (đùi ló ra khi xoạc chân sẽ đọc thành quần), mi dài và lông mày mảnh.
 
 Thêm hai tay vợt chuyên nghiệp, mang tên **Lý Tông Vỹ** và **Lâm Đan** theo quyết định của chủ dự án (2026-12-25). Chỉ có **tên** là của người thật: thân hình, khuôn mặt, màu áo đều tự vẽ như hai nhân vật đầu, không mô phỏng người thật và cố ý tránh màu áo đội tuyển nào. Tên người thật trên sản phẩm quảng bá cần được chính người đó cho phép; việc này **chưa làm**, chủ dự án đã được báo. Tên nằm ở `CHARACTERS` trong `ui/strings.ts`, đổi một chỗ là xong.
 
-Bốn nhân vật chỉ khác nhau về hình (`render/character/looks.ts`), không khác chỉ số: mô phỏng không biết ai là ai. Hai nhân vật sân trường đấu với nhau, hai tay vợt chuyên nghiệp đấu với nhau (`FOE`); nhân vật nào cũng chơi được ở cả hai sân.
+Các nhân vật chỉ khác nhau về hình (`render/character/looks.ts`), không khác chỉ số: mô phỏng không biết ai là ai. Hai nhân vật sân trường đấu với nhau, hai tay vợt chuyên nghiệp đấu với nhau (`FOE`); nhân vật nào cũng chơi được ở cả hai sân.
 
 ## Âm thanh
 
@@ -332,6 +369,22 @@ Hai khóa `localStorage`, đều là tùy chọn, không phải điểm số: `s
 
 Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo cung vung và chỉ tính chạm khi cung đó cắt đường cầu. Mã làm gọn hơn: tới thời điểm vợt đi qua, cầu nằm trong tầm với quanh "điểm đẹp" thì là chạm, và đường vung (`sim/swing.ts`) được dựng đi qua đúng điểm đó. Vì game vốn tự chọn cung vung đi qua quả cầu khi người chơi đứng trong tầm, hai cách cho cùng kết quả với người chơi; cách này ít chỗ sai hơn.
 
+## Giới hạn đã biết ở Đợt 2b (2026-12-30)
+
+Phần lớn từ lần chơi thử mù thứ hai (`QA_REPORT.md`).
+
+- Ba thay đổi làm sau lần chơi thử đó (bỏ nhỏ lệch nhịp, giới hạn quãng bay của cú đánh ngang tính sau độ lệch, hai nút của màn hình chọn luôn nằm cuối màn hình) chỉ được kiểm bằng kiểm thử, số đo và ảnh chụp; **chưa có người chơi thử lại.**
+- Cú đánh ngang khi cầu thấp hơn 0,9 m và cách lưới chưa tới 0,25 m vẫn vọt lên 3 đến 6 m (xem "Nút nào ra cú đó").
+- Bỏ nhỏ với cầu thấp: đứng cách lưới từ 2,2 m trở vào là bỏ nhỏ sát lưới (rơi cách lưới 0,6 đến 0,9 m), xa hơn là bỏ nhỏ thường (1,9 đến 2,3 m). Lệch 15 cm chỗ đứng đổi điểm rơi 1,4 m, và trên màn hình không có gì báo. Luật có từ Đợt 1.
+- Cầu rơi dốc ngay trên đầu hoặc hơi sau lưng: bấm Ngang hoặc Đập lúc cầu còn cao 2,5 đến 2,8 m thì khi vợt tới nơi cầu đã xuống ngang hông và ở sau người, nhân vật vung ngang và hụt (gặp 2 lần trong 359 cú). Chưa tìm nguyên nhân; không rõ có từ trước hay không.
+- Nhảy đập bấm thật sớm thì đón cầu ở 3,0 đến 3,3 m và luôn chỉ được "Tốt"; muốn "Chuẩn" phải bấm trễ hơn một chút để vợt gặp cầu gần điểm đẹp (2,75 m). Đúng với luật chấm điểm chung, nhưng ngược với cảm giác "đón càng sớm càng hay".
+- Máy mức Dễ gần như không phải đối thủ (người chơi thử thắng 11–0, máy hụt 5 đến 16 cú mỗi trận). Mức Khó chưa làm.
+- Hất cầu từ cuối sân lên cao 11 đến 12 m và bay gần 3 giây, làm loạt đánh chậm lại.
+- Điện thoại cầm ngang: thẻ hướng dẫn lúc giao cầu đầu tiên che phần sân bên trái và thiếu dòng "giữ hướng để chọn điểm rơi".
+- Máy quá yếu (dưới khoảng 15 khung hình mỗi giây) thì trận đấu chạy chậm lại chứ không bỏ bước; chưa thử trên điện thoại thật nào.
+- Thể lực và chạy nhanh không được làm (người xây tự quyết, xem bản thiết kế mục 6.1).
+- Đoạn phim trên trang chủ chưa quay lại, nên chưa có Út Mai và Chị Sen trong đó.
+
 ## Giới hạn đã biết ở đợt nâng hình ảnh (2026-12-28)
 
 - Chủ dự án chưa xem bản này. Mức "7–8 điểm" là mục tiêu của đợt, chưa phải đánh giá của ai ngoài người làm.
@@ -345,18 +398,18 @@ Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo
 - Khi hai người chơi chồng lên nhau trên màn hình, nét viền mực của người đứng gần bị thân người đứng xa che mất ở chỗ chồng: mọi nét viền được vẽ trước, mọi thân được vẽ sau.
 - Đồng hồ của tán cây và cánh hoa quay về 0 sau mỗi 3.600 giây, nên trang mở liền một giờ thì cây và hoa giật một khung hình.
 - Các đoạn chương trình tô chèn vào chất liệu của three (`onBeforeCompile`) không tự kiểm rằng chỗ chèn còn tồn tại: nâng three lên bản đổi tên các đoạn đó thì hiệu ứng mất mà không báo lỗi.
-- Bốn nhân vật vẫn chung một bộ động tác.
+- Các nhân vật vẫn chung một bộ động tác.
 - Đoạn phim trên trang chủ đã quay lại từ bản này; nó nặng 2,8 MB như trước.
 
 ## Giới hạn đã biết ở Đợt 2a (nhà thi đấu)
 
 - Cú lao người cứu cầu chưa có ai chơi thử; các con số (1,5 m, 0,6 giây) đặt theo số đo máy đấu máy. Nó áp dụng cho mọi quả cầu thấp, không riêng gần lưới, nên đỡ cú đập ở xa thân cũng dễ hơn trước. Không có tiếng riêng cho cú ngã, và khán đài không phản ứng riêng với một pha cứu cầu.
 
-- Tên hai tay vợt chuyên nghiệp là tên người thật, dùng theo quyết định của chủ dự án; chưa xin phép ai. Xem "Bốn nhân vật".
+- Tên hai tay vợt chuyên nghiệp là tên người thật, dùng theo quyết định của chủ dự án; chưa xin phép ai. Xem "Sáu nhân vật".
 - Âm thanh nhà thi đấu chưa ai nghe: nhạc có đủ "gay cấn" không, tiếng rì rầm có gây khó chịu không, chỗ nối vòng của nhạc và của tiếng rì rầm có nghe ra không. Hai bản dự phòng cho nhạc đã kiểm giấy phép CC0: Freesound 331878 (furbyguy, guitar synth, 48 giây) và 877282 (harrisonlace, trống dồn, 51 giây; dựng bằng một thư viện trống thương mại nên tôi không chọn).
 - Chủ dự án đã chơi thử nhà thi đấu trên máy tính và trên một điện thoại ngày 2026-12-25 và nói ổn; không có số đo khung hình nào từ điện thoại đó. Nếu một máy chậm vì khán đài thì `render/quality.ts` không giúp được: nó chỉ giảm điểm ảnh và tắt bóng, còn khán đài là chi phí đỉnh hình. Khi đó: giảm `FULL`, số hàng trong `BANKS`, hoặc số cạnh của hình khán giả trong `stands.ts`.
 - Trên điện thoại cầm dọc, máy quay nhìn chúc xuống nên gần như không thấy khán đài trong trận; chỉ nghe thấy. Cầm ngang thì thấy.
-- Bốn nhân vật chỉ khác hình, không khác lối đánh. Hai tay vợt mới chưa có động tác riêng nào.
+- Các nhân vật chỉ khác hình, không khác lối đánh. Hai tay vợt mới chưa có động tác riêng nào.
 - Mỗi lần đổi sân trên màn hình chọn, sân cũ bị tháo và sân mới dựng lại (vài chục mili giây trên máy bàn; chưa đo trên điện thoại). Sân cũ trả lại hết những gì nó tạo, kể cả bản đồ bóng của đèn (`e2e/smoke.spec.ts` đếm số hình và số ảnh card đồ hoạ đang giữ trước và sau hai lần đổi sân).
 - Bấm "Đánh lại" ngay sau điểm kết trận thì trận mới bắt đầu trong lúc khán đài còn đứng reo (tới 14 giây tiếng, gần 6 giây hình). Sân trường cũng vậy. Đổi sang sân khác thì tiếng của sân cũ tắt ngay.
 - Dòng nối trong `render/index.ts` đưa đầu sân của người thắng cho trọng tài (`courtEnd(w, e.to)`) không có kiểm thử riêng: kiểm thử đơn vị không dựng được bộ vẽ WebGL. `tests/arena.test.ts` kiểm tay trọng tài theo đầu sân được đưa vào, `courtEnd` có kiểm thử ở phần mô phỏng.
