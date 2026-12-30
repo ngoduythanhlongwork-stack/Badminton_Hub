@@ -299,7 +299,7 @@ function Published({
               attendance={<Attendance match={match} participant={participant} name={nameOf(players.get(participant.playerId))} now={now} />}
             >
               {/* Hidden once attendance opens (30 minutes before the start): one slip beside "Có mặt" / "Vắng" must not open the removal (critique F12). */}
-              {open && !attending && (participant.status === "JOINED" || participant.status === "AWAITING_PAYMENT") && (
+              {open && !attending && participant.status === "JOINED" && (
                 <ReasonToggle
                   label="Mời ra"
                   who={nameOf(players.get(participant.playerId))}
@@ -484,10 +484,10 @@ function attendanceNote(match: Match, joined: Participant[], now: Date): string 
 
 /**
  * The attendance line of a player in the match (F9): before the window, when it opens; inside it, the
- * Host's answer and the two buttons; after it, what was recorded. Nothing for someone whose place is only held.
+ * Host's answer and the two buttons; after it, what was recorded.
  */
 function Attendance({ match, participant, name, now }: { match: Match; participant: Participant; name: string; now: Date }) {
-  if (match.status === "CANCELLED" || participant.status === "AWAITING_PAYMENT") return null;
+  if (match.status === "CANCELLED") return null;
   const zone = match.venue.timeZone;
   const phase = attendancePhase(match.startAt, match.endAt, now);
   const answerable = phase === "open" && ANSWERABLE.has(participant.status);

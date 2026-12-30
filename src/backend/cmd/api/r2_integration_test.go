@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -27,7 +28,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestR2PaidCancellationJourneyOverHTTP(t *testing.T) {
+func TestR2CancellationJourneyOverHTTP(t *testing.T) {
 	ctx := context.Background()
 	pool := testdb.Open(t)
 	runner, err := migrations.NewRunner(pool, identity.Migrations(), players.Migrations(), venues.Migrations(), matches.Migrations(), payments.Migrations(), notifications.Migrations(), moderation.Migrations(), recommendations.Migrations())
@@ -53,148 +54,76 @@ func TestR2PaidCancellationJourneyOverHTTP(t *testing.T) {
 	if err = composition.routes.Identity.BootstrapAdmin(ctx, identity.BootstrapAdminRequest{AccountID: admin.AccountID, Rationale: "R2 integration bootstrap"}); err != nil {
 		t.Fatal(err)
 	}
-	application := requestJSON(t, http.MethodPost, server.URL+"/api/v1/organizer-applications", host.AccessToken, "", map[string]any{"reason": "Tổ chức kèo có cọc", "contact": "r2-host@example.com"}, http.StatusCreated)
+	application := requestJSON(t, http.MethodPost, server.URL+"/api/v1/organizer-applications", host.AccessToken, "", map[string]any{"reason": "Tổ chức kèo có phí", "contact": "r2-host@example.com"}, http.StatusCreated)
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/admin/organizer-applications/"+stringField(t, application, "id")+"/review", admin.AccessToken, "", map[string]any{"decision": "APPROVED", "rationale": "Đủ điều kiện"}, http.StatusNoContent)
 	venue := requestJSON(t, http.MethodPost, server.URL+"/api/v1/venues", admin.AccessToken, "", map[string]any{"name": "Sân R2", "address": "2 Nguyễn Trãi", "area": "Quận 1", "timeZone": "Asia/Ho_Chi_Minh", "latitude": 10.77, "longitude": 106.69, "openingHours": []string{"06:00-22:00"}, "courts": []string{"Court 2"}}, http.StatusCreated)
 	venueID := stringField(t, venue, "id")
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/venues/"+venueID+"/publish", admin.AccessToken, "", nil, http.StatusOK)
 
 	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
-	created := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches", host.AccessToken, "", map[string]any{"title": "Kèo R2", "description": "Kèo có cọc", "format": "DOUBLES", "style": "SOCIAL", "rules": "Đến đúng giờ", "venueId": venueID, "court": "Court 2", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 100000, "depositMinor": 30000, "currency": "VND", "paymentRecipient": "Host R2", "paymentInstructions": "Chuyển khoản với mã lượt", "paymentInstructionVersion": 1, "joinMode": "INSTANT", "hostPlays": false, "courtAttested": true, "hostContact": "0900 000 000"}, http.StatusCreated)
-	matchID := stringField(t, created, "id")
-	// Only the Host sees the payment instruction on the match (to edit the draft
-	// and review it); players get it from their obligations, guests never.
-	assertPaymentInstruction(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches/"+matchID, host.AccessToken, "", nil, http.StatusOK), true)
-	requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/publish", host.AccessToken, "", nil, http.StatusOK)
-	assertPaymentInstruction(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches/"+matchID, host.AccessToken, "", nil, http.StatusOK), true)
-	assertPaymentInstruction(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches/"+matchID, player.AccessToken, "", nil, http.StatusOK), false)
-	assertPaymentInstruction(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches/"+matchID, "", "", nil, http.StatusOK), false)
-	for _, token := range []string{"", host.AccessToken} {
-		listed := itemsOf(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/matches", token, "", nil, http.StatusOK))
-		if len(listed) == 0 {
-			t.Fatal("published match missing from the list")
-		}
-		for _, raw := range listed {
-			assertPaymentInstruction(t, raw.(map[string]any), false)
+	draft := map[string]any{"title": "Kèo R2", "description": "Kèo có phí", "format": "DOUBLES", "style": "SOCIAL", "rules": "Đến đúng giờ", "venueId": venueID, "court": "Court 2", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 80000, "currency": "VND", "joinMode": "INSTANT", "hostPlays": false, "courtAttested": true, "hostContact": "0900 000 000"}
+	// A deposit or an account to pay to is refused, not silently ignored.
+	for _, field := range []string{"depositMinor", "paymentRecipient"} {
+		withMoney := maps.Clone(draft)
+		withMoney[field] = map[string]any{"depositMinor": 30000, "paymentRecipient": "Host R2"}[field]
+		requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches", host.AccessToken, "", withMoney, http.StatusBadRequest)
+	}
+	created := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches", host.AccessToken, "", draft, http.StatusCreated)
+	if created["feeMinor"] != float64(80000) || created["cancellationPolicyVersion"] != "MVP-2026-12-D33" {
+		t.Fatalf("created=%v", created)
+	}
+	for _, field := range []string{"depositMinor", "paymentInstruction"} {
+		if value, present := created[field]; present {
+			t.Fatalf("match still carries %s=%v", field, value)
 		}
 	}
-	joined := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/join", player.AccessToken, "r2-paid-join", nil, http.StatusCreated)
-	if status := stringField(t, joined, "status"); status != "AWAITING_PAYMENT" {
+	matchID := stringField(t, created, "id")
+	requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/publish", host.AccessToken, "", nil, http.StatusOK)
+	// The fee is only shown: the player and the Host settle it themselves (D-33).
+	joined := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/join", player.AccessToken, "r2-join", nil, http.StatusCreated)
+	if status := stringField(t, joined, "status"); status != "JOINED" {
 		t.Fatalf("status=%s", status)
 	}
-	participationID := stringField(t, joined, "id")
-	deliverLatestTopic(t, pool, composition, "matches.payment-required")
-	obligations := requestJSON(t, http.MethodGet, server.URL+"/api/v1/participations/"+participationID+"/payment-obligations", player.AccessToken, "", nil, http.StatusOK)
-	items := obligations["items"].([]any)
-	var depositID string
-	for _, raw := range items {
-		item := raw.(map[string]any)
-		if item["purpose"] == "MATCH_DEPOSIT" {
-			depositID = item["id"].(string)
-		}
-	}
-	if depositID == "" {
-		t.Fatal("deposit obligation missing")
-	}
-	report := requestJSON(t, http.MethodPost, server.URL+"/api/v1/payment-obligations/"+depositID+"/transfer-reports", player.AccessToken, "r2-report", map[string]any{"amountMinor": 30000, "claimedAt": time.Now().UTC(), "reference": "R2-FT-001"}, http.StatusCreated)
-	deliverLatestTopic(t, pool, composition, "payments.transfer-reported")
-	reportID := stringField(t, report, "id")
-	// The Host finds the report to acknowledge without opening each participant's ledger.
-	incoming := itemsOf(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/transfer-reports", host.AccessToken, "", nil, http.StatusOK))
-	if len(incoming) != 1 {
-		t.Fatalf("host incoming reports=%v", incoming)
-	}
-	item := incoming[0].(map[string]any)
-	if item["id"] != reportID || item["obligationId"] != depositID || item["participationId"] != participationID || item["matchId"] != matchID || item["payerId"] != player.AccountID || item["purpose"] != "MATCH_DEPOSIT" || item["obligationAmountMinor"] != float64(30000) || item["currency"] != "VND" || item["amountMinor"] != float64(30000) || item["reference"] != "R2-FT-001" || item["status"] != "SUBMITTED" {
-		t.Fatalf("host incoming report=%v", item)
-	}
-	if mine := itemsOf(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/transfer-reports", player.AccessToken, "", nil, http.StatusOK)); len(mine) != 0 {
-		t.Fatalf("player saw incoming reports %v", mine)
-	}
-	requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/transfer-reports", "", "", nil, http.StatusUnauthorized)
-	requestJSON(t, http.MethodPost, server.URL+"/api/v1/transfer-reports/"+reportID+"/acknowledge", host.AccessToken, "r2-ack", map[string]any{"amountReceivedMinor": 30000}, http.StatusOK)
-	if pending := itemsOf(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/transfer-reports", host.AccessToken, "", nil, http.StatusOK)); len(pending) != 0 {
-		t.Fatalf("acknowledged report still pending: %v", pending)
-	}
-	if done := itemsOf(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/transfer-reports?status=ACKNOWLEDGED&matchId="+matchID, host.AccessToken, "", nil, http.StatusOK)); len(done) != 1 || done[0].(map[string]any)["id"] != reportID {
-		t.Fatalf("acknowledged reports=%v", done)
-	}
-	deliverLatestTopic(t, pool, composition, "payments.deposit-satisfied")
-	var participationStatus string
-	if err = pool.QueryRow(ctx, `SELECT status FROM matches.participations WHERE id=$1`, participationID).Scan(&participationStatus); err != nil || participationStatus != "JOINED" {
-		t.Fatalf("participation=%s error=%v", participationStatus, err)
-	}
 	deliverLatestTopic(t, pool, composition, "matches.joined")
-	notificationList := requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/notifications", player.AccessToken, "", nil, http.StatusOK)
-	if len(notificationList["items"].([]any)) == 0 {
-		t.Fatal("join notification missing")
-	}
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/cancel", host.AccessToken, "r2-cancel", map[string]any{"reason": "Sân đóng cửa đột xuất"}, http.StatusOK)
 	deliverLatestTopic(t, pool, composition, "matches.cancelled")
-	refundList := requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/refunds", player.AccessToken, "", nil, http.StatusOK)
-	refundItems := refundList["items"].([]any)
-	if len(refundItems) != 1 || refundItems[0].(map[string]any)["status"] != "DUE" {
-		t.Fatalf("refunds=%v", refundItems)
+	titles := map[any]bool{}
+	for _, raw := range itemsOf(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/notifications", player.AccessToken, "", nil, http.StatusOK)) {
+		titles[raw.(map[string]any)["title"]] = true
 	}
-	// One refund, two sides: the player is owed the money (PAYER), the Host
-	// must send it back (PAYEE), and both see who pays whom.
-	playerRefund := refundItems[0].(map[string]any)
-	refundID := stringField(t, playerRefund, "id")
-	assertRefundSide(t, playerRefund, "PAYER", player.AccountID, host.AccountID)
-	hostRefunds := itemsOf(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/refunds", host.AccessToken, "", nil, http.StatusOK))
-	if len(hostRefunds) != 1 || hostRefunds[0].(map[string]any)["id"] != refundID {
-		t.Fatalf("host refunds=%v", hostRefunds)
+	if !titles["Đã xác nhận tham gia"] || !titles["Host đã hủy kèo"] {
+		t.Fatalf("player notifications=%v", titles)
 	}
-	assertRefundSide(t, hostRefunds[0].(map[string]any), "PAYEE", player.AccountID, host.AccountID)
-	for _, side := range []struct {
-		token, role string
-	}{{player.AccessToken, "PAYER"}, {host.AccessToken, "PAYEE"}} {
-		ledger := requestJSON(t, http.MethodGet, server.URL+"/api/v1/participations/"+participationID+"/payment-ledger", side.token, "", nil, http.StatusOK)
-		ledgerRefunds := ledger["refunds"].([]any)
-		if len(ledgerRefunds) != 1 {
-			t.Fatalf("ledger refunds=%v", ledgerRefunds)
-		}
-		assertRefundSide(t, ledgerRefunds[0].(map[string]any), side.role, player.AccountID, host.AccountID)
-	}
-	sent := requestJSON(t, http.MethodPost, server.URL+"/api/v1/refunds/"+refundID+"/report-sent", host.AccessToken, "r2-refund-sent", map[string]any{"amountMinor": 30000, "sentAt": time.Now().UTC(), "reference": "R2-RF-001"}, http.StatusOK)
-	assertRefundSide(t, sent, "PAYEE", player.AccountID, host.AccountID)
-	confirmed := requestJSON(t, http.MethodPost, server.URL+"/api/v1/refunds/"+refundID+"/confirm", player.AccessToken, "r2-refund-confirm", nil, http.StatusOK)
-	assertRefundSide(t, confirmed, "PAYER", player.AccountID, host.AccountID)
 
-	// A match with a fee but no deposit joins the player at once, with no hold.
-	// Reporting a transfer on it must not fail the transfer-reported delivery
-	// (it used to answer "not found", retry and dead-letter).
-	feeStart := start.Add(48 * time.Hour)
-	feeOnly := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches", host.AccessToken, "", map[string]any{"title": "Kèo R2 chỉ thu phí", "description": "Kèo thu phí, không cọc", "format": "DOUBLES", "style": "SOCIAL", "rules": "Đến đúng giờ", "venueId": venueID, "court": "Court 2", "startAt": feeStart, "endAt": feeStart.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 80000, "depositMinor": 0, "currency": "VND", "paymentRecipient": "Host R2", "paymentInstructions": "Chuyển khoản với mã lượt", "paymentInstructionVersion": 1, "joinMode": "INSTANT", "hostPlays": false, "courtAttested": true, "hostContact": "0900 000 000"}, http.StatusCreated)
-	feeOnlyMatchID := stringField(t, feeOnly, "id")
-	requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+feeOnlyMatchID+"/publish", host.AccessToken, "", nil, http.StatusOK)
-	feeJoin := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+feeOnlyMatchID+"/join", player.AccessToken, "r2-fee-join", nil, http.StatusCreated)
-	if status := stringField(t, feeJoin, "status"); status != "JOINED" {
-		t.Fatalf("fee-only join status=%s", status)
-	}
-	feeParticipationID := stringField(t, feeJoin, "id")
-	deliverLatestTopic(t, pool, composition, "matches.payment-required")
-	feeObligations := itemsOf(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/participations/"+feeParticipationID+"/payment-obligations", player.AccessToken, "", nil, http.StatusOK))
-	if len(feeObligations) != 1 || feeObligations[0].(map[string]any)["purpose"] != "MATCH_PAYMENT" {
-		t.Fatalf("fee-only obligations=%v", feeObligations)
-	}
-	feeObligationID := stringField(t, feeObligations[0].(map[string]any), "id")
-	requestJSON(t, http.MethodPost, server.URL+"/api/v1/payment-obligations/"+feeObligationID+"/transfer-reports", player.AccessToken, "r2-fee-report", map[string]any{"amountMinor": 80000, "claimedAt": time.Now().UTC(), "reference": "R2-FT-002"}, http.StatusCreated)
-	deliverLatestTopic(t, pool, composition, "payments.transfer-reported")
-	if err = pool.QueryRow(ctx, `SELECT status FROM matches.participations WHERE id=$1`, feeParticipationID).Scan(&participationStatus); err != nil || participationStatus != "JOINED" {
-		t.Fatalf("fee-only participation=%s error=%v", participationStatus, err)
-	}
-	feeReports := itemsOf(t, requestJSON(t, http.MethodGet, server.URL+"/api/v1/me/transfer-reports?matchId="+feeOnlyMatchID, host.AccessToken, "", nil, http.StatusOK))
-	if len(feeReports) != 1 || feeReports[0].(map[string]any)["purpose"] != "MATCH_PAYMENT" || feeReports[0].(map[string]any)["obligationAmountMinor"] != float64(80000) {
-		t.Fatalf("fee-only incoming reports=%v", feeReports)
-	}
+	assertPaymentRoutesAreGone(t, server.URL+"/api/v1", player.AccessToken, stringField(t, joined, "id"))
 }
 
-func assertRefundSide(t *testing.T, refund map[string]any, role, payerID, payeeID string) {
+// Badminton Hub keeps no record of money between players and Hosts (D-33), so
+// nothing may answer on the old payment routes, not even a sign-in challenge,
+// and a report cannot point at a payment.
+func assertPaymentRoutesAreGone(t *testing.T, base, token, participationID string) {
 	t.Helper()
-	if refund["role"] != role || refund["payerId"] != payerID || refund["payeeId"] != payeeID {
-		t.Fatalf("refund role=%v payerId=%v payeeId=%v, want %s %s %s", refund["role"], refund["payerId"], refund["payeeId"], role, payerID, payeeID)
+	const id = "10000000-0000-4000-8000-000000000001"
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/participations/" + participationID + "/payment-obligations"},
+		{http.MethodGet, "/participations/" + participationID + "/payment-ledger"},
+		{http.MethodPost, "/payment-obligations/" + id + "/transfer-reports"},
+		{http.MethodPost, "/transfer-reports/" + id + "/acknowledge"},
+		{http.MethodPost, "/transfer-reports/" + id + "/not-found"},
+		{http.MethodGet, "/me/transfer-reports"},
+		{http.MethodGet, "/me/refunds"},
+		{http.MethodPost, "/refunds/" + id + "/report-sent"},
+		{http.MethodPost, "/refunds/" + id + "/confirm"},
+		{http.MethodPost, "/refunds/" + id + "/dispute"},
+	} {
+		if status, _ := malformedRequest(t, route.method, base+route.path, token); status != http.StatusNotFound {
+			t.Errorf("%s %s: status=%d, want 404", route.method, route.path, status)
+		}
+		if status, _ := malformedRequest(t, route.method, base+route.path, ""); status != http.StatusNotFound {
+			t.Errorf("%s %s as a guest: status=%d, want 404", route.method, route.path, status)
+		}
 	}
+	requestJSON(t, http.MethodPost, base+"/moderation/reports", token, "", map[string]any{"subjectType": "PAYMENT", "subjectId": id, "reason": "FRAUD", "description": "Báo cáo khoản tiền"}, http.StatusBadRequest)
 }
 
 func deliverLatestTopic(t *testing.T, pool *pgxpool.Pool, composition r1Composition, topic string) {
@@ -209,20 +138,5 @@ func deliverLatestTopic(t *testing.T, pool *pgxpool.Pool, composition r1Composit
 	}
 	if err := handler(context.Background(), message); err != nil {
 		t.Fatalf("deliver %s: %v", topic, err)
-	}
-}
-
-func assertPaymentInstruction(t *testing.T, match map[string]any, want bool) {
-	t.Helper()
-	instruction, present := match["paymentInstruction"]
-	if !want {
-		if present {
-			t.Fatalf("match %v exposed paymentInstruction %v", match["id"], instruction)
-		}
-		return
-	}
-	value, ok := instruction.(map[string]any)
-	if !ok || value["recipient"] != "Host R2" || value["instructions"] != "Chuyển khoản với mã lượt" || value["version"] != float64(1) {
-		t.Fatalf("match %v paymentInstruction=%v", match["id"], instruction)
 	}
 }

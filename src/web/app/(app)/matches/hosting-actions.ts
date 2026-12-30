@@ -191,6 +191,12 @@ export async function cancelHostedMatch(_previous: FormState, formData: FormData
 
 const ATTENDANCE = { present: "CHECKED_IN", absent: "NO_SHOW" } as const;
 
+/** "Vắng" gives the seat back, so changing it to "Có mặt" can be refused. The shared copy speaks to a player. */
+const ATTENDANCE_REFUSED: Record<string, string> = {
+  match_full: "Chỗ của người này đã có người khác nhận, nên không ghi có mặt được.",
+  schedule_conflict: "Người này đã nhận kèo khác trùng giờ, nên không ghi có mặt được.",
+};
+
 /**
  * Marks a player present or absent (plan F9). The API keeps the window (30 minutes before the start
  * to 24 hours after the end) and lets the Host change an answer inside it; each change is its own
@@ -215,7 +221,8 @@ export async function recordAttendance(_previous: FormState, formData: FormData)
     );
   } catch (error) {
     refresh(matchId);
-    return toActionError(error);
+    const failure = toActionError(error);
+    return failure.ok ? failure : { ...failure, message: ATTENDANCE_REFUSED[failure.code] ?? failure.message };
   }
   // No redirect: the Host works down the list at the court, and a jump to a notice at the top would
   // lose their place (critique F3). The row re-renders with the API's answer and says it in place.

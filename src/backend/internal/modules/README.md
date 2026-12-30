@@ -14,8 +14,8 @@ or durable events. The architecture test enforces private-import and cross-schem
 | identity | Accounts, sessions, verification and permissions |
 | players | Profiles, preferences and skill/reliability views |
 | venues | Venues, courts, availability and discovery |
-| matches | Match lifecycle, participation, eligibility and attendance |
-| payments | Fee obligations, transfer reports, Host acknowledgements, receipts and refunds |
+| matches | Match lifecycle, participation, the Host's contact, eligibility and attendance |
+| payments | Nothing: removed by D-33; the package keeps its applied migrations and the one that drops its schema |
 | notifications | Notification obligations and delivery |
 | communication | Match-room membership and messages |
 | recommendations | Candidate filtering, scoring and explanations |

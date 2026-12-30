@@ -55,12 +55,3 @@ type AttendanceSubject struct {
 	PlayerID string `json:"playerId"`
 	Status   string `json:"status"`
 }
-
-type PaymentSubject struct {
-	Kind        string `json:"kind"`
-	Record      string `json:"record"`
-	AmountMinor int64  `json:"amountMinor"`
-	Currency    string `json:"currency"`
-	Status      string `json:"status"`
-	MatchID     string `json:"matchId"`
-}

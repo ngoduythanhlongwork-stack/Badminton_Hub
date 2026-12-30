@@ -20,6 +20,10 @@ const (
 	StatusCancelled  Status = "CANCELLED"
 )
 
+// cancellationPolicyVersion names the rules a new match is cancelled under:
+// no refunds, since the fee is between the players and the Host (D-33).
+const cancellationPolicyVersion = "MVP-2026-12-D33"
+
 type JoinMode string
 
 const (
@@ -30,26 +34,15 @@ const (
 type ParticipationStatus string
 
 const (
-	ParticipationRequested       ParticipationStatus = "REQUESTED"
-	ParticipationAwaitingPayment ParticipationStatus = "AWAITING_PAYMENT"
-	ParticipationJoined          ParticipationStatus = "JOINED"
-	ParticipationCheckedIn       ParticipationStatus = "CHECKED_IN"
-	ParticipationCompleted       ParticipationStatus = "COMPLETED"
-	ParticipationNoShow          ParticipationStatus = "NO_SHOW"
-	ParticipationUnknown         ParticipationStatus = "UNKNOWN"
-	ParticipationRejected        ParticipationStatus = "REJECTED"
-	ParticipationRemoved         ParticipationStatus = "REMOVED"
-	ParticipationCancelled       ParticipationStatus = "CANCELLED"
-	ParticipationExpired         ParticipationStatus = "EXPIRED"
-)
-
-type HoldStatus string
-
-const (
-	HoldHeld     HoldStatus = "HELD"
-	HoldConsumed HoldStatus = "CONSUMED"
-	HoldExpired  HoldStatus = "EXPIRED"
-	HoldReleased HoldStatus = "RELEASED"
+	ParticipationRequested ParticipationStatus = "REQUESTED"
+	ParticipationJoined    ParticipationStatus = "JOINED"
+	ParticipationCheckedIn ParticipationStatus = "CHECKED_IN"
+	ParticipationCompleted ParticipationStatus = "COMPLETED"
+	ParticipationNoShow    ParticipationStatus = "NO_SHOW"
+	ParticipationUnknown   ParticipationStatus = "UNKNOWN"
+	ParticipationRejected  ParticipationStatus = "REJECTED"
+	ParticipationRemoved   ParticipationStatus = "REMOVED"
+	ParticipationCancelled ParticipationStatus = "CANCELLED"
 )
 
 type VenueSnapshot struct{ ID, Name, Address, Area, TimeZone, Court string }
@@ -59,10 +52,7 @@ type Match struct {
 	StartAt, EndAt                                       time.Time
 	MinLevel, MaxLevel, Capacity                         int
 	FeeMinor                                             int64
-	DepositMinor                                         int64
 	Currency                                             string
-	PaymentRecipient, PaymentInstructions                string
-	PaymentInstructionVersion                            int
 	CancellationPolicyVersion                            string
 	JoinMode                                             JoinMode
 	HostPlays, CourtAttested                             bool
@@ -77,10 +67,7 @@ type Draft struct {
 	StartAt, EndAt                                           time.Time
 	MinLevel, MaxLevel, Capacity                             int
 	FeeMinor                                                 int64
-	DepositMinor                                             int64
 	Currency                                                 string
-	PaymentRecipient, PaymentInstructions                    string
-	PaymentInstructionVersion                                int
 	JoinMode                                                 JoinMode
 	HostPlays, CourtAttested                                 bool
 	HostContact                                              string
@@ -102,7 +89,6 @@ type Participation struct {
 	Status                ParticipationStatus
 	DecisionReason        string
 	CreatedAt, UpdatedAt  time.Time
-	Hold                  *Hold
 	AttendanceRevision    int
 }
 
@@ -150,24 +136,9 @@ type TrustSignalEvent struct {
 	OccurredAt                                                        time.Time
 }
 
-type Hold struct {
-	ID, ParticipationID string
-	Status              HoldStatus
-	ExpiresAt           time.Time
-	TransferReportedAt  *time.Time
-}
-
-type PaymentRequiredEvent struct {
-	EventID, ParticipationID, MatchID, PayerID, PayeeID            string
-	FeeMinor, DepositMinor                                         int64
-	Currency, PaymentRecipient, PaymentInstructions, PolicyVersion string
-	InstructionVersion                                             int
-	HoldExpiresAt, MatchStartAt, OccurredAt                        time.Time
-}
-
 type CancellationEvent struct {
 	EventID, MatchID, ParticipationID, PlayerID, HostID string
-	Cause, Reason, RefundOutcome, PolicyVersion         string
+	Cause, Reason, PolicyVersion                        string
 	OccurredAt                                          time.Time
 }
 type PublishEligibility interface {
@@ -208,7 +179,6 @@ var (
 	ErrFull                  = errors.New("match is full")
 	ErrScheduleConflict      = errors.New("player schedule conflict")
 	ErrAlreadyParticipating  = errors.New("player already participates")
-	ErrHoldExpired           = errors.New("payment hold expired")
 	ErrCapacityBelowOccupied = errors.New("capacity is below occupied slots")
 	ErrIdempotencyConflict   = errors.New("idempotency key reused for another command")
 	ErrAttendanceWindow      = errors.New("attendance window is closed")
@@ -217,14 +187,7 @@ var (
 	ErrTooManyRequests       = errors.New("too many join requests in 24 hours")
 )
 
-// ErrNoHold means the participation exists but never had a payment hold (a
-// match with a fee and no deposit joins at once), so there is nothing to extend.
-var ErrNoHold = errors.New("participation has no payment hold")
-
 type R2Repository interface {
-	ExtendHold(context.Context, string, string, time.Time) (Participation, error)
-	ConfirmPayment(context.Context, string, string, time.Time) (Participation, error)
-	ExpireDueHolds(context.Context, time.Time, int) (int, error)
 	CancelParticipation(context.Context, string, string, string, string, time.Time) (Participation, error)
 	CancelMatch(context.Context, string, string, string, string, time.Time) (Match, error)
 	// UpdatePublished keeps the stored contact when contact is nil.
@@ -277,8 +240,6 @@ type ParticipantSummary struct {
 	PlayerID           string              `json:"playerId"`
 	Status             ParticipationStatus `json:"status"`
 	DecisionReason     string              `json:"decisionReason,omitempty"`
-	HoldStatus         HoldStatus          `json:"holdStatus,omitempty"`
-	HoldExpiresAt      *time.Time          `json:"holdExpiresAt,omitempty"`
 	AttendanceRevision int                 `json:"attendanceRevision"`
 	CreatedAt          time.Time           `json:"createdAt"`
 	UpdatedAt          time.Time           `json:"updatedAt"`
@@ -446,41 +407,6 @@ func (s Service) Remove(ctx context.Context, h, m, p, k, reason string) (Partici
 		return Participation{}, ErrInvalid
 	}
 	return s.repo.Decide(ctx, h, m, p, k, ParticipationRemoved, reason, s.now().UTC())
-}
-
-func (s Service) ReportTransfer(ctx context.Context, player, participationID string) (Participation, error) {
-	return s.ApplyTransferReport(ctx, player, participationID, s.now().UTC())
-}
-
-func (s Service) ApplyTransferReport(ctx context.Context, player, participationID string, reportedAt time.Time) (Participation, error) {
-	repo, ok := s.repo.(R2Repository)
-	if !ok {
-		return Participation{}, ErrInvalid
-	}
-	return repo.ExtendHold(ctx, player, participationID, reportedAt.UTC())
-}
-
-func (s Service) ConfirmPayment(ctx context.Context, host, participationID string) (Participation, error) {
-	return s.ConfirmPaymentAt(ctx, host, participationID, s.now().UTC())
-}
-
-func (s Service) ConfirmPaymentAt(ctx context.Context, host, participationID string, confirmedAt time.Time) (Participation, error) {
-	repo, ok := s.repo.(R2Repository)
-	if !ok {
-		return Participation{}, ErrInvalid
-	}
-	return repo.ConfirmPayment(ctx, host, participationID, confirmedAt.UTC())
-}
-
-func (s Service) ExpireDueHolds(ctx context.Context, limit int) (int, error) {
-	repo, ok := s.repo.(R2Repository)
-	if !ok {
-		return 0, ErrInvalid
-	}
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
-	return repo.ExpireDueHolds(ctx, s.now().UTC(), limit)
 }
 
 func (s Service) CancelParticipation(ctx context.Context, player, participationID, key, reason string) (Participation, error) {
@@ -676,10 +602,7 @@ func (s Service) fromDraft(ctx context.Context, host string, d Draft) (Match, er
 	if e != nil {
 		return Match{}, e
 	}
-	m := Match{HostID: host, Title: strings.TrimSpace(d.Title), Description: strings.TrimSpace(d.Description), Format: d.Format, Style: d.Style, Rules: d.Rules, Venue: v, StartAt: d.StartAt.UTC(), EndAt: d.EndAt.UTC(), MinLevel: d.MinLevel, MaxLevel: d.MaxLevel, Capacity: d.Capacity, FeeMinor: d.FeeMinor, DepositMinor: d.DepositMinor, Currency: d.Currency, PaymentRecipient: strings.TrimSpace(d.PaymentRecipient), PaymentInstructions: strings.TrimSpace(d.PaymentInstructions), PaymentInstructionVersion: d.PaymentInstructionVersion, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: d.JoinMode, HostPlays: d.HostPlays, CourtAttested: d.CourtAttested}
-	if m.PaymentInstructionVersion <= 0 {
-		m.PaymentInstructionVersion = 1
-	}
+	m := Match{HostID: host, Title: strings.TrimSpace(d.Title), Description: strings.TrimSpace(d.Description), Format: d.Format, Style: d.Style, Rules: d.Rules, Venue: v, StartAt: d.StartAt.UTC(), EndAt: d.EndAt.UTC(), MinLevel: d.MinLevel, MaxLevel: d.MaxLevel, Capacity: d.Capacity, FeeMinor: d.FeeMinor, Currency: d.Currency, CancellationPolicyVersion: cancellationPolicyVersion, JoinMode: d.JoinMode, HostPlays: d.HostPlays, CourtAttested: d.CourtAttested}
 	if d.CourtAttested {
 		m.CourtAttestedAt = s.now().UTC()
 	}
@@ -701,11 +624,8 @@ func validate(m Match, now time.Time) error {
 	if !allowed(m.Format, "SINGLES", "DOUBLES", "MIXED") || !allowed(m.Style, "CASUAL", "SOCIAL", "TRAINING", "COMPETITIVE") {
 		return ErrInvalid
 	}
-	if m.FeeMinor < 0 || m.DepositMinor < 0 || m.DepositMinor > m.FeeMinor || m.Currency != "VND" {
-		return fmt.Errorf("%w: VND fee/deposit is invalid", ErrInvalid)
-	}
-	if m.DepositMinor > 0 && (m.PaymentRecipient == "" || m.PaymentInstructions == "") {
-		return fmt.Errorf("%w: payment instruction is required", ErrInvalid)
+	if m.FeeMinor < 0 || m.Currency != "VND" {
+		return fmt.Errorf("%w: VND fee is invalid", ErrInvalid)
 	}
 	if len(m.Currency) != 3 {
 		return fmt.Errorf("%w: ISO currency is required", ErrInvalid)

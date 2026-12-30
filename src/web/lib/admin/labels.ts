@@ -54,7 +54,6 @@ export const SUBJECT_TYPE: Record<CaseSubjectType, string> = {
   USER: "Người chơi",
   MATCH: "Kèo",
   MESSAGE: "Tin nhắn",
-  PAYMENT: "Thanh toán",
   ATTENDANCE: "Điểm danh",
   REVIEW: "Đánh giá",
 };

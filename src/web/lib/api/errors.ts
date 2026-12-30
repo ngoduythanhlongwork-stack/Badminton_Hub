@@ -30,7 +30,6 @@ const MESSAGES: Record<string, string> = {
   match_not_open: "Kèo này không còn nhận người tham gia.",
   method_not_allowed: "Thao tác này không được hỗ trợ.",
   not_found: "Không tìm thấy nội dung bạn cần.",
-  payment_hold_expired: "Đã hết thời gian giữ chỗ. Vui lòng tham gia lại nếu kèo còn chỗ.",
   rate_limited: "Bạn thao tác quá nhanh. Chờ một chút rồi thử lại.",
   request_body_too_large: "Dữ liệu gửi lên quá lớn.",
   request_cancelled: "Yêu cầu đã bị huỷ. Vui lòng thử lại.",

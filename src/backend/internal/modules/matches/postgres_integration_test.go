@@ -28,7 +28,7 @@ func integrationRepo(t *testing.T) *PostgresRepository {
 }
 func seededOpen(t *testing.T, r *PostgresRepository, id, host string, start, end time.Time, capacity int) Match {
 	t.Helper()
-	m := Match{ID: id, HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: end, Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: capacity, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, CourtAttested: true, CourtAttestedAt: time.Now().UTC(), Status: StatusDraft, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
+	m := Match{ID: id, HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: end, Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: capacity, Currency: "VND", CancellationPolicyVersion: "MVP-2026-12-D33", JoinMode: JoinInstant, CourtAttested: true, CourtAttestedAt: time.Now().UTC(), Status: StatusDraft, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
 	if _, e := r.Create(context.Background(), m, testContact); e != nil {
 		t.Fatal(e)
 	}
@@ -39,18 +39,6 @@ func seededOpen(t *testing.T, r *PostgresRepository, id, host string, start, end
 	return out
 }
 
-func seededPaid(t *testing.T, r *PostgresRepository, id, host string, start time.Time, capacity int) Match {
-	t.Helper()
-	m := Match{ID: id, HostID: host, Title: "Kèo có cọc", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: start.Add(time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: capacity, FeeMinor: 100_000, DepositMinor: 30_000, Currency: "VND", PaymentRecipient: "Host", PaymentInstructions: "Chuyển khoản theo mã lượt", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, CourtAttested: true, CourtAttestedAt: time.Now().UTC(), Status: StatusDraft, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
-	if _, err := r.Create(context.Background(), m, testContact); err != nil {
-		t.Fatal(err)
-	}
-	out, err := r.Publish(context.Background(), host, id, time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
 func TestConcurrentLastSlotIsNeverOverAllocated(t *testing.T) {
 	r := integrationRepo(t)
 	start := time.Now().UTC().Add(24 * time.Hour)
@@ -131,117 +119,14 @@ func TestConcurrentSameIdempotencyKeyReturnsOneParticipation(t *testing.T) {
 	}
 }
 
-func TestPaidHoldOccupiesSlotAndExpiryReportRaceRevivesIt(t *testing.T) {
-	r := integrationRepo(t)
-	t0 := time.Now().UTC()
-	matchID := "90000000-0000-4000-8000-000000000001"
-	hostID := "91000000-0000-4000-8000-000000000001"
-	playerID := "92000000-0000-4000-8000-000000000001"
-	seededPaid(t, r, matchID, hostID, t0.Add(4*time.Hour), 1)
-	participation, err := r.Join(context.Background(), playerID, matchID, "paid-join", t0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if participation.Status != ParticipationAwaitingPayment || participation.Hold == nil || !participation.Hold.ExpiresAt.Equal(t0.Add(30*time.Minute)) {
-		t.Fatalf("participation=%+v", participation)
-	}
-	if _, err = r.Join(context.Background(), "93000000-0000-4000-8000-000000000001", matchID, "last-slot", t0); !errors.Is(err, ErrNotOpen) && !errors.Is(err, ErrFull) {
-		t.Fatalf("second join error=%v", err)
-	}
-	if count, expireErr := r.ExpireDueHolds(context.Background(), t0.Add(31*time.Minute), 10); expireErr != nil || count != 1 {
-		t.Fatalf("expired=%d error=%v", count, expireErr)
-	}
-	revived, err := r.ExtendHold(context.Background(), playerID, participation.ID, t0.Add(29*time.Minute))
-	if err != nil {
-		t.Fatalf("valid report lost expiry race: %v", err)
-	}
-	if revived.Status != ParticipationAwaitingPayment || revived.Hold == nil || !revived.Hold.ExpiresAt.Equal(t0.Add(149*time.Minute)) {
-		t.Fatalf("revived=%+v", revived)
-	}
-	again, err := r.ExtendHold(context.Background(), playerID, participation.ID, t0.Add(60*time.Minute))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if delta := again.Hold.ExpiresAt.Sub(t0.Add(149 * time.Minute)); delta < -time.Microsecond || delta > time.Microsecond {
-		t.Fatalf("repeated report extended deadline to %s", again.Hold.ExpiresAt)
-	}
-}
-
-// A match with a fee but no deposit joins the player straight away, so there is
-// no hold to extend. A transfer report on it must say "no hold" rather than
-// "not found": the outbox treats not-found as a failure and retries it until
-// the message is dead-lettered, while a report without a hold is a no-op.
-func TestExtendHoldWithoutHoldIsDistinctFromUnknownParticipation(t *testing.T) {
-	r := integrationRepo(t)
-	t0 := time.Now().UTC()
-	matchID := "9a000000-0000-4000-8000-000000000001"
-	hostID := "9b000000-0000-4000-8000-000000000001"
-	playerID := "9c000000-0000-4000-8000-000000000001"
-	m := Match{ID: matchID, HostID: hostID, Title: "Kèo chỉ thu phí", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: t0.Add(4 * time.Hour), EndAt: t0.Add(5 * time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, FeeMinor: 80_000, Currency: "VND", PaymentRecipient: "Host", PaymentInstructions: "Chuyển khoản theo mã lượt", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, CourtAttested: true, CourtAttestedAt: t0, Status: StatusDraft, CreatedAt: t0, UpdatedAt: t0}
-	if _, err := r.Create(context.Background(), m, testContact); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := r.Publish(context.Background(), hostID, matchID, t0); err != nil {
-		t.Fatal(err)
-	}
-	participation, err := r.Join(context.Background(), playerID, matchID, "fee-only-join", t0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if participation.Status != ParticipationJoined || participation.Hold != nil {
-		t.Fatalf("fee-only join=%+v", participation)
-	}
-	if _, err = r.ExtendHold(context.Background(), playerID, participation.ID, t0.Add(time.Minute)); !errors.Is(err, ErrNoHold) {
-		t.Fatalf("report without hold error=%v, want ErrNoHold", err)
-	}
-	if _, err = r.ExtendHold(context.Background(), "9d000000-0000-4000-8000-000000000001", participation.ID, t0.Add(time.Minute)); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("other player error=%v, want ErrForbidden", err)
-	}
-	if _, err = r.ExtendHold(context.Background(), playerID, "9e000000-0000-4000-8000-000000000001", t0.Add(time.Minute)); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("unknown participation error=%v, want ErrNotFound", err)
-	}
-	stored, err := r.Participation(context.Background(), participation.ID)
-	if err != nil || stored.Status != ParticipationJoined {
-		t.Fatalf("stored=%+v error=%v", stored, err)
-	}
-}
-
-func TestLateAcknowledgementNeverRestoresParticipation(t *testing.T) {
-	r := integrationRepo(t)
-	t0 := time.Now().UTC()
-	matchID := "94000000-0000-4000-8000-000000000001"
-	hostID := "95000000-0000-4000-8000-000000000001"
-	seededPaid(t, r, matchID, hostID, t0.Add(4*time.Hour), 1)
-	participation, err := r.Join(context.Background(), "96000000-0000-4000-8000-000000000001", matchID, "paid-late", t0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = r.ConfirmPayment(context.Background(), hostID, participation.ID, t0.Add(31*time.Minute)); !errors.Is(err, ErrHoldExpired) {
-		t.Fatalf("late acknowledgement error=%v", err)
-	}
-	stored, err := r.Participation(context.Background(), participation.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stored.Status != ParticipationExpired {
-		t.Fatalf("status=%s", stored.Status)
-	}
-}
-
 func TestHostCancellationReleasesJoinedParticipation(t *testing.T) {
 	r := integrationRepo(t)
 	t0 := time.Now().UTC()
 	matchID := "97000000-0000-4000-8000-000000000001"
 	hostID := "98000000-0000-4000-8000-000000000001"
-	seededPaid(t, r, matchID, hostID, t0.Add(8*time.Hour), 1)
+	seededOpen(t, r, matchID, hostID, t0.Add(8*time.Hour), t0.Add(9*time.Hour), 1)
 	participation, err := r.Join(context.Background(), "99000000-0000-4000-8000-000000000001", matchID, "cancel-join", t0)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = r.ExtendHold(context.Background(), participation.PlayerID, participation.ID, t0.Add(time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = r.ConfirmPayment(context.Background(), hostID, participation.ID, t0.Add(2*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = r.CancelMatch(context.Background(), hostID, matchID, "cancel-match", "Sân đóng cửa", t0.Add(3*time.Minute)); err != nil {
@@ -278,7 +163,7 @@ func TestPublicListOrdersByStartAndPaginates(t *testing.T) {
 	host := "b1000000-0000-4000-8000-000000000001"
 	// Created out of start order on purpose; ids sort opposite to start time.
 	seededOpen(t, r, "b2000000-0000-4000-8000-000000000001", host, base.Add(72*time.Hour), base.Add(73*time.Hour), 4)
-	hostPlays := Match{ID: "b2000000-0000-4000-8000-000000000002", HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: base.Add(24 * time.Hour), EndAt: base.Add(25 * time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, HostPlays: true, CourtAttested: true, CourtAttestedAt: base, Status: StatusDraft, CreatedAt: base, UpdatedAt: base}
+	hostPlays := Match{ID: "b2000000-0000-4000-8000-000000000002", HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: base.Add(24 * time.Hour), EndAt: base.Add(25 * time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, Currency: "VND", CancellationPolicyVersion: "MVP-2026-12-D33", JoinMode: JoinInstant, HostPlays: true, CourtAttested: true, CourtAttestedAt: base, Status: StatusDraft, CreatedAt: base, UpdatedAt: base}
 	if _, e := r.Create(ctx, hostPlays, testContact); e != nil {
 		t.Fatal(e)
 	}
@@ -311,7 +196,7 @@ func TestPublicListOrdersByStartAndPaginates(t *testing.T) {
 func seededDraft(t *testing.T, r *PostgresRepository, id, host string, start time.Time, mode JoinMode) Match {
 	t.Helper()
 	now := time.Now().UTC()
-	m := Match{ID: id, HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: start.Add(time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 2, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: mode, CourtAttested: true, CourtAttestedAt: now, Status: StatusDraft, CreatedAt: now, UpdatedAt: now}
+	m := Match{ID: id, HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: start.Add(time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 2, Currency: "VND", CancellationPolicyVersion: "MVP-2026-12-D33", JoinMode: mode, CourtAttested: true, CourtAttestedAt: now, Status: StatusDraft, CreatedAt: now, UpdatedAt: now}
 	if _, e := r.Create(context.Background(), m, testContact); e != nil {
 		t.Fatal(e)
 	}

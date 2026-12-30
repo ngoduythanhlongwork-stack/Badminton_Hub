@@ -84,7 +84,7 @@ liveness independence and invalid configuration.
 
 Business routes live under `/api/v1`: authentication and recovery, owner onboarding,
 public player projection, organizer review, venue management/discovery, match draft/publish/search,
-free/paid instant or approval join, payment ledger, cancellation/refund, notification inbox,
+instant or approval join, cancellation, notification inbox,
 attendance/review, My Activity, Host participant list, match room, moderation, recommendation and measurement.
 Commands that may duplicate effects require `Idempotency-Key`.
 
@@ -95,13 +95,14 @@ Pilot hardening adds migration 16 (`identity.action_attempts`, the forgot-passwo
 rate limits) and migration 17 (outbox dead-lettering). The current binary requires both: run
 `go run ./cmd/migrate` before starting it.
 
-Paid matches keep participation, hold and money states independent. A Player transfer report does
-not confirm receipt or joining. Hosts acknowledge actual receipts; Matches then rechecks the live
-hold, capacity and schedule. Payment instructions/evidence are returned only to the payer, payee or
-an authorized future case workflow. Refunds remain open until the Player confirms or disputes them.
+A match's fee is only shown: players pay the Host directly, and the API keeps no deposit, hold,
+receipt or refund (D-33, ADR-025). A place is taken by a `JOINED` or `CHECKED_IN` participation and by
+nothing else. Migrations 21–23 drop the old payment data and refuse to run while records of real money
+exist; read "Upgrading past the removal of payments" in `docs/OPERATIONS_RUNBOOK.md` first.
 
-The API maintenance loop runs every minute. It expires holds, completes matches after `end+24h`, marks
-unresolved attendance as `UNKNOWN`, marks 48-hour refunds overdue, dispatches due 24h/2h reminders,
+The API maintenance loop runs every minute. It completes matches after `end+24h`, marks
+unresolved attendance as `UNKNOWN`, blanks Host contacts 30 days after the match ends, dispatches due
+24h/2h reminders,
 applies analytics retention, purges processed outbox messages older than 30 days, deletes
 `identity.action_attempts` rows older than 48 hours (the longest rate-limit window is 24 hours) and
 `identity.login_failures` rows older than 24 hours (the lockout window is 15 minutes).
@@ -184,7 +185,7 @@ no-op on a match that is already completed. Record attendance first: the Host at
 - internal/modules/<module>: bounded business modules.
 
 R3 is closed. The backend MVP loop is ready for pilot hardening and web integration. Do not add
-Phase 2 community scope, gateway/court-booking behavior, or merge payment/refund state into participation.
+Phase 2 community scope, court-booking behavior, or any payment state (D-33).
 
 Expose cross-module contracts from each module's root package. Put private code
 under the module's own internal/ directory. Future modules own their SQL/migrations;

@@ -36,9 +36,24 @@ func (r *PostgresRepository) RecordAttendance(ctx context.Context, host, partici
 	if part.Status != ParticipationJoined && part.Status != ParticipationCheckedIn && part.Status != ParticipationNoShow {
 		return Participation{}, ErrReviewNotAllowed
 	}
+	if m.Status == StatusCancelled {
+		return Participation{}, ErrReviewNotAllowed
+	}
+	// "Vắng" gave the seat back, so it may be someone else's by now (MA-BR03).
+	retake := part.Status == ParticipationNoShow && target == ParticipationCheckedIn
+	if retake {
+		if err = r.reserve(ctx, tx, part.PlayerID, m); err != nil {
+			return Participation{}, err
+		}
+	}
 	part.Status, part.AttendanceRevision, part.UpdatedAt = target, part.AttendanceRevision+1, now
 	if _, err = tx.Exec(ctx, `UPDATE matches.participations SET status=$2,attendance_revision=$3,attendance_recorded_at=$4,attendance_recorded_by=$5,updated_at=$4 WHERE id=$1`, part.ID, part.Status, part.AttendanceRevision, now, host); err != nil {
 		return Participation{}, err
+	}
+	if retake {
+		if err = r.refresh(ctx, tx, m.ID, m.Capacity); err != nil {
+			return Participation{}, err
+		}
 	}
 	if err = insertAttendanceRevision(ctx, tx, part, host, "HOST", "", reason, now); err != nil {
 		return Participation{}, err
@@ -298,7 +313,7 @@ func (r *PostgresRepository) CorrectAttendance(ctx context.Context, admin, parti
 func attendanceContext(ctx context.Context, tx pgx.Tx, participationID string) (Participation, Match, error) {
 	var p Participation
 	var m Match
-	err := tx.QueryRow(ctx, `SELECT p.id,p.match_id,p.player_id,p.status,p.decision_reason,p.created_at,p.updated_at,p.attendance_revision,m.host_id,m.start_at,m.end_at,m.completed_at FROM matches.participations p JOIN matches.matches m ON m.id=p.match_id WHERE p.id=$1 FOR UPDATE OF p,m`, participationID).Scan(&p.ID, &p.MatchID, &p.PlayerID, &p.Status, &p.DecisionReason, &p.CreatedAt, &p.UpdatedAt, &p.AttendanceRevision, &m.HostID, &m.StartAt, &m.EndAt, &m.CompletedAt)
+	err := tx.QueryRow(ctx, `SELECT p.id,p.match_id,p.player_id,p.status,p.decision_reason,p.created_at,p.updated_at,p.attendance_revision,m.id,m.host_id,m.status,m.capacity,m.start_at,m.end_at,m.completed_at FROM matches.participations p JOIN matches.matches m ON m.id=p.match_id WHERE p.id=$1 FOR UPDATE OF p,m`, participationID).Scan(&p.ID, &p.MatchID, &p.PlayerID, &p.Status, &p.DecisionReason, &p.CreatedAt, &p.UpdatedAt, &p.AttendanceRevision, &m.ID, &m.HostID, &m.Status, &m.Capacity, &m.StartAt, &m.EndAt, &m.CompletedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -377,7 +392,8 @@ func (r *PostgresRepository) RoomAccess(ctx context.Context, accountID, matchID 
 	}
 	var partStatus ParticipationStatus
 	var lostAt time.Time
-	err = r.pool.QueryRow(ctx, `SELECT status,updated_at FROM matches.participations WHERE match_id=$1 AND player_id=$2 ORDER BY created_at DESC LIMIT 1`, matchID, accountID).Scan(&partStatus, &lostAt)
+	var hadPlace bool
+	err = r.pool.QueryRow(ctx, `SELECT status,updated_at,joined_at IS NOT NULL FROM matches.participations WHERE match_id=$1 AND player_id=$2 ORDER BY created_at DESC LIMIT 1`, matchID, accountID).Scan(&partStatus, &lostAt, &hadPlace)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return RoomAccess{}, ErrForbidden
 	}
@@ -388,7 +404,8 @@ func (r *PostgresRepository) RoomAccess(ctx context.Context, accountID, matchID 
 	case ParticipationJoined, ParticipationCheckedIn, ParticipationCompleted:
 		return RoomAccess{CanRead: !now.After(readDeadline), CanSend: status != StatusCancelled && !now.After(sendDeadline)}, nil
 	case ParticipationCancelled, ParticipationRemoved, ParticipationNoShow, ParticipationUnknown:
-		if now.After(readDeadline) {
+		// A request that ended without a place never gave access (D-21).
+		if !hadPlace || now.After(readDeadline) {
 			return RoomAccess{}, nil
 		}
 		return RoomAccess{CanRead: true, ReadThrough: &lostAt}, nil
@@ -399,14 +416,12 @@ func (r *PostgresRepository) RoomAccess(ctx context.Context, accountID, matchID 
 
 func (r *PostgresRepository) RecommendationCandidates(ctx context.Context, accountID string, now time.Time, limit int) ([]RecommendationCandidate, error) {
 	rows, err := r.pool.Query(ctx, `WITH occupancy AS MATERIALIZED (
-  SELECT p.match_id,count(*) occupied
-  FROM matches.participations p
-  LEFT JOIN matches.holds h ON h.participation_id=p.id
-	WHERE p.status IN('JOINED','CHECKED_IN') OR (p.status='AWAITING_PAYMENT' AND h.status='HELD' AND h.expires_at>$2)
-  GROUP BY p.match_id
+  SELECT match_id,count(*) occupied FROM matches.participations
+  WHERE `+takesPlace+`
+  GROUP BY match_id
 ), player_schedule AS MATERIALIZED (
   SELECT start_at,end_at FROM matches.participations
-  WHERE player_id=$1 AND status IN('AWAITING_PAYMENT','JOINED','CHECKED_IN')
+  WHERE player_id=$1 AND `+takesPlace+`
 )
 SELECT m.id,m.host_id,m.venue_area,m.venue_time_zone,m.format,m.style,m.start_at,m.end_at,m.min_level,m.max_level,m.join_mode
 FROM matches.matches m LEFT JOIN occupancy o ON o.match_id=m.id

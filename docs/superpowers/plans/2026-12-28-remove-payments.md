@@ -139,10 +139,10 @@ Hiện Host **không** nhận thông báo khi có yêu cầu mới dù PRD E12 �
 - Delete: mọi file trong `internal/modules/payments/` trừ `doc.go`, `migrations.go`, `migrations/`
 - Modify: `cmd/api/{r1,case_subjects}.go` và test, `internal/httpapi/{r1,r2}.go`, `notifications/handlers.go`, `moderation/moderation.go`, `matches/postgres.go` (bỏ `enqueuePaymentRequired`), `docs/api/openapi.json`; web: `lib/admin/labels.ts`, `components/admin/case-subject.tsx`, `lib/api/schema.d.ts`
 
-- [ ] **Step 1: Test thất bại** `TestPaymentRoutesAreGone`: 10 route sau trả 404: `GET participations/{id}/payment-obligations`, `GET participations/{id}/payment-ledger`, `POST payment-obligations/{id}/transfer-reports`, `POST transfer-reports/{id}/acknowledge`, `POST transfer-reports/{id}/not-found`, `GET me/transfer-reports`, `GET me/refunds`, `POST refunds/{id}/report-sent`, `POST refunds/{id}/confirm`, `POST refunds/{id}/dispute`. Và báo cáo với `subjectType=PAYMENT` trả 400.
-- [ ] **Step 2:** Gỡ route, handler outbox `matches.payment-required` và `payments.*`, `MarkOverdue`, `matchSettlement`, `PaymentEventHandler`, subject `PAYMENT`. Nội dung thông báo hủy: "Lượt tham gia đã được hủy. Mở kèo để xem lý do."
-- [ ] **Step 3:** `go test ./... && go test -tags=integration ./... -count=1`, rồi `npm run api:types && npm run typecheck` → PASS.
-- [ ] **Step 4: Commit** `feat(backend)!: remove the payments module and its API`
+- [x] **Step 1: Test thất bại** `TestPaymentRoutesAreGone`: 10 route sau trả 404: `GET participations/{id}/payment-obligations`, `GET participations/{id}/payment-ledger`, `POST payment-obligations/{id}/transfer-reports`, `POST transfer-reports/{id}/acknowledge`, `POST transfer-reports/{id}/not-found`, `GET me/transfer-reports`, `GET me/refunds`, `POST refunds/{id}/report-sent`, `POST refunds/{id}/confirm`, `POST refunds/{id}/dispute`. Và báo cáo với `subjectType=PAYMENT` trả 400.
+- [x] **Step 2:** Gỡ route, handler outbox `matches.payment-required` và `payments.*`, `MarkOverdue`, `matchSettlement`, `PaymentEventHandler`, subject `PAYMENT`. Nội dung thông báo hủy: "Lượt tham gia đã được hủy. Mở kèo để xem lý do."
+- [x] **Step 3:** `go test ./... && go test -tags=integration ./... -count=1`, rồi `npm run api:types && npm run typecheck` → PASS.
+- [x] **Step 4: Commit** `feat(backend)!: remove the payments module and its API`
 
 ### Task 7: Gỡ cọc và giữ chỗ khỏi matches (backend)
 
@@ -150,21 +150,23 @@ Hiện Host **không** nhận thông báo khi có yêu cầu mới dù PRD E12 �
 
 **Interfaces:** Bỏ `Hold`, `HoldStatus`, `PaymentRequiredEvent`, `ParticipationAwaitingPayment`, `ParticipationExpired`, `ErrHoldExpired`, `ErrNoHold`, `ReportTransfer`, `ApplyTransferReport`, `ConfirmPayment(At)`, `ExpireDueHolds`, `Draft/Match.{DepositMinor, PaymentRecipient, PaymentInstructions, PaymentInstructionVersion}`, `CancellationEvent.RefundOutcome`. `CancellationPolicyVersion` mới: `MVP-2026-12-D33`.
 
-- [ ] **Step 1: Test thất bại** `TestFeeDoesNotDelayJoining`: kèo phí 80.000, vào ngay → `JOINED`; cần duyệt → `REQUESTED` rồi `JOINED` (MA-AC03). `TestApprovingPastTheLastPlaceIsRefused` với kèo có phí: duyệt lượt thứ hai → `ErrFull`, lượt đó vẫn `REQUESTED` (MA-AC10).
-- [ ] **Step 2:** Mọi phép đếm suất và lịch chỉ còn `status IN ('JOINED','CHECKED_IN')`; bỏ mọi `JOIN matches.holds`. Giữ các test đồng thời hiện có về suất cuối và trùng lịch, đổi sang kèo không cọc; không xóa test nào không thuộc riêng hold.
-- [ ] **Step 3:** Chạy lại các test của Task 6 Step 3 → PASS.
-- [ ] **Step 4: Commit** `feat(matches)!: drop deposits and payment holds`
+- [x] **Step 1: Test thất bại** `TestFeeDoesNotDelayJoining`: kèo phí 80.000, vào ngay → `JOINED`; cần duyệt → `REQUESTED` rồi `JOINED` (MA-AC03). `TestApprovingPastTheLastPlaceIsRefused` với kèo có phí: duyệt lượt thứ hai → `ErrFull`, lượt đó vẫn `REQUESTED` (MA-AC10).
+- [x] **Step 2:** Mọi phép đếm suất và lịch chỉ còn `status IN ('JOINED','CHECKED_IN')`; bỏ mọi `JOIN matches.holds`. Giữ các test đồng thời hiện có về suất cuối và trùng lịch, đổi sang kèo không cọc; không xóa test nào không thuộc riêng hold.
+- [x] **Step 3:** Chạy lại các test của Task 6 Step 3 → PASS.
+- [x] **Step 4: Commit** `feat(matches)!: drop deposits and payment holds`
 
 ### Task 8: Migration dọn dữ liệu
 
+> Khi làm, thứ tự migration đổi thành 21 `moderation` (`0021_drop_payment_subject.sql`), 22 `payments` (`0022_drop_payments.sql`), 23 `matches` (`0023_drop_payment_state.sql`), để khi bị từ chối thì chưa có dữ liệu nào bị bỏ. Migration 21 cũng từ chối nếu còn vụ việc `PAYMENT`. Các số 21–23 bên dưới là thứ tự dự kiến ban đầu.
+
 **Files:** Create `matches/migrations/0021_drop_payment_state.sql`, `moderation/migrations/0022_drop_payment_subject.sql`, `payments/migrations/0023_drop_payments.sql`; Modify ba `migrations.go`, `cmd/migrate/main_test.go` (→ 23); Test: `cmd/migrate/drop_payments_integration_test.go`
 
-- [ ] **Step 1: Test thất bại** (áp đến version 20, chèn dữ liệu, áp tiếp):
+- [x] **Step 1: Test thất bại** (áp đến version 20, chèn dữ liệu, áp tiếp):
   - lượt `AWAITING_PAYMENT` và `EXPIRED` → `CANCELLED`, lý do "Kèo không còn thu cọc"; kèo `FULL` nay còn chỗ → `OPEN`;
   - bảng `matches.holds` và schema `payments` không còn;
   - có một dòng trong `payments.receipts`, `transfer_reports` hoặc `refunds` → migration 23 báo lỗi và schema `payments` còn nguyên.
-- [ ] **Step 2: Migration 21:** đổi dữ liệu như trên; `DROP TABLE matches.holds`; bỏ các cột `deposit_minor`, `payment_recipient`, `payment_instructions`, `payment_instruction_version` của `matches.matches` và `refund_outcome` của `cancellation_audit`; tạo lại `participations_status_check`, `one_active_participation_per_match`, `active_player_schedule` không có hai trạng thái đã bỏ. **Migration 22:** `subject_type` không còn `PAYMENT`.
-- [ ] **Step 3: Migration 23:**
+- [x] **Step 2: Migration 21:** đổi dữ liệu như trên; `DROP TABLE matches.holds`; bỏ các cột `deposit_minor`, `payment_recipient`, `payment_instructions`, `payment_instruction_version` của `matches.matches` và `refund_outcome` của `cancellation_audit`; tạo lại `participations_status_check`, `one_active_participation_per_match`, `active_player_schedule` không có hai trạng thái đã bỏ. **Migration 22:** `subject_type` không còn `PAYMENT`.
+- [x] **Step 3: Migration 23:**
 
 ```sql
 DO $$
@@ -178,11 +180,11 @@ END $$;
 DROP SCHEMA payments CASCADE;
 ```
 
-- [ ] **Step 4:** `go test -tags=integration ./cmd/migrate -count=1` → PASS. Sao lưu database local rồi chạy `go run ./cmd/migrate`; kiểm còn 1 tài khoản và 62 sân `PUBLISHED`. API bản cũ đang chạy trên database này sẽ lỗi sau bước này: hỏi chủ dự án trước khi chạy, rồi khởi động lại API bản mới.
-- [ ] **Step 5: Commit** `feat(backend): drop the payment tables, refusing when money records exist`
+- [ ] **Step 4** (test đã đạt; phần chạy trên database local chờ chủ dự án đồng ý)**:** `go test -tags=integration ./cmd/migrate -count=1` → PASS. Sao lưu database local rồi chạy `go run ./cmd/migrate`; kiểm còn 1 tài khoản và 62 sân `PUBLISHED`. API bản cũ đang chạy trên database này sẽ lỗi sau bước này: hỏi chủ dự án trước khi chạy, rồi khởi động lại API bản mới.
+- [x] **Step 5: Commit** `feat(backend): drop the payment tables, refusing when money records exist`
 
 ### Task 9: Tài liệu, kiểm tra và mở PR 3
 
-- [ ] Cập nhật `src/backend/README.md`, `internal/modules/README.md`, `README.md`, `docs/OPERATIONS_RUNBOOK.md` (thứ tự triển khai: chờ outbox xử lý hết `matches.payment-required` và `payments.*`, sao lưu, migrate, khởi động API), `PRODUCT.md` (số operation của API), Serena `services/`/`backlog/`.
-- [ ] Tìm còn sót: `rg -i "payment|refund|deposit|AWAITING_PAYMENT|\bhold" src/backend src/web/lib src/web/app src/web/components docs/api`. Mỗi kết quả còn lại phải là migration cũ, package `payments` rút gọn hoặc test của Task 8.
-- [ ] Chạy lại toàn bộ kiểm tra của Task 5; review code trước khi mở PR.
+- [x] Cập nhật `src/backend/README.md`, `internal/modules/README.md`, `README.md`, `docs/OPERATIONS_RUNBOOK.md` (thứ tự triển khai: chờ outbox xử lý hết `matches.payment-required` và `payments.*`, sao lưu, migrate, khởi động API), `PRODUCT.md` (số operation của API), Serena `services/`/`backlog/`.
+- [x] Tìm còn sót: `rg -i "payment|refund|deposit|AWAITING_PAYMENT|\bhold" src/backend src/web/lib src/web/app src/web/components docs/api`. Mỗi kết quả còn lại phải là migration cũ, package `payments` rút gọn hoặc test của Task 8.
+- [x] Chạy lại toàn bộ kiểm tra của Task 5; review code trước khi mở PR.

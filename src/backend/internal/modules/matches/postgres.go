@@ -17,14 +17,14 @@ type PostgresRepository struct{ pool *pgxpool.Pool }
 
 func NewPostgresRepository(p *pgxpool.Pool) *PostgresRepository { return &PostgresRepository{p} }
 
-const insertMatch = `INSERT INTO matches.matches(id,host_id,title,description,venue_id,venue_name,venue_address,venue_area,venue_time_zone,court,start_at,end_at,format,style,rules,min_level,max_level,capacity,fee_minor,currency,join_mode,host_plays,court_attested,court_attested_at,status,created_at,updated_at,deposit_minor,payment_recipient,payment_instructions,payment_instruction_version,cancellation_policy_version,host_contact) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)`
+const insertMatch = `INSERT INTO matches.matches(id,host_id,title,description,venue_id,venue_name,venue_address,venue_area,venue_time_zone,court,start_at,end_at,format,style,rules,min_level,max_level,capacity,fee_minor,currency,join_mode,host_plays,court_attested,court_attested_at,status,created_at,updated_at,cancellation_policy_version,host_contact) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)`
 
 func (r *PostgresRepository) Create(c context.Context, m Match, hostContact string) (Match, error) {
-	_, e := r.pool.Exec(c, insertMatch, m.ID, m.HostID, m.Title, m.Description, m.Venue.ID, m.Venue.Name, m.Venue.Address, m.Venue.Area, m.Venue.TimeZone, m.Venue.Court, m.StartAt, m.EndAt, m.Format, m.Style, m.Rules, m.MinLevel, m.MaxLevel, m.Capacity, m.FeeMinor, m.Currency, m.JoinMode, m.HostPlays, m.CourtAttested, m.CourtAttestedAt, m.Status, m.CreatedAt, m.UpdatedAt, m.DepositMinor, m.PaymentRecipient, m.PaymentInstructions, m.PaymentInstructionVersion, m.CancellationPolicyVersion, hostContact)
+	_, e := r.pool.Exec(c, insertMatch, m.ID, m.HostID, m.Title, m.Description, m.Venue.ID, m.Venue.Name, m.Venue.Address, m.Venue.Area, m.Venue.TimeZone, m.Venue.Court, m.StartAt, m.EndAt, m.Format, m.Style, m.Rules, m.MinLevel, m.MaxLevel, m.Capacity, m.FeeMinor, m.Currency, m.JoinMode, m.HostPlays, m.CourtAttested, m.CourtAttestedAt, m.Status, m.CreatedAt, m.UpdatedAt, m.CancellationPolicyVersion, hostContact)
 	return m, e
 }
 func (r *PostgresRepository) UpdateDraft(c context.Context, m Match, hostContact *string) (Match, error) {
-	tag, e := r.pool.Exec(c, `UPDATE matches.matches SET title=$3,description=$4,venue_id=$5,venue_name=$6,venue_address=$7,venue_area=$8,venue_time_zone=$9,court=$10,start_at=$11,end_at=$12,format=$13,style=$14,rules=$15,min_level=$16,max_level=$17,capacity=$18,fee_minor=$19,currency=$20,join_mode=$21,host_plays=$22,court_attested=$23,court_attested_at=$24,updated_at=$25,deposit_minor=$26,payment_recipient=$27,payment_instructions=$28,payment_instruction_version=$29,cancellation_policy_version=$30,host_contact=coalesce($31,host_contact) WHERE id=$1 AND host_id=$2 AND status='DRAFT'`, m.ID, m.HostID, m.Title, m.Description, m.Venue.ID, m.Venue.Name, m.Venue.Address, m.Venue.Area, m.Venue.TimeZone, m.Venue.Court, m.StartAt, m.EndAt, m.Format, m.Style, m.Rules, m.MinLevel, m.MaxLevel, m.Capacity, m.FeeMinor, m.Currency, m.JoinMode, m.HostPlays, m.CourtAttested, m.CourtAttestedAt, m.UpdatedAt, m.DepositMinor, m.PaymentRecipient, m.PaymentInstructions, m.PaymentInstructionVersion, m.CancellationPolicyVersion, hostContact)
+	tag, e := r.pool.Exec(c, `UPDATE matches.matches SET title=$3,description=$4,venue_id=$5,venue_name=$6,venue_address=$7,venue_area=$8,venue_time_zone=$9,court=$10,start_at=$11,end_at=$12,format=$13,style=$14,rules=$15,min_level=$16,max_level=$17,capacity=$18,fee_minor=$19,currency=$20,join_mode=$21,host_plays=$22,court_attested=$23,court_attested_at=$24,updated_at=$25,cancellation_policy_version=$26,host_contact=coalesce($27,host_contact) WHERE id=$1 AND host_id=$2 AND status='DRAFT'`, m.ID, m.HostID, m.Title, m.Description, m.Venue.ID, m.Venue.Name, m.Venue.Address, m.Venue.Area, m.Venue.TimeZone, m.Venue.Court, m.StartAt, m.EndAt, m.Format, m.Style, m.Rules, m.MinLevel, m.MaxLevel, m.Capacity, m.FeeMinor, m.Currency, m.JoinMode, m.HostPlays, m.CourtAttested, m.CourtAttestedAt, m.UpdatedAt, m.CancellationPolicyVersion, hostContact)
 	if e != nil {
 		return Match{}, e
 	}
@@ -60,11 +60,11 @@ func (r *PostgresRepository) Publish(c context.Context, host, mid string, now ti
 	m.Status = StatusOpen
 	m.UpdatedAt = now
 	if m.HostPlays {
-		if e = r.reserve(c, tx, host, m, now, ""); e != nil {
+		if e = r.reserve(c, tx, host, m); e != nil {
 			return Match{}, e
 		}
 		pid, _ := id.New()
-		_, e = tx.Exec(c, `INSERT INTO matches.participations(id,match_id,player_id,status,start_at,end_at,created_at,updated_at) VALUES($1,$2,$3,'JOINED',$4,$5,$6,$6)`, pid, m.ID, host, m.StartAt, m.EndAt, now)
+		_, e = tx.Exec(c, `INSERT INTO matches.participations(id,match_id,player_id,status,start_at,end_at,created_at,updated_at,joined_at) VALUES($1,$2,$3,'JOINED',$4,$5,$6,$6,$6)`, pid, m.ID, host, m.StartAt, m.EndAt, now)
 		if e != nil {
 			return Match{}, e
 		}
@@ -99,9 +99,6 @@ func (r *PostgresRepository) Participation(c context.Context, pid string) (Parti
 	e := scanPart(r.pool.QueryRow(c, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE id=$1`, pid), &p)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return Participation{}, ErrNotFound
-	}
-	if e == nil {
-		_ = r.loadHold(c, r.pool, &p)
 	}
 	return p, e
 }
@@ -201,7 +198,7 @@ func (r *PostgresRepository) Join(c context.Context, player, mid, key string, no
 		return Participation{}, ErrFull
 	}
 	var existing Participation
-	e = scanPart(tx.QueryRow(c, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE match_id=$1 AND player_id=$2 AND status IN('REQUESTED','AWAITING_PAYMENT','JOINED')`, mid, player), &existing)
+	e = scanPart(tx.QueryRow(c, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE match_id=$1 AND player_id=$2 AND status IN('REQUESTED','JOINED','CHECKED_IN')`, mid, player), &existing)
 	if e == nil {
 		return Participation{}, ErrAlreadyParticipating
 	}
@@ -213,41 +210,23 @@ func (r *PostgresRepository) Join(c context.Context, player, mid, key string, no
 	}
 	status := ParticipationRequested
 	if m.JoinMode == JoinInstant {
-		if m.DepositMinor > 0 {
-			status = ParticipationAwaitingPayment
-		} else {
-			status = ParticipationJoined
-		}
-		if e = r.reserve(c, tx, player, m, now, ""); e != nil {
+		status = ParticipationJoined
+		if e = r.reserve(c, tx, player, m); e != nil {
 			return Participation{}, e
 		}
 	}
 	pid, _ := id.New()
 	p := Participation{ID: pid, MatchID: mid, PlayerID: player, Status: status, CreatedAt: now, UpdatedAt: now}
-	_, e = tx.Exec(c, `INSERT INTO matches.participations(id,match_id,player_id,status,start_at,end_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7)`, pid, mid, player, status, m.StartAt, m.EndAt, now)
+	_, e = tx.Exec(c, `INSERT INTO matches.participations(id,match_id,player_id,status,start_at,end_at,created_at,updated_at,joined_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7,CASE WHEN $4='JOINED' THEN $7::timestamptz END)`, pid, mid, player, status, m.StartAt, m.EndAt, now)
 	if e != nil {
 		return Participation{}, mapConflict(e)
 	}
-	if status == ParticipationAwaitingPayment {
-		hold, err := r.createHold(c, tx, p, m, now)
-		if err != nil {
-			return Participation{}, err
-		}
-		p.Hold = &hold
-	}
-	if status == ParticipationJoined || status == ParticipationAwaitingPayment {
-		if e = r.refresh(c, tx, mid, m.Capacity, now); e != nil {
+	if status == ParticipationJoined {
+		if e = r.refresh(c, tx, mid, m.Capacity); e != nil {
 			return Participation{}, e
 		}
-		if m.FeeMinor > 0 {
-			if e = enqueuePaymentRequired(c, tx, p, m, now); e != nil {
-				return Participation{}, e
-			}
-		}
-		if status == ParticipationJoined {
-			if e = enqueueJoined(c, tx, p, m, now); e != nil {
-				return Participation{}, e
-			}
+		if e = enqueueJoined(c, tx, p, m, now); e != nil {
+			return Participation{}, e
 		}
 	}
 	if status == ParticipationRequested {
@@ -305,52 +284,32 @@ func (r *PostgresRepository) Decide(c context.Context, host, mid, pid, key strin
 		if p.Status != ParticipationRequested {
 			return Participation{}, ErrInvalid
 		}
-		if e = r.reserve(c, tx, p.PlayerID, m, now, ""); e != nil {
+		if e = r.reserve(c, tx, p.PlayerID, m); e != nil {
 			return Participation{}, e
-		}
-		if m.DepositMinor > 0 {
-			target = ParticipationAwaitingPayment
 		}
 	} else if target == ParticipationRejected && p.Status != ParticipationRequested {
 		return Participation{}, ErrInvalid
-	} else if target == ParticipationRemoved && p.Status != ParticipationJoined && p.Status != ParticipationAwaitingPayment {
+	} else if target == ParticipationRemoved && p.Status != ParticipationJoined {
 		return Participation{}, ErrInvalid
 	}
 	p.Status = target
 	p.DecisionReason = reason
 	p.UpdatedAt = now
-	_, e = tx.Exec(c, `UPDATE matches.participations SET status=$2,decision_reason=$3,updated_at=$4 WHERE id=$1`, pid, target, reason, now)
+	_, e = tx.Exec(c, `UPDATE matches.participations SET status=$2,decision_reason=$3,updated_at=$4,joined_at=CASE WHEN $2='JOINED' THEN $4::timestamptz ELSE joined_at END WHERE id=$1`, pid, target, reason, now)
 	if e != nil {
 		return Participation{}, e
 	}
-	if target == ParticipationAwaitingPayment {
-		hold, err := r.createHold(c, tx, p, m, now)
-		if err != nil {
-			return Participation{}, err
-		}
-		p.Hold = &hold
-	}
-	if target == ParticipationJoined || target == ParticipationAwaitingPayment {
-		if m.FeeMinor > 0 {
-			if e = enqueuePaymentRequired(c, tx, p, m, now); e != nil {
-				return Participation{}, e
-			}
-		}
-		if target == ParticipationJoined {
-			if e = enqueueJoined(c, tx, p, m, now); e != nil {
-				return Participation{}, e
-			}
+	if target == ParticipationJoined {
+		if e = enqueueJoined(c, tx, p, m, now); e != nil {
+			return Participation{}, e
 		}
 	}
 	if target == ParticipationRemoved {
-		if _, e = tx.Exec(c, `UPDATE matches.holds SET status='RELEASED',released_at=$2,release_reason='HOST_REMOVAL',updated_at=$2 WHERE participation_id=$1 AND status='HELD'`, pid, now); e != nil {
-			return Participation{}, e
-		}
-		if e = enqueueCancellation(c, tx, m, p, host, "HOST_REMOVAL", reason, "FULL", now); e != nil {
+		if e = enqueueCancellation(c, tx, m, p, host, "HOST_REMOVAL", reason, now); e != nil {
 			return Participation{}, e
 		}
 	}
-	if e = r.refresh(c, tx, mid, m.Capacity, now); e != nil {
+	if e = r.refresh(c, tx, mid, m.Capacity); e != nil {
 		return Participation{}, e
 	}
 	_, e = tx.Exec(c, `INSERT INTO matches.idempotency(actor_id,action,idempotency_key,fingerprint,participation_id,created_at) VALUES($1,$2,$3,$4,$5,$6)`, host, action, key, fingerprint, pid, now)
@@ -363,37 +322,12 @@ func (r *PostgresRepository) Decide(c context.Context, host, mid, pid, key strin
 	return p, nil
 }
 
-func (r *PostgresRepository) createHold(ctx context.Context, tx pgx.Tx, p Participation, m Match, now time.Time) (Hold, error) {
-	expiresAt := now.Add(30 * time.Minute)
-	if expiresAt.After(m.StartAt) {
-		expiresAt = m.StartAt
-	}
-	holdID, err := id.New()
-	if err != nil {
-		return Hold{}, err
-	}
-	hold := Hold{ID: holdID, ParticipationID: p.ID, Status: HoldHeld, ExpiresAt: expiresAt}
-	_, err = tx.Exec(ctx, `INSERT INTO matches.holds(id,participation_id,match_id,player_id,status,expires_at,created_at,updated_at) VALUES($1,$2,$3,$4,'HELD',$5,$6,$6)`, hold.ID, p.ID, p.MatchID, p.PlayerID, expiresAt, now)
-	return hold, err
-}
-
-func enqueuePaymentRequired(ctx context.Context, tx pgx.Tx, p Participation, m Match, now time.Time) error {
-	eventID := "payment-required:" + p.ID
-	holdExpires := m.StartAt
-	if p.Hold != nil {
-		holdExpires = p.Hold.ExpiresAt
-	}
-	event := PaymentRequiredEvent{EventID: eventID, ParticipationID: p.ID, MatchID: m.ID, PayerID: p.PlayerID, PayeeID: m.HostID, FeeMinor: m.FeeMinor, DepositMinor: m.DepositMinor, Currency: m.Currency, PaymentRecipient: m.PaymentRecipient, PaymentInstructions: m.PaymentInstructions, PolicyVersion: m.CancellationPolicyVersion, InstructionVersion: m.PaymentInstructionVersion, HoldExpiresAt: holdExpires, MatchStartAt: m.StartAt, OccurredAt: now}
-	_, err := outbox.Enqueue(ctx, tx, "matches.payment-required", eventID, event, now)
-	return err
-}
-
-func enqueueCancellation(ctx context.Context, tx pgx.Tx, m Match, p Participation, actor, cause, reason, refund string, now time.Time) error {
+func enqueueCancellation(ctx context.Context, tx pgx.Tx, m Match, p Participation, actor, cause, reason string, now time.Time) error {
 	eventID, err := id.New()
 	if err != nil {
 		return err
 	}
-	event := CancellationEvent{EventID: eventID, MatchID: m.ID, ParticipationID: p.ID, PlayerID: p.PlayerID, HostID: m.HostID, Cause: cause, Reason: reason, RefundOutcome: refund, PolicyVersion: m.CancellationPolicyVersion, OccurredAt: now}
+	event := CancellationEvent{EventID: eventID, MatchID: m.ID, ParticipationID: p.ID, PlayerID: p.PlayerID, HostID: m.HostID, Cause: cause, Reason: reason, PolicyVersion: m.CancellationPolicyVersion, OccurredAt: now}
 	if _, err = outbox.Enqueue(ctx, tx, "matches.cancelled", "matches-cancelled:"+eventID, event, now); err != nil {
 		return err
 	}
@@ -401,7 +335,7 @@ func enqueueCancellation(ctx context.Context, tx pgx.Tx, m Match, p Participatio
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO matches.cancellation_audit(id,match_id,participation_id,actor_id,cause,reason,refund_outcome,policy_version,occurred_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, auditID, m.ID, p.ID, actor, cause, reason, refund, m.CancellationPolicyVersion, now)
+	_, err = tx.Exec(ctx, `INSERT INTO matches.cancellation_audit(id,match_id,participation_id,actor_id,cause,reason,policy_version,occurred_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, auditID, m.ID, p.ID, actor, cause, reason, m.CancellationPolicyVersion, now)
 	return err
 }
 
@@ -415,243 +349,6 @@ func enqueueRequested(ctx context.Context, tx pgx.Tx, p Participation, m Match, 
 	eventID := "matches-requested:" + p.ID
 	_, err := outbox.Enqueue(ctx, tx, "matches.requested", eventID, map[string]any{"eventId": eventID, "recipientId": m.HostID, "matchId": m.ID, "participationId": p.ID, "occurredAt": now}, now)
 	return err
-}
-
-func (r *PostgresRepository) loadHold(ctx context.Context, q rowQuerier, p *Participation) error {
-	var hold Hold
-	err := q.QueryRow(ctx, `SELECT id,participation_id,status,expires_at,transfer_reported_at FROM matches.holds WHERE participation_id=$1`, p.ID).Scan(&hold.ID, &hold.ParticipationID, &hold.Status, &hold.ExpiresAt, &hold.TransferReportedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err == nil {
-		p.Hold = &hold
-	}
-	return err
-}
-
-// missingHoldError tells an unknown participation (ErrNotFound) apart from one
-// that exists without a hold (ErrNoHold), after the hold join found no row.
-func missingHoldError(ctx context.Context, q rowQuerier, player, participationID string) error {
-	var owner string
-	err := q.QueryRow(ctx, `SELECT player_id FROM matches.participations WHERE id=$1`, participationID).Scan(&owner)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return ErrNotFound
-	case err != nil:
-		return err
-	case owner != player:
-		return ErrForbidden
-	default:
-		return ErrNoHold
-	}
-}
-
-func (r *PostgresRepository) ExtendHold(ctx context.Context, player, participationID string, now time.Time) (Participation, error) {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return Participation{}, err
-	}
-	defer tx.Rollback(context.Background())
-	var p Participation
-	var hold Hold
-	var m Match
-	err = tx.QueryRow(ctx, `SELECT p.id,p.match_id,p.player_id,p.status,p.decision_reason,p.created_at,p.updated_at,h.id,h.participation_id,h.status,h.expires_at,h.transfer_reported_at,m.start_at,m.end_at,m.capacity,m.status FROM matches.participations p JOIN matches.holds h ON h.participation_id=p.id JOIN matches.matches m ON m.id=p.match_id WHERE p.id=$1 FOR UPDATE OF m,p,h`, participationID).Scan(&p.ID, &p.MatchID, &p.PlayerID, &p.Status, &p.DecisionReason, &p.CreatedAt, &p.UpdatedAt, &hold.ID, &hold.ParticipationID, &hold.Status, &hold.ExpiresAt, &hold.TransferReportedAt, &m.StartAt, &m.EndAt, &m.Capacity, &m.Status)
-	m.ID = p.MatchID
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Participation{}, missingHoldError(ctx, tx, player, participationID)
-	}
-	if err != nil {
-		return Participation{}, err
-	}
-	if p.PlayerID != player {
-		return Participation{}, ErrForbidden
-	}
-	revivableExpiryRace := p.Status == ParticipationExpired && hold.Status == HoldExpired && hold.ExpiresAt.After(now) && (m.Status == StatusOpen || m.Status == StatusFull)
-	if revivableExpiryRace {
-		if reserveErr := r.reserve(ctx, tx, p.PlayerID, m, now, p.ID); reserveErr != nil {
-			return Participation{}, ErrHoldExpired
-		}
-		p.Status, hold.Status = ParticipationAwaitingPayment, HoldHeld
-		if _, err = tx.Exec(ctx, `UPDATE matches.participations SET status='AWAITING_PAYMENT',updated_at=$2 WHERE id=$1`, p.ID, now); err != nil {
-			return Participation{}, err
-		}
-		if _, err = tx.Exec(ctx, `UPDATE matches.holds SET status='HELD',released_at=NULL,release_reason='',updated_at=$2 WHERE id=$1`, hold.ID, now); err != nil {
-			return Participation{}, err
-		}
-	}
-	if p.Status != ParticipationAwaitingPayment || hold.Status != HoldHeld || !hold.ExpiresAt.After(now) {
-		if p.Status == ParticipationAwaitingPayment && hold.Status == HoldHeld {
-			if _, err = tx.Exec(ctx, `UPDATE matches.holds SET status='EXPIRED',released_at=$2,release_reason='REPORT_DEADLINE',updated_at=$2 WHERE id=$1`, hold.ID, now); err != nil {
-				return Participation{}, err
-			}
-			if _, err = tx.Exec(ctx, `UPDATE matches.participations SET status='EXPIRED',updated_at=$2 WHERE id=$1`, p.ID, now); err != nil {
-				return Participation{}, err
-			}
-			if err = r.refresh(ctx, tx, m.ID, m.Capacity, now); err != nil {
-				return Participation{}, err
-			}
-			if err = tx.Commit(ctx); err != nil {
-				return Participation{}, err
-			}
-		}
-		return Participation{}, ErrHoldExpired
-	}
-	firstReportedAt := now
-	if hold.TransferReportedAt != nil {
-		firstReportedAt = hold.TransferReportedAt.UTC()
-	}
-	extended := firstReportedAt.Add(2 * time.Hour)
-	if extended.After(m.StartAt) {
-		extended = m.StartAt
-	}
-	_, err = tx.Exec(ctx, `UPDATE matches.holds SET expires_at=$2,transfer_reported_at=COALESCE(transfer_reported_at,$3),updated_at=$3 WHERE id=$1`, hold.ID, extended, now)
-	if err != nil {
-		return Participation{}, err
-	}
-	hold.ExpiresAt = extended
-	if hold.TransferReportedAt == nil {
-		reported := now
-		hold.TransferReportedAt = &reported
-	}
-	p.Hold = &hold
-	if err = r.refresh(ctx, tx, m.ID, m.Capacity, now); err != nil {
-		return Participation{}, err
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return Participation{}, err
-	}
-	return p, nil
-}
-
-func (r *PostgresRepository) ConfirmPayment(ctx context.Context, host, participationID string, now time.Time) (Participation, error) {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return Participation{}, err
-	}
-	defer tx.Rollback(context.Background())
-	var p Participation
-	err = tx.QueryRow(ctx, `SELECT match_id FROM matches.participations WHERE id=$1`, participationID).Scan(&p.MatchID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Participation{}, ErrNotFound
-	}
-	if err != nil {
-		return Participation{}, err
-	}
-	m, err := r.get(ctx, tx, p.MatchID, false, true)
-	if err != nil {
-		return Participation{}, err
-	}
-	if !m.StartAt.After(now) {
-		return Participation{}, ErrNotOpen
-	}
-	if m.HostID != host {
-		return Participation{}, ErrForbidden
-	}
-	err = scanPart(tx.QueryRow(ctx, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE id=$1 FOR UPDATE`, participationID), &p)
-	if err != nil {
-		return Participation{}, err
-	}
-	if p.Status == ParticipationJoined {
-		if err = tx.Commit(ctx); err != nil {
-			return Participation{}, err
-		}
-		return p, nil
-	}
-	var hold Hold
-	err = tx.QueryRow(ctx, `SELECT id,participation_id,status,expires_at,transfer_reported_at FROM matches.holds WHERE participation_id=$1 FOR UPDATE`, p.ID).Scan(&hold.ID, &hold.ParticipationID, &hold.Status, &hold.ExpiresAt, &hold.TransferReportedAt)
-	if err != nil {
-		return Participation{}, ErrHoldExpired
-	}
-	revivableExpiryRace := p.Status == ParticipationExpired && hold.Status == HoldExpired && hold.ExpiresAt.After(now)
-	valid := (p.Status == ParticipationAwaitingPayment && hold.Status == HoldHeld && hold.ExpiresAt.After(now)) || revivableExpiryRace
-	if !valid || !m.StartAt.After(now) || (m.Status != StatusOpen && m.Status != StatusFull) {
-		if p.Status == ParticipationAwaitingPayment && hold.Status == HoldHeld {
-			if _, err = tx.Exec(ctx, `UPDATE matches.holds SET status='EXPIRED',released_at=$2,release_reason='CONFIRMATION_DEADLINE',updated_at=$2 WHERE id=$1`, hold.ID, now); err != nil {
-				return Participation{}, err
-			}
-			if _, err = tx.Exec(ctx, `UPDATE matches.participations SET status='EXPIRED',updated_at=$2 WHERE id=$1`, p.ID, now); err != nil {
-				return Participation{}, err
-			}
-			if err = r.refresh(ctx, tx, m.ID, m.Capacity, now); err != nil {
-				return Participation{}, err
-			}
-			if err = tx.Commit(ctx); err != nil {
-				return Participation{}, err
-			}
-		}
-		return Participation{}, ErrHoldExpired
-	}
-	if err = r.reserve(ctx, tx, p.PlayerID, m, now, p.ID); err != nil {
-		return Participation{}, err
-	}
-	if _, err = tx.Exec(ctx, `UPDATE matches.holds SET status='CONSUMED',consumed_at=$2,updated_at=$2 WHERE id=$1`, hold.ID, now); err != nil {
-		return Participation{}, err
-	}
-	p.Status = ParticipationJoined
-	p.UpdatedAt = now
-	if _, err = tx.Exec(ctx, `UPDATE matches.participations SET status='JOINED',updated_at=$2 WHERE id=$1`, p.ID, now); err != nil {
-		return Participation{}, err
-	}
-	if err = r.refresh(ctx, tx, m.ID, m.Capacity, now); err != nil {
-		return Participation{}, err
-	}
-	if err = enqueueJoined(ctx, tx, p, m, now); err != nil {
-		return Participation{}, err
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return Participation{}, err
-	}
-	return p, nil
-}
-
-func (r *PostgresRepository) ExpireDueHolds(ctx context.Context, now time.Time, limit int) (int, error) {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback(context.Background())
-	rows, err := tx.Query(ctx, `SELECT h.id,h.participation_id,h.match_id FROM matches.holds h WHERE h.status='HELD' AND h.expires_at<=$1 ORDER BY h.expires_at FOR UPDATE SKIP LOCKED LIMIT $2`, now, limit)
-	if err != nil {
-		return 0, err
-	}
-	type due struct{ holdID, participationID, matchID string }
-	var items []due
-	for rows.Next() {
-		var item due
-		if err = rows.Scan(&item.holdID, &item.participationID, &item.matchID); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		items = append(items, item)
-	}
-	if err = rows.Err(); err != nil {
-		rows.Close()
-		return 0, err
-	}
-	rows.Close()
-	affected := make(map[string]struct{})
-	for _, item := range items {
-		if _, err = tx.Exec(ctx, `UPDATE matches.holds SET status='EXPIRED',released_at=$2,release_reason='DEADLINE',updated_at=$2 WHERE id=$1`, item.holdID, now); err != nil {
-			return 0, err
-		}
-		if _, err = tx.Exec(ctx, `UPDATE matches.participations SET status='EXPIRED',updated_at=$2 WHERE id=$1 AND status='AWAITING_PAYMENT'`, item.participationID, now); err != nil {
-			return 0, err
-		}
-		affected[item.matchID] = struct{}{}
-	}
-	for matchID := range affected {
-		var capacity int
-		if err = tx.QueryRow(ctx, `SELECT capacity FROM matches.matches WHERE id=$1 FOR UPDATE`, matchID).Scan(&capacity); err != nil {
-			return 0, err
-		}
-		if err = r.refresh(ctx, tx, matchID, capacity, now); err != nil {
-			return 0, err
-		}
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return 0, err
-	}
-	return len(items), nil
 }
 
 func (r *PostgresRepository) CancelParticipation(ctx context.Context, player, participationID, key, reason string, now time.Time) (Participation, error) {
@@ -699,7 +396,7 @@ func (r *PostgresRepository) CancelParticipation(ctx context.Context, player, pa
 	if p.PlayerID != player {
 		return Participation{}, ErrForbidden
 	}
-	if p.Status != ParticipationRequested && p.Status != ParticipationAwaitingPayment && p.Status != ParticipationJoined {
+	if p.Status != ParticipationRequested && p.Status != ParticipationJoined {
 		return Participation{}, ErrInvalid
 	}
 	previous := p.Status
@@ -709,15 +406,8 @@ func (r *PostgresRepository) CancelParticipation(ctx context.Context, player, pa
 	if _, err = tx.Exec(ctx, `UPDATE matches.participations SET status='CANCELLED',decision_reason=$2,updated_at=$3 WHERE id=$1`, p.ID, reason, now); err != nil {
 		return Participation{}, err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE matches.holds SET status='RELEASED',released_at=$2,release_reason='PLAYER_WITHDRAWAL',updated_at=$2 WHERE participation_id=$1 AND status='HELD'`, p.ID, now); err != nil {
-		return Participation{}, err
-	}
-	refund := "NONE"
-	if (previous == ParticipationJoined || previous == ParticipationAwaitingPayment) && !now.After(m.StartAt.Add(-6*time.Hour)) {
-		refund = "FULL"
-	}
-	if previous == ParticipationJoined || previous == ParticipationAwaitingPayment {
-		if err = enqueueCancellation(ctx, tx, m, p, player, "PLAYER_WITHDRAWAL", reason, refund, now); err != nil {
+	if previous == ParticipationJoined {
+		if err = enqueueCancellation(ctx, tx, m, p, player, "PLAYER_WITHDRAWAL", reason, now); err != nil {
 			return Participation{}, err
 		}
 	}
@@ -729,7 +419,7 @@ func (r *PostgresRepository) CancelParticipation(ctx context.Context, player, pa
 			return Participation{}, err
 		}
 	}
-	if err = r.refresh(ctx, tx, m.ID, m.Capacity, now); err != nil {
+	if err = r.refresh(ctx, tx, m.ID, m.Capacity); err != nil {
 		return Participation{}, err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO matches.command_results(actor_id,action,idempotency_key,fingerprint,resource_type,resource_id,created_at) VALUES($1,$2,$3,$4,'participation',$5,$6)`, player, action, key, participationID, participationID, now)
@@ -777,7 +467,7 @@ func (r *PostgresRepository) CancelMatch(ctx context.Context, host, matchID, key
 	if m.Status != StatusDraft && !m.StartAt.After(now) {
 		return Match{}, ErrNotOpen
 	}
-	rows, err := tx.Query(ctx, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE match_id=$1 AND status IN('REQUESTED','AWAITING_PAYMENT','JOINED') FOR UPDATE`, matchID)
+	rows, err := tx.Query(ctx, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE match_id=$1 AND status IN('REQUESTED','JOINED','CHECKED_IN') FOR UPDATE`, matchID)
 	if err != nil {
 		return Match{}, err
 	}
@@ -795,19 +485,12 @@ func (r *PostgresRepository) CancelMatch(ctx context.Context, host, matchID, key
 		return Match{}, err
 	}
 	rows.Close()
-	if _, err = tx.Exec(ctx, `UPDATE matches.participations SET status='CANCELLED',decision_reason=$2,updated_at=$3 WHERE match_id=$1 AND status IN('REQUESTED','AWAITING_PAYMENT','JOINED')`, matchID, reason, now); err != nil {
-		return Match{}, err
-	}
-	if _, err = tx.Exec(ctx, `UPDATE matches.holds SET status='RELEASED',released_at=$2,release_reason='HOST_MATCH_CANCELLATION',updated_at=$2 WHERE match_id=$1 AND status='HELD'`, matchID, now); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE matches.participations SET status='CANCELLED',decision_reason=$2,updated_at=$3 WHERE match_id=$1 AND status IN('REQUESTED','JOINED','CHECKED_IN')`, matchID, reason, now); err != nil {
 		return Match{}, err
 	}
 	for _, p := range participants {
-		// A pending request ends with the match too: its player is told, and has nothing to get back.
-		refund := "FULL"
-		if p.Status == ParticipationRequested {
-			refund = "NONE"
-		}
-		if err = enqueueCancellation(ctx, tx, m, p, host, "HOST_MATCH_CANCELLATION", reason, refund, now); err != nil {
+		// A pending request ends with the match too, so its player is told as well.
+		if err = enqueueCancellation(ctx, tx, m, p, host, "HOST_MATCH_CANCELLATION", reason, now); err != nil {
 			return Match{}, err
 		}
 	}
@@ -860,7 +543,7 @@ func (r *PostgresRepository) UpdatePublished(ctx context.Context, host, matchID,
 		return Match{}, ErrForbidden
 	}
 	var occupied int
-	if err = tx.QueryRow(ctx, `SELECT count(*) FROM matches.participations p LEFT JOIN matches.holds h ON h.participation_id=p.id WHERE p.match_id=$1 AND (p.status='JOINED' OR (p.status='AWAITING_PAYMENT' AND h.status='HELD' AND h.expires_at>$2))`, matchID, now).Scan(&occupied); err != nil {
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM matches.participations WHERE match_id=$1 AND `+takesPlace, matchID).Scan(&occupied); err != nil {
 		return Match{}, err
 	}
 	if capacity < occupied {
@@ -870,7 +553,7 @@ func (r *PostgresRepository) UpdatePublished(ctx context.Context, host, matchID,
 	if _, err = tx.Exec(ctx, `UPDATE matches.matches SET description=$2,capacity=$3,updated_at=$4,host_contact=coalesce($5,host_contact) WHERE id=$1`, matchID, description, capacity, now, contact); err != nil {
 		return Match{}, err
 	}
-	if err = r.refresh(ctx, tx, matchID, capacity, now); err != nil {
+	if err = r.refresh(ctx, tx, matchID, capacity); err != nil {
 		return Match{}, err
 	}
 	if capacity <= occupied {
@@ -891,18 +574,18 @@ func lockIdempotency(ctx context.Context, tx pgx.Tx, actor, action, key string) 
 	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,hashtextextended($2,hashtextextended($3,0))))`, actor, action, key)
 	return err
 }
-func (r *PostgresRepository) reserve(c context.Context, tx pgx.Tx, player string, m Match, now time.Time, excludeParticipation string) error {
+
+// takesPlace is the one rule for who occupies a seat and their own time slot.
+// Check-in opens before the start, so a checked-in player still counts.
+const takesPlace = `status IN('JOINED','CHECKED_IN')`
+
+// reserve locks the player's schedule and checks it and the seats left.
+func (r *PostgresRepository) reserve(c context.Context, tx pgx.Tx, player string, m Match) error {
 	if _, e := tx.Exec(c, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, player); e != nil {
 		return e
 	}
 	var conflict bool
-	e := tx.QueryRow(c, `SELECT EXISTS(
-        SELECT 1 FROM matches.participations p
-        LEFT JOIN matches.holds h ON h.participation_id=p.id
-        WHERE p.player_id=$1 AND p.id IS DISTINCT FROM NULLIF($4,'')::uuid
-          AND p.start_at < $3 AND p.end_at > $2
-          AND (p.status='JOINED' OR (p.status='AWAITING_PAYMENT' AND h.status='HELD' AND h.expires_at>$5))
-    )`, player, m.StartAt, m.EndAt, excludeParticipation, now).Scan(&conflict)
+	e := tx.QueryRow(c, `SELECT EXISTS(SELECT 1 FROM matches.participations WHERE player_id=$1 AND start_at < $3 AND end_at > $2 AND `+takesPlace+`)`, player, m.StartAt, m.EndAt).Scan(&conflict)
 	if e != nil {
 		return e
 	}
@@ -910,7 +593,7 @@ func (r *PostgresRepository) reserve(c context.Context, tx pgx.Tx, player string
 		return ErrScheduleConflict
 	}
 	var occupied int
-	if e = tx.QueryRow(c, `SELECT count(*) FROM matches.participations p LEFT JOIN matches.holds h ON h.participation_id=p.id WHERE p.match_id=$1 AND p.id IS DISTINCT FROM NULLIF($2,'')::uuid AND (p.status='JOINED' OR (p.status='AWAITING_PAYMENT' AND h.status='HELD' AND h.expires_at>$3))`, m.ID, excludeParticipation, now).Scan(&occupied); e != nil {
+	if e = tx.QueryRow(c, `SELECT count(*) FROM matches.participations WHERE match_id=$1 AND `+takesPlace, m.ID).Scan(&occupied); e != nil {
 		return e
 	}
 	if occupied >= m.Capacity {
@@ -918,9 +601,9 @@ func (r *PostgresRepository) reserve(c context.Context, tx pgx.Tx, player string
 	}
 	return nil
 }
-func (r *PostgresRepository) refresh(c context.Context, tx pgx.Tx, mid string, cap int, now time.Time) error {
+func (r *PostgresRepository) refresh(c context.Context, tx pgx.Tx, mid string, cap int) error {
 	var n int
-	if e := tx.QueryRow(c, `SELECT count(*) FROM matches.participations p LEFT JOIN matches.holds h ON h.participation_id=p.id WHERE p.match_id=$1 AND (p.status='JOINED' OR (p.status='AWAITING_PAYMENT' AND h.status='HELD' AND h.expires_at>$2))`, mid, now).Scan(&n); e != nil {
+	if e := tx.QueryRow(c, `SELECT count(*) FROM matches.participations WHERE match_id=$1 AND `+takesPlace, mid).Scan(&n); e != nil {
 		return e
 	}
 	s := StatusOpen
@@ -935,10 +618,10 @@ type rowQuerier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
-const matchColumns = `m.id,m.host_id,m.title,m.description,m.venue_id,m.venue_name,m.venue_address,m.venue_area,m.venue_time_zone,m.court,m.start_at,m.end_at,m.format,m.style,m.rules,m.min_level,m.max_level,m.capacity,m.fee_minor,m.currency,m.join_mode,m.host_plays,m.court_attested,m.court_attested_at,m.status,m.created_at,m.updated_at,m.deposit_minor,m.payment_recipient,m.payment_instructions,m.payment_instruction_version,m.cancellation_policy_version,(SELECT count(*) FROM matches.participations p LEFT JOIN matches.holds h ON h.participation_id=p.id WHERE p.match_id=m.id AND (p.status='JOINED' OR (p.status='AWAITING_PAYMENT' AND h.status='HELD' AND h.expires_at>now())))`
+const matchColumns = `m.id,m.host_id,m.title,m.description,m.venue_id,m.venue_name,m.venue_address,m.venue_area,m.venue_time_zone,m.court,m.start_at,m.end_at,m.format,m.style,m.rules,m.min_level,m.max_level,m.capacity,m.fee_minor,m.currency,m.join_mode,m.host_plays,m.court_attested,m.court_attested_at,m.status,m.created_at,m.updated_at,m.cancellation_policy_version,(SELECT count(*) FROM matches.participations p WHERE p.match_id=m.id AND p.` + takesPlace + `)`
 
 func scanMatch(row pgx.Row, m *Match) error {
-	return row.Scan(&m.ID, &m.HostID, &m.Title, &m.Description, &m.Venue.ID, &m.Venue.Name, &m.Venue.Address, &m.Venue.Area, &m.Venue.TimeZone, &m.Venue.Court, &m.StartAt, &m.EndAt, &m.Format, &m.Style, &m.Rules, &m.MinLevel, &m.MaxLevel, &m.Capacity, &m.FeeMinor, &m.Currency, &m.JoinMode, &m.HostPlays, &m.CourtAttested, &m.CourtAttestedAt, &m.Status, &m.CreatedAt, &m.UpdatedAt, &m.DepositMinor, &m.PaymentRecipient, &m.PaymentInstructions, &m.PaymentInstructionVersion, &m.CancellationPolicyVersion, &m.Occupied)
+	return row.Scan(&m.ID, &m.HostID, &m.Title, &m.Description, &m.Venue.ID, &m.Venue.Name, &m.Venue.Address, &m.Venue.Area, &m.Venue.TimeZone, &m.Venue.Court, &m.StartAt, &m.EndAt, &m.Format, &m.Style, &m.Rules, &m.MinLevel, &m.MaxLevel, &m.Capacity, &m.FeeMinor, &m.Currency, &m.JoinMode, &m.HostPlays, &m.CourtAttested, &m.CourtAttestedAt, &m.Status, &m.CreatedAt, &m.UpdatedAt, &m.CancellationPolicyVersion, &m.Occupied)
 }
 
 func (r *PostgresRepository) get(c context.Context, q rowQuerier, mid string, public, lock bool) (Match, error) {
@@ -967,9 +650,6 @@ func (r *PostgresRepository) idempotent(c context.Context, tx pgx.Tx, a, action,
 		return Participation{}, ErrIdempotencyConflict
 	}
 	e = scanPart(tx.QueryRow(c, `SELECT p.id,p.match_id,p.player_id,p.status,p.decision_reason,p.created_at,p.updated_at FROM matches.idempotency i JOIN matches.participations p ON p.id=i.participation_id WHERE i.actor_id=$1 AND i.action=$2 AND i.idempotency_key=$3`, a, action, key), &p)
-	if e == nil {
-		e = r.loadHold(c, tx, &p)
-	}
 	return p, e
 }
 func scanPart(row pgx.Row, p *Participation) error {

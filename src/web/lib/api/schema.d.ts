@@ -702,179 +702,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/participations/{participationID}/payment-obligations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Payment obligations of a participation */
-        get: operations["paymentObligations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/participations/{participationID}/payment-ledger": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Payment ledger of a participation */
-        get: operations["paymentLedger"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/payment-obligations/{obligationID}/transfer-reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Report a bank transfer */
-        post: operations["reportTransfer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/transfer-reports/{reportID}/acknowledge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Host acknowledges a transfer */
-        post: operations["acknowledgeTransfer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/transfer-reports/{reportID}/not-found": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Host marks a transfer as not received */
-        post: operations["transferNotFound"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me/transfer-reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Transfer reports the caller is owed money for
-         * @description Transfer reports on payment obligations where the caller is the payee (the Host), so the Host can acknowledge them or mark them not found without opening each participant's ledger. Newest first by createdAt, then id. A player never sees their own outgoing reports here. An invalid status, matchId or limit answers 400 invalid_filter.
-         */
-        get: operations["listPayeeTransferReports"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me/refunds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Refunds involving the caller */
-        get: operations["listRefunds"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/refunds/{refundID}/report-sent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Host reports a refund as sent */
-        post: operations["reportRefundSent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/refunds/{refundID}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Player confirms a refund */
-        post: operations["confirmRefund"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/refunds/{refundID}/dispute": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Player disputes a refund */
-        post: operations["disputeRefund"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/me/notifications": {
         parameters: {
             query?: never;
@@ -1268,7 +1095,7 @@ export interface components {
         ErrorBody: {
             error: {
                 /** @enum {string} */
-                code: "account_unavailable" | "adult_eligibility_required" | "already_participating" | "attendance_window_closed" | "authentication_required" | "authentication_unavailable" | "capacity_below_occupied" | "conflict" | "date_of_birth_locked" | "email_already_registered" | "forbidden" | "idempotency_key_required" | "internal_error" | "invalid_access_token" | "invalid_credentials" | "invalid_filter" | "invalid_json" | "invalid_or_expired_token" | "match_full" | "match_not_open" | "method_not_allowed" | "not_found" | "payment_hold_expired" | "rate_limited" | "request_body_too_large" | "request_cancelled" | "review_not_allowed" | "review_window_closed" | "route_not_found" | "schedule_conflict" | "validation_failed";
+                code: "account_unavailable" | "adult_eligibility_required" | "already_participating" | "attendance_window_closed" | "authentication_required" | "authentication_unavailable" | "capacity_below_occupied" | "conflict" | "date_of_birth_locked" | "email_already_registered" | "forbidden" | "idempotency_key_required" | "internal_error" | "invalid_access_token" | "invalid_credentials" | "invalid_filter" | "invalid_json" | "invalid_or_expired_token" | "match_full" | "match_not_open" | "method_not_allowed" | "not_found" | "rate_limited" | "request_body_too_large" | "request_cancelled" | "review_not_allowed" | "review_window_closed" | "route_not_found" | "schedule_conflict" | "validation_failed";
                 message: string;
                 requestId?: string;
                 details?: {
@@ -1463,7 +1290,7 @@ export interface components {
         /** @enum {string} */
         JoinMode: "INSTANT" | "APPROVAL_REQUIRED";
         /** @enum {string} */
-        ParticipationStatus: "REQUESTED" | "AWAITING_PAYMENT" | "JOINED" | "CHECKED_IN" | "COMPLETED" | "NO_SHOW" | "UNKNOWN" | "REJECTED" | "REMOVED" | "CANCELLED" | "EXPIRED";
+        ParticipationStatus: "REQUESTED" | "JOINED" | "CHECKED_IN" | "COMPLETED" | "NO_SHOW" | "UNKNOWN" | "REJECTED" | "REMOVED" | "CANCELLED";
         Match: {
             /** Format: uuid */
             id: string;
@@ -1495,8 +1322,6 @@ export interface components {
             occupied: number;
             /** Format: int64 */
             feeMinor: number;
-            /** Format: int64 */
-            depositMinor: number;
             currency: string;
             joinMode: components["schemas"]["JoinMode"];
             hostPlays: boolean;
@@ -1513,22 +1338,12 @@ export interface components {
             status: components["schemas"]["MatchStatus"];
             /** Format: date-time */
             updatedAt: string;
-            /** @description Present only when the caller is this match's Host and the match has a payment recipient or instructions: on create, draft update, publish, published update, cancel and GET /matches/{matchID}. Omitted for everyone else, including guests and joined players (they read it from their payment obligations), and never present in lists (GET /matches) or recommendations. */
-            paymentInstruction?: components["schemas"]["PaymentInstruction"];
             /** @description How to reach the Host, as the Host wrote it. Present only on a single match and only for the Host, a player with a request before the start time, a player who joined, or a player who was in the match when the Host cancelled it; for players it goes away 7 days after the match ends. Omitted for everyone else and never present in lists or recommendations. */
             hostContact?: string;
         };
         MatchPage: {
             items: components["schemas"]["Match"][];
             nextCursor: string;
-        };
-        Hold: {
-            /** @enum {string} */
-            status: "HELD" | "CONSUMED" | "EXPIRED" | "RELEASED";
-            /** Format: date-time */
-            expiresAt: string;
-            /** Format: date-time */
-            transferReportedAt: string | null;
         };
         Participation: {
             /** Format: uuid */
@@ -1543,7 +1358,6 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            hold?: components["schemas"]["Hold"];
         };
         ActivityItem: {
             /** Format: uuid */
@@ -1576,10 +1390,6 @@ export interface components {
             playerId: string;
             status: components["schemas"]["ParticipationStatus"];
             decisionReason?: string;
-            /** @enum {string} */
-            holdStatus?: "HELD" | "CONSUMED" | "EXPIRED" | "RELEASED";
-            /** Format: date-time */
-            holdExpiresAt?: string;
             attendanceRevision: number;
             /** Format: date-time */
             createdAt: string;
@@ -1629,154 +1439,6 @@ export interface components {
             playerId: string;
             reviewed: boolean;
         };
-        PaymentInstruction: {
-            recipient: string;
-            instructions: string;
-            version: number;
-        };
-        Obligation: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            participationId: string;
-            /** Format: uuid */
-            matchId: string;
-            /** @enum {string} */
-            purpose: "MATCH_DEPOSIT" | "MATCH_PAYMENT";
-            /** Format: int64 */
-            amountMinor: number;
-            currency: string;
-            /** @enum {string} */
-            status: "OPEN" | "PARTIALLY_SATISFIED" | "SATISFIED" | "CANCELLED";
-            /** Format: date-time */
-            dueAt: string;
-            paymentInstruction: components["schemas"]["PaymentInstruction"];
-            policyVersion: string;
-        };
-        TransferReport: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            obligationId: string;
-            /** Format: int64 */
-            amountMinor: number;
-            /** Format: date-time */
-            claimedAt: string;
-            reference: string;
-            evidenceRef: string;
-            /** @enum {string} */
-            status: "SUBMITTED" | "ACKNOWLEDGED" | "NOT_FOUND" | "DISPUTED";
-            resolutionReason: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        /** @description A transfer report seen by the Host who is owed the money, with the facts of its obligation. */
-        PayeeTransferReport: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            obligationId: string;
-            /** Format: int64 */
-            amountMinor: number;
-            /** Format: date-time */
-            claimedAt: string;
-            reference: string;
-            evidenceRef: string;
-            /** @enum {string} */
-            status: "SUBMITTED" | "ACKNOWLEDGED" | "NOT_FOUND" | "DISPUTED";
-            resolutionReason: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: uuid */
-            participationId: string;
-            /** Format: uuid */
-            matchId: string;
-            /**
-             * Format: uuid
-             * @description Account id of the player who reported the transfer and owes the obligation.
-             */
-            payerId: string;
-            /** @enum {string} */
-            purpose: "MATCH_DEPOSIT" | "MATCH_PAYMENT";
-            /**
-             * Format: int64
-             * @description Amount owed by the obligation; amountMinor is what the player says they sent.
-             */
-            obligationAmountMinor: number;
-            currency: string;
-        };
-        PayeeTransferReportList: {
-            items: components["schemas"]["PayeeTransferReport"][];
-        };
-        Receipt: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            obligationId: string;
-            /** Format: uuid */
-            transferReportId: string;
-            /** Format: int64 */
-            amountMinor: number;
-            /** @enum {string} */
-            state: "RECORDED" | "ADJUSTED";
-            revision: number;
-            /** Format: date-time */
-            recordedAt: string;
-        };
-        Refund: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            participationId: string;
-            /** Format: uuid */
-            matchId: string;
-            /**
-             * Format: uuid
-             * @description Account id of the player who paid and is owed this refund.
-             */
-            payerId: string;
-            /**
-             * Format: uuid
-             * @description Account id of the Host who received the money and must send this refund.
-             */
-            payeeId: string;
-            /**
-             * @description The caller's side of this refund. PAYER: the caller is the player who paid and is owed the refund (confirms or disputes it once the Host reports it sent). PAYEE: the caller is the Host who received the money and must send it back (reports it as sent).
-             * @enum {string}
-             */
-            role: "PAYER" | "PAYEE";
-            /** Format: int64 */
-            amountMinor: number;
-            currency: string;
-            /** @enum {string} */
-            sourceKind: "CANCELLATION" | "LATE_MONEY" | "OVERPAYMENT" | "ADMIN_DECISION";
-            policyVersion: string;
-            /** @enum {string} */
-            status: "DUE" | "OVERDUE" | "REPORTED_SENT" | "CONFIRMED" | "DISPUTED";
-            /** Format: date-time */
-            dueAt: string;
-            /** Format: int64 */
-            sentAmountMinor: number | null;
-            /** Format: date-time */
-            sentAt: string | null;
-            sentReference: string;
-            evidenceRef: string;
-            disputeReason: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        Ledger: {
-            obligations: components["schemas"]["Obligation"][];
-            transferReports: components["schemas"]["TransferReport"][];
-            receipts: components["schemas"]["Receipt"][];
-            refunds: components["schemas"]["Refund"][];
-        };
-        ObligationList: {
-            items: components["schemas"]["Obligation"][];
-        };
-        RefundList: {
-            items: components["schemas"]["Refund"][];
-        };
         Notification: {
             /** Format: uuid */
             id: string;
@@ -1819,7 +1481,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            subjectType: "USER" | "MATCH" | "MESSAGE" | "PAYMENT" | "ATTENDANCE" | "REVIEW";
+            subjectType: "USER" | "MATCH" | "MESSAGE" | "ATTENDANCE" | "REVIEW";
             /** Format: uuid */
             subjectId: string;
             /** Format: uuid */
@@ -1864,7 +1526,7 @@ export interface components {
             subject: components["schemas"]["CaseSubject"] | null;
         };
         /** @description Tagged union on kind, which always equals the case's subjectType. */
-        CaseSubject: components["schemas"]["MessageSubject"] | components["schemas"]["MatchSubject"] | components["schemas"]["UserSubject"] | components["schemas"]["ReviewSubject"] | components["schemas"]["AttendanceSubject"] | components["schemas"]["PaymentSubject"];
+        CaseSubject: components["schemas"]["MessageSubject"] | components["schemas"]["MatchSubject"] | components["schemas"]["UserSubject"] | components["schemas"]["ReviewSubject"] | components["schemas"]["AttendanceSubject"];
         /** @description A room message, hidden or visible. */
         MessageSubject: {
             /**
@@ -1938,29 +1600,6 @@ export interface components {
             playerId: string;
             status: components["schemas"]["ParticipationStatus"];
         };
-        /** @description A payment record. */
-        PaymentSubject: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "PAYMENT";
-            /**
-             * @description Which payment record subjectId identified. The id is looked up as an obligation, a transfer report and a refund; ids are UUIDs, so at most one matches.
-             * @enum {string}
-             */
-            record: "OBLIGATION" | "TRANSFER_REPORT" | "REFUND";
-            /**
-             * Format: int64
-             * @description Obligation amount, reported transfer amount, or refund amount.
-             */
-            amountMinor: number;
-            currency: string;
-            /** @description The record's own status (obligation, transfer report or refund lifecycle). */
-            status: string;
-            /** Format: uuid */
-            matchId: string;
-        };
         /** @description A case as its reporter or its target sees it. A TARGET never receives the reporter, the description or the evidence reference. */
         MyModerationCase: {
             /** Format: uuid */
@@ -1971,7 +1610,7 @@ export interface components {
              */
             role: "REPORTER" | "TARGET";
             /** @enum {string} */
-            subjectType: "USER" | "MATCH" | "MESSAGE" | "PAYMENT" | "ATTENDANCE" | "REVIEW";
+            subjectType: "USER" | "MATCH" | "MESSAGE" | "ATTENDANCE" | "REVIEW";
             /** Format: uuid */
             subjectId: string;
             /** @enum {string} */
@@ -2153,13 +1792,8 @@ export interface components {
             capacity: number;
             /** Format: int64 */
             feeMinor?: number;
-            /** Format: int64 */
-            depositMinor?: number;
             /** @constant */
             currency: "VND";
-            paymentRecipient?: string;
-            paymentInstructions?: string;
-            paymentInstructionVersion?: number;
             joinMode: components["schemas"]["JoinMode"];
             hostPlays?: boolean;
             courtAttested: boolean;
@@ -2172,26 +1806,6 @@ export interface components {
             /** @description Replaces the Host's contact; leave it out to keep the stored one. */
             hostContact?: string;
         };
-        TransferReportRequest: {
-            /** Format: int64 */
-            amountMinor: number;
-            /** Format: date-time */
-            claimedAt: string;
-            reference: string;
-            evidenceRef?: string;
-        };
-        AcknowledgeTransferRequest: {
-            /** Format: int64 */
-            amountReceivedMinor: number;
-        };
-        RefundSentRequest: {
-            /** Format: int64 */
-            amountMinor: number;
-            /** Format: date-time */
-            sentAt: string;
-            reference: string;
-            evidenceRef?: string;
-        };
         NotificationPreferencesRequest: {
             emailReminders: boolean;
         };
@@ -2199,7 +1813,7 @@ export interface components {
             body: string;
         };
         AbuseReportRequest: {
-            /** @description Case-insensitive; one of USER, MATCH, MESSAGE, PAYMENT, ATTENDANCE, REVIEW. */
+            /** @description Case-insensitive; one of USER, MATCH, MESSAGE, ATTENDANCE, REVIEW. */
             subjectType: string;
             /** Format: uuid */
             subjectId: string;
@@ -2271,9 +1885,6 @@ export interface components {
         playerID: string;
         venueID: string;
         managerID: string;
-        obligationID: string;
-        reportID: string;
-        refundID: string;
         notificationID: string;
         reviewID: string;
         caseID: string;
@@ -3785,356 +3396,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityList"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    paymentObligations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                participationID: components["parameters"]["participationID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObligationList"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    paymentLedger: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                participationID: components["parameters"]["participationID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Ledger"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    reportTransfer: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Client-generated key that makes a retry safe (1 to 128 characters). */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                obligationID: components["parameters"]["obligationID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransferReportRequest"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransferReport"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    acknowledgeTransfer: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Client-generated key that makes a retry safe (1 to 128 characters). */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                reportID: components["parameters"]["reportID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AcknowledgeTransferRequest"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Receipt"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    transferNotFound: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Client-generated key that makes a retry safe (1 to 128 characters). */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                reportID: components["parameters"]["reportID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonRequest"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TransferReport"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    listPayeeTransferReports: {
-        parameters: {
-            query?: {
-                /** @description Report status to list. */
-                status?: "SUBMITTED" | "ACKNOWLEDGED" | "NOT_FOUND" | "DISPUTED";
-                /** @description Only reports for this match. */
-                matchId?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PayeeTransferReportList"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    listRefunds: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RefundList"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    reportRefundSent: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Client-generated key that makes a retry safe (1 to 128 characters). */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                refundID: components["parameters"]["refundID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RefundSentRequest"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refund"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    confirmRefund: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Client-generated key that makes a retry safe (1 to 128 characters). */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                refundID: components["parameters"]["refundID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refund"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    disputeRefund: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Client-generated key that makes a retry safe (1 to 128 characters). */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                refundID: components["parameters"]["refundID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonRequest"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refund"];
                 };
             };
             /** @description Error */

@@ -7,7 +7,6 @@ export type ParticipationStatus = components["schemas"]["ParticipationStatus"];
 /** A participation's state in the player's words: the activity list and the join panel say the same thing. */
 export const PARTICIPATION_STATUS: Record<ParticipationStatus, string> = {
   REQUESTED: "Chờ Host duyệt",
-  AWAITING_PAYMENT: "Đang giữ chỗ",
   JOINED: "Đã tham gia",
   CHECKED_IN: "Đã điểm danh",
   COMPLETED: "Đã chơi",
@@ -16,7 +15,6 @@ export const PARTICIPATION_STATUS: Record<ParticipationStatus, string> = {
   REJECTED: "Host đã từ chối",
   REMOVED: "Host đã mời ra",
   CANCELLED: "Đã hủy tham gia",
-  EXPIRED: "Đã hết hạn",
 };
 
 /** Who is looking at the match, as far as joining is concerned. */
@@ -39,7 +37,7 @@ export type JoinState =
   | { kind: "guest" }
   | { kind: "incomplete" }
   | { kind: "level" }
-  | { kind: "open"; needsApproval: boolean; previous: "CANCELLED" | "EXPIRED" | null };
+  | { kind: "open"; needsApproval: boolean; rejoining: boolean };
 
 export function joinState(match: Match, participation: Participation | null, viewer: Viewer, now: Date): JoinState {
   if (viewer.kind === "player" && viewer.accountId === match.hostId) return { kind: "host" };
@@ -51,8 +49,6 @@ export function joinState(match: Match, participation: Participation | null, vie
     case "CHECKED_IN":
       return { kind: "joined", participation, cancellable: live && participation.status === "JOINED" };
     case "REQUESTED":
-    // Only an old match with a deposit gives this; the web makes none (D-33) and the API drops it next.
-    case "AWAITING_PAYMENT":
       return { kind: "requested", participation, cancellable: live };
     case "REJECTED":
     case "REMOVED":
@@ -75,8 +71,7 @@ export function joinState(match: Match, participation: Participation | null, vie
   const needsApproval = match.joinMode === "APPROVAL_REQUIRED";
   // An instant match takes only players inside its level range; the Host can approve anyone (backend Join).
   if (!needsApproval && (viewer.level < match.minLevel || viewer.level > match.maxLevel)) return { kind: "level" };
-  const previous = participation?.status === "CANCELLED" || participation?.status === "EXPIRED" ? participation.status : null;
-  return { kind: "open", needsApproval, previous };
+  return { kind: "open", needsApproval, rejoining: participation?.status === "CANCELLED" };
 }
 
 /** The join panel's id: the phone strip on the match page links to it. Kept here, not in the client component, so the server page reads a plain string. */

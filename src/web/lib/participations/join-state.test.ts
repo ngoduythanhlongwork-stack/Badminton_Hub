@@ -23,11 +23,10 @@ function match(overrides: Partial<Match> = {}): Match {
     capacity: 8,
     occupied: 1,
     feeMinor: 0,
-    depositMinor: 0,
     currency: "VND",
     joinMode: "INSTANT",
     hostPlays: true,
-    cancellationPolicyVersion: "MVP-2026-10-D15",
+    cancellationPolicyVersion: "MVP-2026-12-D33",
     courtAttestation: { source: "HOST", attested: true, attestedAt: "2026-12-01T00:00:00Z", bookingGuaranteed: false },
     status: "OPEN",
     updatedAt: "2026-12-01T00:00:00Z",
@@ -49,7 +48,7 @@ function participation(status: Participation["status"], decisionReason = ""): Pa
 
 describe("joinState", () => {
   test("a free instant match in the player's level range can be joined without approval", () => {
-    expect(joinState(match(), null, PLAYER, NOW)).toEqual({ kind: "open", needsApproval: false, previous: null });
+    expect(joinState(match(), null, PLAYER, NOW)).toEqual({ kind: "open", needsApproval: false, rejoining: false });
   });
 
   test("the Host of the match is told so, even though they hold a joined place (host plays)", () => {
@@ -83,7 +82,7 @@ describe("joinState", () => {
     expect(joinState(match(), participation("CANCELLED"), PLAYER, NOW)).toEqual({
       kind: "open",
       needsApproval: false,
-      previous: "CANCELLED",
+      rejoining: true,
     });
   });
 
@@ -121,7 +120,7 @@ describe("joinState", () => {
     expect(joinState(match({ minLevel: 5, maxLevel: 6, joinMode: "APPROVAL_REQUIRED" }), null, PLAYER, NOW)).toEqual({
       kind: "open",
       needsApproval: true,
-      previous: null,
+      rejoining: false,
     });
   });
 
