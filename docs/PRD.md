@@ -273,7 +273,7 @@ Home
 - Livestream, and video analysis beyond the on-device movement and shot experiment of D-28 and D-29: no video upload or server-side processing, no stroke-type recognition, no scoring of players.
 - Advanced wallet.
 - Membership subscriptions.
-- Gamification beyond the four play badges of D-26: no points, leaderboards, streaks, levels-as-rewards or comparisons between players. The browser game SÂN NHÀ (D-30, 2026-12-25) is a marketing piece outside the product journey and is not gamification of the product: it has no account link, stores nothing on the server and feeds nothing into recommendations.
+- Gamification beyond the four play badges of D-26: no points, leaderboards, streaks, levels-as-rewards or comparisons between players. The browser game HUYỀN THOẠI SÂN CẦU (D-30, 2026-12-25; named SÂN NHÀ until D-32) is a marketing piece outside the product journey and is not gamification of the product: it has no account link, stores nothing on the server and feeds nothing into recommendations.
 - Complex league ranking.
 - In-app court booking.
 - Any part in money between players and Hosts (D-33): payment accounts, transfer reports, paid/unpaid marks, deposits, refunds, payment gateways and custody of money.

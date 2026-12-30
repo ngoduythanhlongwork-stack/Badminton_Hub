@@ -1,5 +1,5 @@
 /**
- * Feature: SÂN NHÀ, a playable match in the browser (Đợt 1a)
+ * Feature: HUYỀN THOẠI SÂN CẦU, a playable match in the browser (Đợt 1a)
  *
  *   Scenario: The game opens and a match starts in two presses
  *     Given the game page is open
@@ -103,7 +103,7 @@ const playerX = (page: Page) => page.evaluate(() => window.__sanNha.world()!.pla
 test("the game opens and a match starts in two presses", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/?debug=1&seed=7");
-  await expect(page.getByRole("heading", { name: "SÂN NHÀ" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "HUYỀN THOẠI SÂN CẦU" })).toBeVisible();
   await page.getByRole("button", { name: "Đánh nhanh" }).click();
   await page.getByRole("button", { name: "Vào trận" }).click();
   await expect(page.locator(".sn-prompt")).toContainText("Bạn giao cầu");

@@ -54,8 +54,9 @@ export const FORMAT_TEXT = {
 } as const;
 
 export const TEXT = {
-  title: "SÂN NHÀ",
-  tagline: "Một cây vợt, một khoảng sân, một trận không nhường.",
+  /** The name breaks here and nowhere else where it does not fit on one line. */
+  title: ["HUYỀN THOẠI", "SÂN CẦU"],
+  tagline: "Từ sân trường tới nhà thi đấu lớn, một cây vợt không nhường ai.",
   quickPlay: "Đánh nhanh",
   exit: "Thoát",
   exitTo: "Thoát về trang chủ Badminton Hub",

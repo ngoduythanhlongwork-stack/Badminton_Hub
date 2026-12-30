@@ -1,9 +1,9 @@
-// Puts the built SÂN NHÀ game (src/game) under public/san-nha, where Next serves it as static files (ADR-024).
+// Puts the built HUYỀN THOẠI SÂN CẦU game (src/game) under public/huyen-thoai-san-cau, where Next serves it as static files (ADR-024).
 // Run by `predev` and `prebuild`. The copy is not committed.
 //
 //   node scripts/copy-game.mjs          build if stale, copy; any failure stops the web build
 //   node scripts/copy-game.mjs --soft   the same, but a failure only warns (so `npm run dev` still starts)
-//   SKIP_GAME=1                         skip entirely; /san-nha then answers 404
+//   SKIP_GAME=1                         skip entirely; /huyen-thoai-san-cau then answers 404
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -12,15 +12,15 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const game = resolve(here, "../../game");
 const built = join(game, "dist-web");
-const target = resolve(here, "../public/san-nha");
+const target = resolve(here, "../public/huyen-thoai-san-cau");
 const soft = process.argv.includes("--soft");
 
 function stop(message) {
   if (soft) {
-    console.warn(`[san-nha] ${message}\n[san-nha] Continuing without the game: /san-nha will answer 404.`);
+    console.warn(`[huyen-thoai-san-cau] ${message}\n[huyen-thoai-san-cau] Continuing without the game: /huyen-thoai-san-cau will answer 404.`);
     process.exit(0);
   }
-  console.error(`[san-nha] ${message}\n[san-nha] Set SKIP_GAME=1 to build the web app without the game.`);
+  console.error(`[huyen-thoai-san-cau] ${message}\n[huyen-thoai-san-cau] Set SKIP_GAME=1 to build the web app without the game.`);
   process.exit(1);
 }
 
@@ -32,7 +32,7 @@ function newest(path) {
 }
 
 if (process.env.SKIP_GAME === "1") {
-  console.log("[san-nha] SKIP_GAME=1, not copying the game.");
+  console.log("[huyen-thoai-san-cau] SKIP_GAME=1, not copying the game.");
   process.exit(0);
 }
 if (!existsSync(join(game, "package.json"))) stop(`The game package was not found at ${game}.`);
@@ -43,11 +43,13 @@ const stale = !existsSync(entry) || statSync(entry).mtimeMs < Math.max(...source
 
 if (stale) {
   if (!existsSync(join(game, "node_modules"))) stop("The game's dependencies are not installed. Run `npm ci` in src/game.");
-  console.log("[san-nha] Building the game...");
+  console.log("[huyen-thoai-san-cau] Building the game...");
   const run = spawnSync("npm", ["run", "build:web"], { cwd: game, stdio: "inherit", shell: true });
   if (run.status !== 0) stop("The game build failed (see above).");
 }
 
 rmSync(target, { recursive: true, force: true });
+// A copy made before the game was renamed (D-32) would still be served, and is no longer ignored by git.
+rmSync(resolve(here, "../public/san-nha"), { recursive: true, force: true });
 cpSync(built, target, { recursive: true });
-console.log(`[san-nha] Game copied to public/san-nha${stale ? "" : " (build was up to date)"}.`);
+console.log(`[huyen-thoai-san-cau] Game copied to public/huyen-thoai-san-cau${stale ? "" : " (build was up to date)"}.`);

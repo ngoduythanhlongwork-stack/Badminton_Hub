@@ -7,6 +7,7 @@ import { demoRoster, featuredMatch, otherMatches, type DemoRosterEntry } from "@
 import { GameClip } from "@/components/landing/game-clip";
 import styles from "@/components/landing/landing.module.css";
 import { ExplainedMatchTile, MatchTile } from "@/components/landing/match-tile";
+import { ProductFilm } from "@/components/landing/product-film";
 import { ShuttleMark, Wordmark } from "@/components/landing/shuttle-mark";
 import { cn } from "@/lib/utils";
 
@@ -135,6 +136,23 @@ function Hero() {
           </span>
         </div>
       </div>
+    </section>
+  );
+}
+
+function Film() {
+  return (
+    <section aria-labelledby="film-title" className="mx-auto max-w-[84rem] px-4 pt-20 sm:px-8 lg:pt-28">
+      <ProductFilm
+        heading={
+          <h2 id="film-title" className="font-display text-4xl leading-none font-bold text-balance text-ink sm:text-5xl">
+            Rủ mãi không đủ người?
+          </h2>
+        }
+      >
+        <PrimaryAction className="mt-3" />
+        <p className="mt-4 text-sm text-ink-muted">Kèo và tên người chơi trong phim là ví dụ minh họa.</p>
+      </ProductFilm>
     </section>
   );
 }
@@ -329,7 +347,7 @@ function Keys({ keys, children }: { keys: string; children: ReactNode }) {
 }
 
 /**
- * SÂN NHÀ is an aside after the pitch has ended (D-30), so its link is outlined and "Tìm kèo" stays
+ * HUYỀN THOẠI SÂN CẦU is an aside after the pitch has ended (D-30), so its link is outlined and "Tìm kèo" stays
  * the page's one yellow action. The link is a plain anchor: the game is a static file behind a
  * rewrite, and `Link` would fetch it ahead of the click.
  *
@@ -344,7 +362,7 @@ function GameAside() {
           Chưa tới giờ ra sân? Đánh thử một ván.
         </h2>
         <p className="mt-5 max-w-[40ch] text-lg leading-relaxed text-ink-muted">
-          SÂN NHÀ là game cầu lông chạy ngay trên trình duyệt. Mở là chơi, không cần tài khoản.
+          HUYỀN THOẠI SÂN CẦU là game cầu lông chạy ngay trên trình duyệt, đi từ sân trường ra tới nhà thi đấu lớn. Mở là chơi, không cần tài khoản.
         </p>
       </div>
       <figure className={cn("relative self-start bg-court p-5 text-court-ink sm:p-10 lg:col-start-1 lg:row-span-2 lg:row-start-1", onCourt)}>
@@ -352,14 +370,14 @@ function GameAside() {
         <div className="relative">
           <GameClip>
             <a
-              href="/san-nha"
+              href="/huyen-thoai-san-cau"
               className="inline-flex h-12 items-center border-2 border-line px-5 font-display text-xl font-bold text-court-ink transition-[background-color,transform] duration-150 hover:bg-court-ink/12 active:translate-y-px"
             >
               Chơi nhanh
             </a>
           </GameClip>
         </div>
-        <figcaption className="relative mt-4 text-center text-[0.8125rem] font-medium text-court-muted">Quay từ game SÂN NHÀ, không có tiếng</figcaption>
+        <figcaption className="relative mt-4 text-center text-[0.8125rem] font-medium text-court-muted">Quay từ game HUYỀN THOẠI SÂN CẦU, không có tiếng</figcaption>
       </figure>
       <div className="lg:col-start-2 lg:row-start-2 lg:self-end">
         <dl className="border-t-2 border-court">
@@ -384,6 +402,7 @@ export default function HomePage() {
     <>
       <main>
         <Hero />
+        <Film />
         <Reasons />
         <Terms />
         <ForHosts />

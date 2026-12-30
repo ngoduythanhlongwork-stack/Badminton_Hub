@@ -1,5 +1,5 @@
 /*
- * SÂN NHÀ has its own look, apart from the Badminton Hub app: a hand-flipped scoreboard and a painted
+ * HUYỀN THOẠI SÂN CẦU has its own look, apart from the Badminton Hub app: a hand-flipped scoreboard and a painted
  * court sign. Ink green, paper cream, shuttle-cork yellow.
  */
 :root {
@@ -505,7 +505,7 @@ body {
 
 .sn-panel-title {
   width: min(100%, 720px);
-  padding-block: 28px;
+  padding: 28px 0;
   background: transparent;
   color: var(--sn-paper);
   border: 0;
@@ -521,16 +521,43 @@ body {
   margin: 0;
   font-family: var(--sn-display);
   font-weight: 700;
-  font-size: clamp(72px, 20vw, 168px);
-  line-height: 0.92;
+  /* Two lines, and never wider than a phone. The line height leaves room for the marks under Ạ and over Ầ. */
+  font-size: clamp(52px, min(18vw, 19vh), 136px);
+  line-height: 1.08;
   letter-spacing: 0.01em;
   color: var(--sn-cork);
+}
+
+.sn-logo span {
+  display: block;
+  white-space: nowrap;
+}
+
+/* A phone on its side has the width for one line and not the height for two. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .sn-logo {
+    font-size: clamp(40px, 10.5vw, 84px);
+  }
+
+  .sn-logo span {
+    display: inline;
+  }
+
+  .sn-panel-title {
+    padding-block: 0;
+  }
+
+  .sn-panel-title .sn-tagline {
+    margin-block: 6px 16px;
+    max-width: none;
+  }
 }
 
 .sn-tagline {
   margin: 14px auto 26px;
   max-width: 30ch;
   font-size: clamp(16px, 2.6vw, 20px);
+  text-wrap: balance;
 }
 
 .sn-heading {
