@@ -1,6 +1,6 @@
 import type { End } from "../../sim/court";
 import type { Player } from "../../sim/player";
-import { racketHeadAt, strokeProgress, swingTarget } from "../../sim/swing";
+import { racketHeadAt, restPoint, strokeProgress, swingTarget } from "../../sim/swing";
 import { add, clamp, len, lerp, lerp3, scale, sub, type Vec3 } from "../../sim/vec";
 import type { World } from "../../sim/world";
 import { createGait, stepGait, type FootName, type Gait } from "./gait";
@@ -52,6 +52,10 @@ export interface Pose {
   /** What the eyes are on. */
   look: Vec3;
   face: Face;
+  /** The eyes are shut for a moment. */
+  blink: boolean;
+  /** How far the chest is filled, as a share of its size: a slow rise and fall, quicker after a long rally. */
+  breath: number;
 }
 
 export interface Animator {
@@ -63,9 +67,24 @@ export interface Animator {
   twist: number;
   mood: Mood;
   moodSince: number;
+  /** How much of the waiting bounce is in the body, 0 to 1: it comes in and goes out over a few frames. */
+  ready: number;
+  /** Whether the feet were off the floor at the last frame, and when they last came down. */
+  inAir: boolean;
+  landedAt: number;
 }
 
-export const createAnimator = (build: Build): Animator => ({ build, gait: createGait(), lean: { x: 0, z: 0 }, twist: 0, mood: "play", moodSince: 0 });
+export const createAnimator = (build: Build): Animator => ({
+  build,
+  gait: createGait(),
+  lean: { x: 0, z: 0 },
+  twist: 0,
+  mood: "play",
+  moodSince: 0,
+  ready: 0,
+  inAir: false,
+  landedAt: -10,
+});
 
 export function setMood(a: Animator, mood: Mood, now: number): void {
   if (a.mood === mood) return;
@@ -96,16 +115,22 @@ const ARM_USE = 0.96;
 /** Nor to fold right up: the racket hand stays at least this share of the arm's length from the shoulder. */
 const GRIP_ROOM = 0.6;
 
+/** A point reached by going from `a` towards `b` and on to `c`: a curve that leaves `a` and arrives at `c` gently. */
+const through = (a: Vec3, b: Vec3, c: Vec3, t: number): Vec3 => lerp3(lerp3(a, b, t), lerp3(b, c, t), t);
+
 /**
- * Advances a character by one frame and returns its pose.
+ * Advances a character by one frame and returns its pose. `ahead` is how far past the match's last step the
+ * picture is drawn, in seconds: the player is drawn where they will be by then, so that their movement is even
+ * when the screen does not show frames in step with the simulation.
  *
  * The racket head comes from the simulation (`racketHeadAt`) and the body is arranged around it: if the arm cannot
  * get the racket there from where the player stands, the body lunges, crouches or jumps by exactly the shortfall.
  * The feet come from the gait and stay where they were planted.
  */
-export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: number): Pose {
+export function stepAnimator(a: Animator, at: Player, end: End, w: World, dt: number, ahead = 0, still = false): Pose {
   const b = a.build;
-  const now = w.time;
+  const now = w.time + ahead;
+  const p: Player = ahead > 0 ? { ...at, pos: { x: at.pos.x + at.vel.x * ahead, y: at.pos.y, z: at.pos.z + at.vel.z * ahead } } : at;
   const leg = b.thigh + b.shin;
   const right: Vec3 = { x: end, y: 0, z: 0 };
   const forward: Vec3 = { x: 0, y: 0, z: -end };
@@ -128,7 +153,24 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   a.lean.z = lerp(a.lean.z, (p.vel.z / 4.6) * 0.16, k);
   const split = p.splitUntil > now ? 0.06 : 0;
   const low = s?.family === "under" ? 0.16 * commit : 0;
-  let pelvisY = lerp(leg * (READY - split - low) - 0.015 * Math.min(1, speed / 2), leg * 0.34, dive);
+  const moving = Math.min(1, speed / 3);
+  // Waiting for the shuttle a player is never still: light on the feet, up and down a centimetre or two. The
+  // bounce is let in and out slowly, so a stroke or a run takes over from it without a jolt.
+  const waiting = !s && !celebrating && (w.phase === "rally" || (w.phase === "serve" && w.players[w.score.server] !== at));
+  a.ready = dt > 0 ? lerp(a.ready, waiting ? 1 - moving : 0, 1 - Math.exp(-dt * 7)) : a.ready;
+  const beat = now * 8.4 + b.torso * 21;
+  const bounce = still ? 0 : a.ready * 0.014 * (0.5 + 0.5 * Math.sin(beat));
+  // Running, the hips rise and fall with each stride.
+  const bob = 0.02 * moving * (1 - a.ready) * Math.abs(Math.sin(now * 9.5));
+  // Coming down from a jump the knees give, and straighten again.
+  const landing = now - a.landedAt;
+  const give = landing >= 0 && landing < 0.4 ? 0.07 * Math.sin(Math.PI * Math.min(1, landing / 0.32)) * Math.exp(-landing * 5) : 0;
+  // A smash is played off the floor: up as the racket comes through, down as it follows on.
+  const leap =
+    s && s.action === "smash" && s.family === "overhead" && !s.dive && !s.serve
+      ? 0.2 * (now < s.hitAt ? smooth((progress.windup - 0.3) / 0.7) : 1 - smooth(progress.recover / 0.55))
+      : 0;
+  let pelvisY = lerp(leg * (READY - split - low) - 0.015 * Math.min(1, speed / 2) + bounce + bob - give + leap, leg * 0.34, dive);
   let slump = 0;
   let cheerHop = 0;
   if (celebrating) {
@@ -144,8 +186,14 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   // Wind the shoulders back, then through the shot.
   const handSide = s ? (s.hand === "fore" ? 1 : -1) : 0;
   // Before a serve the shuttle is in the server's free hand, and the server stands side-on behind it.
-  const holding = w.shuttle.state === "held" && w.players[w.score.server] === p;
-  const wantTwist = holding ? -0.5 : s ? handSide * (now < s.hitAt ? -0.55 * Math.sin(Math.PI * Math.min(1, progress.windup / 0.9)) : 0.45 * (1 - progress.recover)) : 0;
+  const holding = w.shuttle.state === "held" && w.players[w.score.server] === at;
+  // Running, the shoulders turn a little against the stride.
+  const stride = Math.sin(now * 9.5);
+  const wantTwist = holding
+    ? -0.5
+    : s
+      ? handSide * (now < s.hitAt ? -0.55 * Math.sin(Math.PI * Math.min(1, progress.windup / 0.9)) : 0.45 * (1 - progress.recover))
+      : 0.09 * moving * stride;
   // Followed quickly, not jumped to: the shoulders come through the shot over a few frames.
   a.twist = dt > 0 ? lerp(a.twist, wantTwist, 1 - Math.exp(-dt * 30)) : holding ? wantTwist : a.twist;
   const twist = a.twist;
@@ -156,11 +204,14 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   };
   const target = s ? swingTarget(p, end, s) : simHead;
   const toward = s ? unit({ x: target.x - p.pos.x, y: 0, z: target.z - p.pos.z }, forward) : forward;
+  // Under a high shuttle the back bows away from it first, then the trunk comes over the top of the shot.
+  const coil = s && s.family === "overhead" && now < s.hitAt ? Math.sin(Math.PI * Math.min(1, progress.windup / 0.85)) : 0;
+  const over = 0.2 * commit - 0.17 * coil;
   let spine = unit(
     {
-      x: a.lean.x + toward.x * 0.2 * commit + forward.x * slump,
+      x: a.lean.x + toward.x * over + forward.x * slump,
       y: 1,
-      z: a.lean.z + toward.z * 0.2 * commit + forward.z * slump,
+      z: a.lean.z + toward.z * over + forward.z * slump,
     },
     UP,
   );
@@ -212,6 +263,22 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
 
   // --- Racket arm (the right one): the racket continues the line from the shoulder to the racket head.
   let headGoal = simHead;
+  if (s && now >= s.hitAt && !s.dive && !s.serve) {
+    // After the shuttle has gone the racket carries on the way it was swung, and only then comes back to rest:
+    // across the body from above, round in front from the side, up from below. It leaves the point of contact
+    // slowly, so at the hit itself the strings are still where the shuttle was.
+    const on =
+      s.family === "overhead"
+        ? along(p.pos, right, -0.32 * handSide, 0.78, forward, 0.42)
+        : s.family === "side"
+          ? along(p.pos, right, -0.5 * handSide, 1.22, forward, 0.5)
+          : along(p.pos, right, 0.22 * handSide, 1.72, forward, 0.4);
+    const t = progress.recover;
+    headGoal = t < 0.42 ? lerp3(target, on, smooth(t / 0.42)) : through(on, lerp3(on, restPoint(p, end), 0.5), restPoint(p, end), smooth((t - 0.42) / 0.58));
+  } else if (!s && !celebrating && !holding) {
+    // Between strokes the racket rides with the body: it dips with the bounce and swings a little with the run.
+    headGoal = along(simHead, right, 0, bounce * 1.6 - 0.03 * moving, forward, -0.07 * moving * stride);
+  }
   if (celebrating && a.mood === "won" && b.cheer === "jump") headGoal = lerp3(simHead, along(shoulder.R, right, 0.1, armReach * 0.92, forward, 0.05), smooth(since / 0.25));
   if (celebrating && a.mood === "lost") headGoal = lerp3(simHead, along(shoulder.R, right, 0.12, -b.upperArm - b.forearm * 0.5, forward, 0.45), smooth(since / 0.3));
   const reachDir = unit(sub(headGoal, shoulder.R), forward);
@@ -249,14 +316,19 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
     // Thrown out ahead with the racket, to break the fall.
     if (dive > 0) free = lerp3(free, along(add(shoulder.L, scale(toward, armLen * 0.85)), right, 0, -0.12, forward, 0), dive);
   } else if (speed > 0.4) {
-    const swing = Math.sin(now * 11) * 0.12 * Math.min(1, speed / 3);
-    free = along(free, right, 0, 0, forward, swing);
+    free = along(free, right, 0, 0.04 * moving, forward, 0.17 * moving * stride);
   }
   if (celebrating && a.mood === "won") {
-    const fist = b.cheer === "jump" ? along(shoulder.L, shoulderLine, -0.08, armLen * 0.85, forward, 0.05) : along(shoulder.L, shoulderLine, 0.12, -armLen * 0.2, forward, armLen * 0.55);
+    // A fist in the air that pumps with each hop, or a fist drawn back to the chest: "yes!".
+    const pump = Math.sin(Math.PI * Math.min(1, since / 0.7));
+    const fist =
+      b.cheer === "jump"
+        ? along(shoulder.L, shoulderLine, -0.08, armLen * (0.7 + 0.18 * Math.abs(Math.sin(since * 7))), forward, 0.05)
+        : along(shoulder.L, shoulderLine, 0.1, -armLen * (0.3 - 0.22 * pump), forward, armLen * (0.6 - 0.3 * pump));
     free = lerp3(free, fist, smooth(since / 0.25));
   }
-  if (celebrating && a.mood === "lost") free = lerp3(free, along(shoulder.L, shoulderLine, -0.06, -armLen * 0.95, forward, 0.1), smooth(since / 0.3));
+  // Beaten: the free hand goes to the hip.
+  if (celebrating && a.mood === "lost") free = lerp3(free, along(pelvis, right, -(b.hipHalf + 0.09), 0.06, forward, 0.02), smooth(since / 0.35));
   // Held by the feathers.
   if (holding) free = { x: w.shuttle.pos.x, y: w.shuttle.pos.y + 0.06, z: w.shuttle.pos.z };
   const armL = solveLimb(shoulder.L, free, b.upperArm, b.forearm, {
@@ -276,8 +348,11 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
   for (const f of ["L", "R"] as const) {
     const g = a.gait.feet[f];
     const side = f === "L" ? -1 : 1;
-    // In the air the legs trail a little bent under the body.
-    let goal = airborne ? { x: g.pos.x, y: Math.max(0, pelvis.y - leg * 0.9), z: g.pos.z - forward.z * 0.08 * side } : g.pos;
+    // In the air the legs trail a little bent under the body; in a leap they scissor, one ahead and one tucked behind.
+    const kick = leap / 0.2;
+    let goal = airborne
+      ? along({ x: g.pos.x, y: Math.max(0, pelvis.y - leg * 0.9), z: g.pos.z }, right, -side * b.stance * 0.45 * kick, side < 0 ? 0 : 0.16 * kick, forward, 0.08 * side - (side < 0 ? -0.24 : 0.3) * kick)
+      : g.pos;
     // In a dive the legs trail out behind, one a little higher than the other.
     if (dive > 0) goal = lerp3(goal, along(sub(pelvis, scale(toward, leg * 0.93)), right, side * 0.14, 0.07 + (side > 0 ? 0.1 : 0) - pelvis.y, forward, 0), dive);
     const limb = solveLimb(hip[f], goal, b.thigh, b.shin, { x: forward.x + right.x * side * 0.25, y: 0.1, z: forward.z + right.z * side * 0.25 });
@@ -287,7 +362,11 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
 
   const face: Face = celebrating ? (a.mood === "won" ? "joy" : "down") : s && commit > 0.3 ? "effort" : "neutral";
   // Eyes on the shuttle, except when it is in the player's own hand: then on the other end of the court.
-  const look = celebrating && a.mood === "lost" ? along(head, right, 0, -1, forward, 0.6) : holding ? along(head, right, 0, -0.4, forward, 6) : w.shuttle.pos;
+  // Beaten, the eyes go to the floor and the head shakes once or twice.
+  const shake = celebrating && a.mood === "lost" ? 0.5 * Math.sin(since * 6.5) * Math.exp(-Math.max(0, since - 0.4) * 2.2) * smooth(since / 0.4) : 0;
+  const look = celebrating && a.mood === "lost" ? along(head, right, shake, -1, forward, 0.8) : holding ? along(head, right, 0, -0.4, forward, 6) : w.shuttle.pos;
+  if (a.inAir && !airborne) a.landedAt = now;
+  a.inAir = airborne;
   return {
     pelvis,
     chest,
@@ -305,5 +384,8 @@ export function stepAnimator(a: Animator, p: Player, end: End, w: World, dt: num
     shoulderLine,
     look,
     face,
+    // Not in step with the other player: each body keeps its own time.
+    blink: (now * 0.83 + b.torso * 37) % 3.4 < 0.1,
+    breath: still ? 0 : 0.012 * Math.sin(now * 2.6 + b.torso * 20),
   };
 }

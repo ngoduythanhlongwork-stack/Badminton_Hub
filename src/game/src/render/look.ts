@@ -25,33 +25,110 @@ export const PALETTE = {
   scarf: 0xd8291c,
 } as const;
 
+/** Things on this layer give light: they are drawn a second time for the glow round them (`post.ts`). */
+export const GLOW_LAYER = 1;
+/** Things on this layer stand in front of lights: the glow does not shine through them. For a few large, near things only. */
+export const SHADE_LAYER = 2;
+
 let ramp: THREE.DataTexture | null = null;
-/** Three flat bands of light instead of a smooth falloff: the comic-book look. */
+/**
+ * How light falls off across a surface: a shaded side and a lit side with a short, soft step between them, and a
+ * gentle rise on the lit side so that a round shape still reads as round. The comic-book look without hard bands,
+ * which showed every facet of a low shape.
+ */
 function toonRamp(): THREE.DataTexture {
   if (ramp) return ramp;
-  ramp = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 205, 205, 205, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
-  ramp.minFilter = THREE.NearestFilter;
-  ramp.magFilter = THREE.NearestFilter;
+  const n = 64;
+  const data = new Uint8Array(n * 4);
+  const step = (a: number, b: number, t: number) => {
+    const c = Math.min(1, Math.max(0, (t - a) / (b - a)));
+    return c * c * (3 - 2 * c);
+  };
+  for (let i = 0; i < n; i += 1) {
+    // The shader looks this up at (N·L + 1) / 2, so the edge of the shadow is at the middle.
+    const t = i / (n - 1);
+    const v = 0.6 + 0.06 * step(0, 0.44, t) + 0.23 * step(0.44, 0.58, t) + 0.11 * step(0.58, 1, t);
+    const b = Math.round(v * 255);
+    data.set([b, b, b, 255], i * 4);
+  }
+  ramp = new THREE.DataTexture(data, n, 1, THREE.RGBAFormat);
+  ramp.minFilter = THREE.LinearFilter;
+  ramp.magFilter = THREE.LinearFilter;
   ramp.needsUpdate = true;
   return ramp;
 }
 
-export function toon(color: number, opts: { map?: THREE.Texture; side?: THREE.Side; transparent?: boolean; opacity?: number } = {}): THREE.MeshToonMaterial {
-  return new THREE.MeshToonMaterial({ color, gradientMap: toonRamp(), ...opts });
+export interface ToonOptions {
+  map?: THREE.Texture;
+  side?: THREE.Side;
+  transparent?: boolean;
+  opacity?: number;
+  /** A line of light along the edges that face away from the camera, 0 to 1: it lifts a figure off what is behind it. */
+  rim?: number;
+  /** The colour of that light; the sky's, where the place has one. */
+  rimColor?: number;
 }
 
-const OUTLINE = new THREE.MeshBasicMaterial({ color: PALETTE.ink, side: THREE.BackSide });
+export function toon(color: number, opts: ToonOptions = {}): THREE.MeshToonMaterial {
+  const { rim = 0, rimColor = 0xfff3dc, ...rest } = opts;
+  const material = new THREE.MeshToonMaterial({ color, gradientMap: toonRamp(), ...rest });
+  if (rim > 0) {
+    const tint = new THREE.Color(rimColor).multiplyScalar(rim);
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.rimTint = { value: tint };
+      shader.fragmentShader = shader.fragmentShader
+        .replace("void main() {", "uniform vec3 rimTint;\nvoid main() {")
+        .replace(
+          "#include <opaque_fragment>",
+          `float rimEdge = 1.0 - saturate( dot( normalize( normal ), normalize( vViewPosition ) ) );
+	outgoingLight += rimTint * rimEdge * rimEdge * rimEdge * ( 0.4 + 0.6 * saturate( normal.y * 0.5 + 0.6 ) );
+	#include <opaque_fragment>`,
+        );
+    };
+    material.customProgramCacheKey = () => "toon-rim";
+  }
+  return material;
+}
+
+const outlines = new Map<number, THREE.MeshBasicMaterial>();
+/** The ink for a rim of the given width: the shape drawn inside-out, pushed out along its own surface. */
+function ink(width: number): THREE.MeshBasicMaterial {
+  const key = Math.round(width * 10000);
+  let material = outlines.get(key);
+  if (!material) {
+    // It leaves no mark on the depth of the picture, so the shapes drawn after it cover it wherever they overlap.
+    material = new THREE.MeshBasicMaterial({ color: PALETTE.ink, side: THREE.BackSide, depthWrite: false });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.inkWidth = { value: width };
+      // The line keeps about the same width on screen: a little over a pixel from behind the baseline, where a
+      // line as thin as the close-up's would vanish, and never so wide that it swallows a far-off figure.
+      shader.vertexShader = shader.vertexShader
+        .replace("void main() {", "uniform float inkWidth;\nvoid main() {")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+	float inkFar = -( modelViewMatrix * vec4( position, 1.0 ) ).z;
+	transformed += normalize( normal ) * clamp( inkFar * 0.0012, inkWidth * 0.6, inkWidth * 2.2 );`,
+        );
+    };
+    material.customProgramCacheKey = () => "ink";
+    outlines.set(key, material);
+  }
+  return material;
+}
+
 /**
- * A dark rim around a mesh: the same shape drawn inside-out and a little larger behind it.
- * `width` is in metres on a shape about one metre across; the copy is added as a child, so it follows the mesh.
+ * A dark rim around a mesh: the same shape drawn inside-out behind it, every point pushed out along the surface,
+ * so the line is the same width all the way round whatever the shape. `width` is in metres and is the width seen
+ * from about six metres; nearer the line thins, farther it thickens, within limits. It needs smooth normals: a
+ * hard corner would open a gap. The copy is added as a child, so it follows the mesh. It is drawn after the place
+ * and before the figure (give the mesh itself a `renderOrder` of 2), so no line is left where two parts overlap.
  */
-export function outline(mesh: THREE.Mesh, width = 0.012): THREE.Mesh {
-  mesh.geometry.computeBoundingSphere();
-  const r = mesh.geometry.boundingSphere?.radius ?? 1;
-  const rim = new THREE.Mesh(mesh.geometry, OUTLINE);
-  rim.scale.setScalar(1 + width / Math.max(0.05, r));
+export function outline(mesh: THREE.Mesh, width = 0.008): THREE.Mesh {
+  const rim = new THREE.Mesh(mesh.geometry, ink(width));
   rim.castShadow = false;
   rim.receiveShadow = false;
+  rim.renderOrder = 1;
   mesh.add(rim);
   return rim;
 }

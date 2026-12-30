@@ -1,14 +1,17 @@
 import * as THREE from "three";
 import type { End, Side } from "../sim/court";
 import { reactionTo } from "../sim/reaction";
+import { DT } from "../sim/shuttle";
 import type { Vec3 } from "../sim/vec";
 import type { Venue } from "../venue";
 import { courtEnd, pressWouldConnect, shuttleAt, type World, type WorldEvent } from "../sim/world";
 import { createFollow, fitCamera, lifted, liftFor, stepFollow, type CameraPose } from "./camera";
+import { createFx } from "./fx";
 import { LOOKS, type CharacterId } from "./character/looks";
 import { paint } from "./look";
 import { createAnimator, setMood, stepAnimator, type Animator } from "./character/pose";
 import { createCharacter, type Character } from "./character/rig";
+import { createPost, type Grade } from "./post";
 import { createQuality } from "./quality";
 import { buildStage, type Stage } from "./scene";
 
@@ -35,7 +38,7 @@ export interface Renderer {
   setFootstep: (heard: ((side: Side) => void) | null) => void;
   /** What the last frame cost: draw calls and triangles, both passes together. */
   /** What the last frame cost, and how much the graphics card is holding for the game. */
-  stats: () => { calls: number; triangles: number; geometries: number; textures: number; pixelRatio: number; shadows: boolean };
+  stats: () => { calls: number; triangles: number; geometries: number; textures: number; pixelRatio: number; shadows: boolean; post: boolean };
   /** Width over height of the picture. */
   aspect: () => number;
   resize: () => void;
@@ -44,6 +47,24 @@ export interface Renderer {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** The finish of the picture in each place. */
+const GRADES: Record<Venue, Grade> = {
+  yard: { glow: 0.6, spread: 1, vignette: 0.22 },
+  arena: { glow: 1.1, spread: 1.3, vignette: 0.36 },
+};
+
+/** A soft dark patch for the floor under a player: it holds the feet to the ground where the sun's shadow is thin. */
+function patchTexture(): THREE.CanvasTexture {
+  return paint(64, 64, (c, w, h) => {
+    const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, "rgba(0, 0, 0, 0.55)");
+    g.addColorStop(0.55, "rgba(0, 0, 0, 0.28)");
+    g.addColorStop(1, "rgba(0, 0, 0, 0)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  });
+}
 
 /** The shuttle's skirt: white feathers with their quills and the two rows of thread that bind them. */
 function featherTexture(): THREE.CanvasTexture {
@@ -71,6 +92,11 @@ interface Actor {
   end: End;
   /** Where the player stood when last drawn, to tell a step from a jump to a new position. */
   at: { x: number; z: number } | null;
+  /** The dark patch under the feet. */
+  patch: THREE.Mesh;
+  /** When the feet last came down from a jump, and the dive whose slide has already raised its dust. */
+  landed: number;
+  dove: unknown;
 }
 
 export function createRenderer(mount: HTMLElement): Renderer {
@@ -81,20 +107,31 @@ export function createRenderer(mount: HTMLElement): Renderer {
 
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Bright things keep their colour as they near white instead of clipping.
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.18;
   const scene = new THREE.Scene();
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   let venue: Venue = "yard";
   let stage: Stage = buildStage(scene, anisotropy, venue);
 
+  const patchGeometry = new THREE.PlaneGeometry(1, 1);
+  const patchMaterial = new THREE.MeshBasicMaterial({ map: patchTexture(), transparent: true, depthWrite: false });
   const actors: Partial<Record<Side, Actor>> = {};
-  let drawn: { world: World; time: number } | null = null;
+  let drawn: { world: World; time: number; shown: number } | null = null;
   const actorFor = (side: Side, id: CharacterId, end: End): Actor => {
     let a = actors[side];
     if (a && a.id === id) return a;
     a?.character.dispose();
     const character = createCharacter(LOOKS[id]);
     scene.add(character.group);
-    a = { id, character, animator: createAnimator(LOOKS[id].build), end, at: null };
+    const patch = a?.patch ?? new THREE.Mesh(patchGeometry, patchMaterial);
+    if (!a) {
+      patch.rotation.x = -Math.PI / 2;
+      patch.position.y = 0.012;
+      scene.add(patch);
+    }
+    a = { id, character, animator: createAnimator(LOOKS[id].build), end, at: null, patch, landed: -10, dove: null };
     actors[side] = a;
     return a;
   };
@@ -110,14 +147,12 @@ export function createRenderer(mount: HTMLElement): Renderer {
   shuttle.add(skirt, cork, band);
   scene.add(shuttle);
 
-  // A short streak behind the shuttle, so a fast shot can be followed by eye.
-  const TRAIL = 14;
+  // A short streak behind the shuttle, so a fast shot can be followed by eye: its last positions, newest first.
+  const TRAIL = 16;
   const trailPoints = new Float32Array(TRAIL * 3);
-  const trailGeometry = new THREE.BufferGeometry();
-  trailGeometry.setAttribute("position", new THREE.BufferAttribute(trailPoints, 3));
-  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
-  trail.frustumCulled = false;
-  scene.add(trail);
+  const fx = createFx();
+  scene.add(fx.group);
+  let reduced = false;
 
   const shuttleShadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.1, 16),
@@ -166,6 +201,9 @@ export function createRenderer(mount: HTMLElement): Renderer {
   const follow = createFollow();
   const aim = new THREE.Quaternion();
   const quality = createQuality(Math.min(window.devicePixelRatio || 1, 2));
+  const post = createPost(renderer, scene, camera);
+  post.grade(GRADES[venue]);
+  post.mark(scene);
   let lastFrame = 0;
   const dir = new THREE.Vector3();
   const lie = new THREE.Vector3(0, 0, 1);
@@ -176,6 +214,7 @@ export function createRenderer(mount: HTMLElement): Renderer {
     aspect = w / h;
     renderer.setPixelRatio(quality.now().pixelRatio);
     renderer.setSize(w, h, false);
+    post.resize(w, h, quality.now().pixelRatio);
     camera.aspect = aspect;
     fitted = null;
   };
@@ -188,7 +227,7 @@ export function createRenderer(mount: HTMLElement): Renderer {
       dir.set(p.x, p.y, p.z).project(camera);
       return { x: (dir.x * 0.5 + 0.5) * mount.clientWidth, y: (0.5 - dir.y * 0.5) * mount.clientHeight };
     },
-    render(w, _alpha, view) {
+    render(w, alpha, view) {
       const wanted = view.venue ?? "yard";
       if (wanted !== venue) {
         // The match has moved: the old place is taken down and the new one put up. It costs a frame or two, once.
@@ -196,7 +235,10 @@ export function createRenderer(mount: HTMLElement): Renderer {
         venue = wanted;
         stage = buildStage(scene, anisotropy, venue);
         stage.setShadows(quality.now().shadows);
+        post.grade(GRADES[venue]);
+        post.mark(scene);
       }
+      reduced = view.reducedMotion === true;
       const end = courtEnd(w, view.human);
       const now = performance.now();
       const frame = lastFrame > 0 ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
@@ -208,8 +250,8 @@ export function createRenderer(mount: HTMLElement): Renderer {
       }
       // Tip back for a shuttle that is about to leave the top of the screen: where it is now and where it will be.
       const flying = w.shuttle.state === "flying" && w.flight !== null && w.phase === "rally";
-      const ahead = flying ? [w.shuttle.pos, shuttleAt(w, w.time + 0.25), shuttleAt(w, w.time + 0.5)] : [];
-      stepFollow(follow, liftFor(base, aspect, ahead), frame);
+      const coming = flying ? [w.shuttle.pos, shuttleAt(w, w.time + 0.25), shuttleAt(w, w.time + 0.5)] : [];
+      stepFollow(follow, liftFor(base, aspect, coming), frame);
       const pose = override ?? lifted(base, follow.lift);
       camera.fov = pose.fovDeg;
       camera.position.set(pose.position.x, pose.position.y, pose.position.z);
@@ -224,7 +266,13 @@ export function createRenderer(mount: HTMLElement): Renderer {
 
       // The characters live on the match clock: a paused match holds its pose, a fast-forwarded one keeps up.
       const fresh = !drawn || drawn.world !== w || w.time < drawn.time;
-      const dt = fresh || !drawn ? 0 : Math.min(0.1, w.time - drawn.time);
+      // The match moves in fixed steps and the screen shows frames when it likes. Everything that moves is drawn
+      // where it will be at the moment of this frame, a fraction of a step past the last one, so that movement is
+      // even on any screen instead of advancing by one step in some frames and two or three in others.
+      const ahead = w.phase === "over" ? 0 : Math.min(1, Math.max(0, alpha)) * DT;
+      const shown = w.time + ahead;
+      const dt = fresh || !drawn ? 0 : Math.min(0.1, Math.max(0, shown - drawn.shown));
+      if (fresh) fx.clear();
       for (const side of ["A", "B"] as const) {
         const p = w.players[side];
         const sideEnd = courtEnd(w, side);
@@ -241,15 +289,35 @@ export function createRenderer(mount: HTMLElement): Renderer {
         }
         if (w.phase === "serve" || w.phase === "rally") setMood(a.animator, "play", w.time);
         if (dt > 0 || a.at === null || fresh || jumped) {
-          a.character.apply(stepAnimator(a.animator, p, sideEnd, w, dt));
+          const drawnPose = stepAnimator(a.animator, p, sideEnd, w, dt, ahead, reduced);
+          a.character.apply(drawnPose);
           if (footstep && dt > 0 && a.animator.gait.plants.length > 0) footstep(side);
+          fx.racket(side === "A" ? 0 : 1, drawnPose.racketHead, drawnPose.hand.R, dt, fresh || jumped || reduced);
+          // Dust where a jump comes down, and a longer smear of it where a dive slides.
+          if (a.animator.landedAt !== a.landed) {
+            if (a.animator.landedAt > a.landed && dt > 0 && !reduced) fx.puff(p.pos.x, p.pos.z, 0.85);
+            a.landed = a.animator.landedAt;
+          }
+          const dive = p.stroke?.dive ?? null;
+          if (dive && a.dove !== dive && shown >= p.stroke!.hitAt) {
+            a.dove = dive;
+            if (!reduced) fx.puff(p.pos.x, p.pos.z, 1.5);
+          }
         }
         a.at = { x: p.pos.x, z: p.pos.z };
+        // The patch stays under the body and thins as the feet leave the floor.
+        const body = a.character.centre();
+        const up = Math.max(0, body.y - 0.75);
+        a.patch.position.x = body.x;
+        a.patch.position.z = body.z;
+        a.patch.scale.setScalar(0.95 + up * 0.9);
+        a.patch.renderOrder = 1;
       }
-      drawn = { world: w, time: w.time };
+      drawn = { world: w, time: w.time, shown };
 
       const s = w.shuttle;
-      shuttle.position.set(s.pos.x, Math.max(0.035, s.pos.y), s.pos.z);
+      const at = s.state === "flying" && w.flight !== null ? shuttleAt(w, shown) : s.pos;
+      shuttle.position.set(at.x, Math.max(0.035, at.y), at.z);
       const speed = Math.hypot(s.vel.x, s.vel.y, s.vel.z);
       if (s.state === "held") {
         shuttle.quaternion.setFromUnitVectors(UP, dir.set(0, -1, 0));
@@ -269,21 +337,24 @@ export function createRenderer(mount: HTMLElement): Renderer {
       // size, and grows as it leaves the racket.
       const grown = s.state === "held" ? 0 : Math.min(1, Math.max(0, (w.time - w.flightStart) / 0.2));
       shuttle.scale.setScalar(0.5 + ((aspect < 1 ? 1.7 : 1.2) - 0.5) * grown);
-      trail.visible = s.state === "flying" && w.flight !== null;
-      if (trail.visible) {
-        for (let i = 0; i < TRAIL; i += 1) {
-          const p = shuttleAt(w, Math.max(w.flightStart, w.time - i * 0.016));
+      let trailed = 0;
+      if (s.state === "flying" && w.flight !== null) {
+        for (let i = 0; i < TRAIL && shown - i * 0.011 >= w.flightStart; i += 1) {
+          const p = shuttleAt(w, shown - i * 0.011);
           trailPoints[i * 3] = p.x;
           trailPoints[i * 3 + 1] = p.y;
           trailPoints[i * 3 + 2] = p.z;
+          trailed = i + 1;
         }
-        trailGeometry.attributes.position!.needsUpdate = true;
       }
-      shuttleShadow.position.x = s.pos.x;
-      shuttleShadow.position.z = s.pos.z;
-      const lift = 1 + s.pos.y * 0.22;
+      fx.trail(trailPoints, trailed, speed, camera);
+      // After the last point the match's clock has stopped, but the paper must still come down.
+      fx.update(w.phase === "over" ? frame : dt, camera);
+      shuttleShadow.position.x = at.x;
+      shuttleShadow.position.z = at.z;
+      const lift = 1 + at.y * 0.22;
       shuttleShadow.scale.set(lift, lift, 1);
-      (shuttleShadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.1, 0.34 - s.pos.y * 0.035);
+      (shuttleShadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.1, 0.34 - at.y * 0.035);
 
       // Where the incoming shuttle will come down, so the player knows where to run.
       const incoming = w.phase === "rally" && s.state === "flying" && w.lastHitter !== null && w.lastHitter !== view.human && w.flight !== null;
@@ -293,7 +364,7 @@ export function createRenderer(mount: HTMLElement): Renderer {
       cue.visible = lit;
       halo.visible = lit;
       if (lit) {
-        halo.position.set(s.pos.x, s.pos.y, s.pos.z);
+        halo.position.set(at.x, at.y, at.z);
         // Flat to the screen, whatever the camera is doing.
         halo.quaternion.copy(camera.quaternion);
         halo.scale.setScalar((aspect < 1 ? 1.5 : 1.1) * (view.reducedMotion ? 1 : 1 + 0.1 * Math.sin(w.time * 18)));
@@ -307,13 +378,15 @@ export function createRenderer(mount: HTMLElement): Renderer {
       }
 
       renderer.info.reset();
-      renderer.render(scene, camera);
+      if (quality.now().post) post.render(fx.glowing());
+      else renderer.render(scene, camera);
       last = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 
       // If frames run slow for a while, draw fewer pixels or do without the sun's shadows rather than drop the
       // frame rate. The canvas keeps its size on the page, so the camera is not refitted.
       if (lastFrame > 0 && quality.frame(now - lastFrame)) {
         renderer.setPixelRatio(quality.now().pixelRatio);
+        post.resize(Math.max(1, mount.clientWidth), Math.max(1, mount.clientHeight), quality.now().pixelRatio);
         stage.setShadows(quality.now().shadows);
       }
       lastFrame = now;
@@ -327,6 +400,11 @@ export function createRenderer(mount: HTMLElement): Renderer {
       override = pose;
     },
     onEvent(e, w) {
+      // Someone who asked for less motion gets no flashes, dust or racket arcs: the shuttle's streak stays, since
+      // it is what the eye follows.
+      if (e.type === "hit" && !reduced) fx.hit(e.at, e.grade, e.speed);
+      if (e.type === "landed" && !reduced) fx.puff(e.at.x, e.at.z, 0.7);
+      if (e.type === "matchOver" && !reduced) fx.confetti(w.players[e.winner].pos.x, w.players[e.winner].pos.z);
       if (e.type !== "point") return;
       stage.react(reactionTo(w, e), courtEnd(w, e.to));
       for (const side of ["A", "B"] as const) {
@@ -335,10 +413,18 @@ export function createRenderer(mount: HTMLElement): Renderer {
       }
     },
     dispose() {
-      for (const a of Object.values(actors)) a.character.dispose();
+      for (const a of Object.values(actors)) {
+        a.character.dispose();
+        a.patch.removeFromParent();
+      }
+      patchGeometry.dispose();
+      patchMaterial.map?.dispose();
+      patchMaterial.dispose();
+      post.dispose();
       stage.dispose();
-      // What this file made itself: the shuttle, its trail and shadow, and the two rings on the floor.
-      for (const made of [shuttle, trail, shuttleShadow, marker, cue, halo]) {
+      // What this file made itself: the shuttle and its shadow, and the rings that say where and when to hit.
+      fx.dispose();
+      for (const made of [shuttle, shuttleShadow, marker, cue, halo]) {
         made.traverse((o) => {
           const part = o as THREE.Mesh;
           part.geometry?.dispose();

@@ -127,9 +127,50 @@ Không có tệp mô hình hay tệp chuyển động nào. Mỗi khung hình, `
 
 Thời gian vung vợt được làm tròn lên cho khớp bước mô phỏng (`windupFor`), để vòng báo "bấm ngay", cú đánh và hình vẽ cùng tính một thời điểm.
 
+### Đợt nâng hình ảnh (2026-12-28)
+
+Chủ dự án chấm bản trước 4 điểm và muốn 7–8, với điều kiện đi kèm: **chơi phải mượt ít nhất như trước**. Mô phỏng, luật và cách nhận phím không đổi một dòng; mọi thay đổi nằm trong `render/`.
+
+**Vẽ giữa hai bước mô phỏng.** Trận đấu chạy 120 bước mỗi giây, màn hình thì 60, 90, 120 hay 144 lần, nên một khung hình hiếm khi rơi đúng vào một bước. Trước đây hình được vẽ ở bước gần nhất, nên trên màn hình 144 Hz có khung lặp lại vị trí cũ rồi khung nhảy gấp đôi. Giờ `render(w, alpha, view)` vẽ ở thời điểm `w.time + alpha × DT`: người chơi được đẩy tới theo vận tốc, quả cầu lấy từ `shuttleAt`, và đồng hồ của nhân vật cũng là thời điểm đó (`stepAnimator(…, ahead)`). Mô phỏng không bị đụng tới: đây chỉ là chỗ đặt hình.
+
+**Thân hình** (`character/rig.ts`). Các khối trụ thẳng được thay bằng khối tiện tròn có độ thon (`turned`): bắp đùi, bắp chân, cánh tay có chỗ phình chỗ thắt; áo bỏ trong quần với cạp quần riêng, tay áo có viền; giày có đế, mũi, gót; bàn tay có ngón cái; ba kiểu tóc dựng từ nhiều khối; vợt có cán, chụp cán, cổ vợt và khung tròn. Mặt là ảnh vẽ 512×256 cho từng trạng thái (`neutral`, `effort`, `joy`, `down`, `blink`): mắt có tròng, đốm sáng và mi, lông mày theo màu tóc, má hồng. Áo là ảnh vẽ 512×256 theo từng nhân vật (`pattern`: `slash`, `polo`, `yoke`, `vee`), có biểu trưng quả cầu trước ngực và số hoặc chữ sau lưng (`Look.back`); chữ được vẽ lại khi phông chữ tải xong. Các phần cứng nhiều màu (giày, tay, đầu tóc, vợt) được gộp mỗi phần thành một lưới màu ở đỉnh, nên dù chi tiết hơn nhiều, **số lệnh vẽ giảm** so với bản cũ.
+
+**Chuyển động** (`character/pose.ts`), vẫn là toán thuần và vẫn theo luật "vợt đi trước":
+
+- Đứng chờ cầu thì nhún nhẹ trên mũi chân (1,4 cm), vào và ra từ từ nên không giật khi chuyển sang chạy hay đánh. Ngực phập phồng, mắt chớp, mỗi nhân vật một nhịp riêng.
+- Chạy: hông nhấp nhô theo sải chân, vai xoay ngược sải, tay không vợt đánh theo nhịp.
+- Cú đánh trên đầu: lưng ưỡn ra sau trước khi vợt đi, rồi đổ người qua cú đánh. **Cú đập bật khỏi sàn** 20 cm, hai chân cắt kéo, lúc đáp gối chùng xuống 7 cm rồi duỗi lại; chỗ đáp có vòng bụi.
+- **Vợt đi tiếp sau khi chạm cầu** (trước đây dừng tại chỗ rồi trôi về tư thế chờ): chéo qua người với cú trên đầu, vòng ra trước với cú ngang, hất lên với cú dưới thấp, rồi mới về. Nó rời điểm chạm chậm, nên đúng lúc chạm mặt vợt vẫn ở chỗ quả cầu; kiểm thử "vợt ở đúng quả cầu" vẫn giữ ngưỡng 5 cm.
+- Thắng điểm: nắm tay giơ cao theo từng nhịp nhảy, hoặc nắm tay kéo về ngực. Thua điểm: tay chống hông, cúi mặt, lắc đầu.
+
+**Hiệu ứng** (`render/fx.ts`), tất cả là lưới dựng sẵn và dùng lại, không tạo mảng mới mỗi khung:
+
+- Vệt sau quả cầu: một dải 16 đoạn luôn quay mặt về máy quay, không có khi cầu bay chậm, dày và ấm màu dần khi cầu nhanh.
+- Vệt cong sau đầu vợt khi vung nhanh (6 đoạn, mờ).
+- Chớp sáng hình sao ở điểm chạm cầu: to và vàng với cú "Chuẩn!", nhỏ và xám với cú lệch; tắt sau 0,14–0,2 giây.
+- Vòng bụi trên sàn khi cầu rơi, khi tiếp đất sau cú đập, khi lao người.
+- Máy quay **không rung** theo cú đánh. Bản đầu của đợt này có rung vài centimét ở cú đập và cú phông mạnh; chủ dự án chơi thử ngày 2026-12-30 thấy nó giống khung hình bị giật nên đã bỏ hẳn.
+- Hoa giấy rơi quanh người thắng trận (140 mảnh, một lệnh vẽ); **không có** khi giảm chuyển động.
+
+**Chất liệu** (`render/look.ts`). Bảng sáng tối của kiểu vẽ hoạt hình giờ là dải 64 điểm ảnh chuyển mềm thay cho ba nấc cứng. Nhân vật có viền sáng ở mép (`rim`, chèn vào chương trình tô bóng của three bằng `onBeforeCompile`). Viền mực là bản sao lộn mặt được đẩy ra theo pháp tuyến, bề rộng tính theo khoảng cách tới máy quay nên nhìn gần hay xa nét vẫn đều; viền không ghi độ sâu và được vẽ trước phần thân, nên chỉ còn nét ở mép ngoài của cả người, không còn nét cắt ngang giữa tay áo và thân. Màu được ép về màn hình bằng `NeutralToneMapping`.
+
+**Quầng sáng** (`render/post.ts`). Cảnh vẫn vẽ thẳng ra màn hình như trước (giữ khử răng cưa sẵn có). Sau đó chỉ những vật phát sáng (lớp `GLOW_LAYER`: bóng đèn, màn hình, chớp sáng ở điểm chạm cầu) được vẽ lại vào một ảnh nhỏ bằng một phần tư màn hình, làm nhòe hai lượt, rồi phủ lên cùng lúc với viền tối bốn góc bằng một lượt vẽ toàn màn hình. Trước các vật sáng, người chơi (lớp `SHADE_LAYER`) được vẽ màu đen vào cùng ảnh nhỏ đó, có bộ đệm chiều sâu, để quầng của biển LED không tràn qua người đứng trước nó. Hai nguồn sáng của mỗi sân nằm trên mọi lớp: lượt quầng sáng chỉ nhìn một lớp, và nếu nguồn sáng không nằm trong lớp đó thì three coi là ánh sáng đã đổi và dựng lại mọi chất liệu có ánh sáng ở khung sau. Lượt này bị bỏ hẳn khi không vật sáng nào nằm trong khung hình của máy quay và không có chớp nào trên màn hình. Cách làm đầu tiên (bộ `EffectComposer` với `UnrealBloomPass` của three, vẽ cả cảnh vào ảnh trung gian) đã bị bỏ vì quá chậm trên card tích hợp: bộ tự hạ chất lượng tắt nó ngay ở giây đầu. Mỗi sân có một bộ số riêng (`GRADES` trong `render/index.ts`).
+
+`render/quality.ts` giờ có ba nấc: máy chậm thì bỏ quầng sáng trước, rồi giảm số điểm ảnh, rồi tắt bóng. Nấc nào làm khung hình nhanh lại thì được giữ hẳn: nếu sau đó lại chậm (đổi sang sân nặng hơn) thì game bỏ tiếp nấc sau, không bật lại nấc trước. Luật cũ vẫn giữ: bỏ mà khung hình không nhanh lên ít nhất 10% thì trả lại.
+
 ## Sân trường
 
-Dựng hoàn toàn bằng mã trong `render/scene/`. Mọi vật đứng yên (dãy lớp, tường rào, ghế đá, xe đạp, thân cây) được gộp thành **một** lưới, màu nằm ở đỉnh (`scene/kit.ts`), nên cả sân chỉ tốn một lệnh vẽ. Nền bê tông, mặt sân sơn, băng rôn và bảng tên là ảnh vẽ bằng canvas lúc mở game. Tán cây, lá cờ và học sinh là lưới riêng vì chúng cử động. Một nguồn sáng mặt trời với một bản đồ bóng 1024.
+Dựng hoàn toàn bằng mã trong `render/scene/`. Mọi vật đứng yên (dãy lớp, tường rào, ghế đá, xe đạp, thân cây, dãy nhà phố) được gộp thành **một** lưới, màu nằm ở đỉnh (`scene/kit.ts`), nên cả sân chỉ tốn một lệnh vẽ. Nền, mặt sân sơn, băng rôn và bảng tên là ảnh vẽ bằng canvas lúc mở game. Tán cây, lá cờ, cánh hoa và học sinh là lưới riêng vì chúng cử động.
+
+Làm lại ở đợt nâng hình ảnh 2026-12-28:
+
+- **Dãy lớp** (`school.ts`): thân nhà hai tầng, mái ngói hai dốc có đầu hồi, khối giữa nhô lên mang bảng tên trường và đồng hồ, cột có đế và đầu cột, lan can, cửa có ô thoáng, cửa sổ kính có chớp lá sách, bồn hoa gạch. Hai băng rôn, bảng tên và đồng hồ dùng chung một ảnh và một lưới.
+- **Phố sau tường** (`houses.ts`): 24 căn nhà ống màu nhạt (ban công, mái hiên, bồn nước, cục nóng điều hòa), cột điện với dây võng. **Bầu trời** (`sky.ts`) là một vòm với ảnh vẽ 2048×1024: trời chiều, mây, hai lớp mái nhà mờ xa. Sương mù màu trời từ 26 m đến 135 m.
+- **Cây phượng** (`tree.ts`, `buildGrove`): năm cây, thân cong quét vôi, cành vươn tới từng cụm lá, 18 cụm lá mỗi cây, hoa đỏ. Cả năm tán là **một** lệnh vẽ; lá đung đưa trong chương trình tô đỉnh nên không tốn gì ở phía JavaScript.
+- **Cánh phượng rơi** (`petals.ts`): 54 cánh, một lệnh vẽ, chuyển động tính hết trong chương trình tô đỉnh; ẩn khi người dùng chọn giảm chuyển động.
+- **Bóng nắng vẽ sẵn** (`shade.ts`, `light.ts`): bóng của mọi vật đứng yên (nhà, cột, lưới, lan can, tán cây có đốm nắng lọt qua lá) được vẽ thẳng vào ảnh nền và ảnh mặt sân lúc dựng sân, thay vì đi qua bản đồ bóng. Bản đồ bóng 1024 giờ chỉ còn vẽ hai người chơi và thân các em học sinh, nên rẻ hơn trước dù cảnh nhiều chi tiết hơn. Cái giá: bóng người chơi không đổ lên ghế hay tường, và chỗ bóng thật của một em học sinh chồng lên bóng vẽ sẵn của ghế thì tối hai lần.
+- **Sân**: nền bê tông có đường lát, lối gạch đỏ dọc dãy lớp, cánh hoa rụng, hình phấn (lò cò, ô ăn quan); mặt sân hai sắc xanh có vết mòn; lưới dệt mịn hơn, có băng trắng.
+- **Học sinh** (`crowd.ts`): đầu to tròn, tóc có mái, bím tóc và váy cho bé gái, mắt, má hồng, khăn quàng có nút thắt. Cách phản ứng và cấu trúc ba lưới mỗi em không đổi.
 
 Máy quay đứng sau người chơi và tự lùi, ngửa lên khi cầu sắp bay khỏi mép trên (`lifted`, `liftFor`, `stepFollow` trong `camera.ts`).
 
@@ -153,13 +194,23 @@ Trong `render/scene/arena.ts`: thảm đấu xanh trên nền thảm sẫm hơn 
 
 **Trọng tài chính** ngồi ghế cao cạnh cột lưới, ngay giữa sân (z = 0). Đầu quay theo quả cầu; sau mỗi điểm, 0,2 giây sau khi cầu rơi, giơ ngang cánh tay về phía **đầu sân của người vừa thắng điểm** và hạ xuống đúng lúc hết quãng nghỉ sau điểm (`POINT_PAUSE`, 1,6 giây), vì hết ván thì tới lúc đó hai người đã đổi sân (`Stage.react(r, end)`; đầu sân lấy lúc ghi điểm). Đối diện qua lưới là trọng tài giao cầu, bốn góc là bốn trọng tài biên; năm người này ngồi yên. Không ai ngồi sau vạch cuối sân, vì máy quay đứng ở đó. Trong nhà thi đấu không có tiếng còi: điểm được báo bằng tay trọng tài và tiếng khán đài.
 
-**Khán đài** (`render/scene/stands.ts`): bốn dãy quanh sân, 1.990 người, kín 93% chỗ, cứ 14 ghế có một lối đi. Mỗi người là thân, đầu và hai tay, vẽ bằng `InstancedMesh`: ba lưới cho mỗi dãy, tức 12 lệnh vẽ cho cả nhà. Dãy nào không lọt vào khung hình thì không được vẽ: mỗi khung, hộp bao của từng dãy được thử với khung nhìn của máy quay (`Stands.update(time, still, camera)`). Trong trận, dãy sau lưng máy quay (591 người) luôn bị bỏ, còn 1.399 người; trên điện thoại cầm dọc thường không dãy nào được vẽ. Phép thử có sẵn của three (một khối cầu bao cả dãy) không dùng được, vì máy quay đứng lọt trong khối cầu của dãy sau lưng nó; lượt soát mã ngày 2026-12-25 đo ra điều này. Một nửa cổ vũ mỗi bên, chia ngẫu nhiên. Phản ứng lấy từ cùng một `Reaction` như sân trường:
+**Khán đài** (`render/scene/stands.ts`): bốn dãy quanh sân, 1.898 người (trước đợt 2026-12-28 là 1.990; ghế ở chỗ hai đường hầm cuối sân bị bỏ trống), kín 93% chỗ, cứ 14 ghế có một lối đi. Mỗi người là thân, đầu và hai tay, vẽ bằng `InstancedMesh`: ba lưới cho mỗi dãy, tức 12 lệnh vẽ cho cả nhà. Dãy nào không lọt vào khung hình thì không được vẽ: mỗi khung, hộp bao của từng dãy được thử với khung nhìn của máy quay (`Stands.update(time, still, camera)`). Trong trận, dãy sau lưng máy quay (544 người) luôn bị bỏ, còn 1.354 người; trên điện thoại cầm dọc thường không dãy nào được vẽ. Phép thử có sẵn của three (một khối cầu bao cả dãy) không dùng được, vì máy quay đứng lọt trong khối cầu của dãy sau lưng nó; lượt soát mã ngày 2026-12-25 đo ra điều này. Một nửa cổ vũ mỗi bên, chia ngẫu nhiên. Phản ứng lấy từ cùng một `Reaction` như sân trường:
 
 - Điểm nhỏ (độ nóng dưới 0,4): nửa nhà của người thắng điểm vỗ tay tại chỗ.
 - Từ 0,4: hai phần ba trong số họ đứng bật dậy giơ tay hoặc vẫy, phần còn lại vỗ tay; mỗi người trễ 0,05 đến 0,6 giây.
 - Cú ăn điểm sau loạt đánh hay (từ 0,6) và điểm kết trận: nửa nhà bên kia cũng vỗ tay.
 - Điểm kết trận: không ai chỉ vỗ tay, cả nửa nhà đứng dậy 5 giây.
 - Giữa hai điểm khán đài đứng yên và không tốn gì: ma trận chỉ được ghi lại trong lúc có phản ứng (tối đa 7,5 giây sau một điểm).
+
+Làm lại ở đợt nâng hình ảnh 2026-12-28 (giao diện `Stage` không đổi):
+
+- **Khán giả** có thân thon có vai, đầu có tóc, hai tay; mỗi người 76 tam giác (trước là 90). Chương trình tô riêng, không tính ánh sáng từng điểm ảnh: màu theo hàng ghế, sáng ở mép. Đung đưa lúc ngồi, quay đầu theo quả cầu và chồm tới khi loạt đánh căng đều tính trong chương trình tô đỉnh; ma trận vẫn chỉ được ghi lại trong lúc có phản ứng.
+- **Biển LED** (`led.ts`): mọi dải biển quanh sân gộp thành một lưới, chữ (tên game và BADMINTON HUB) chạy chậm, mỗi dải hiện bao nhiêu vòng chữ là tùy chiều dài của nó nên chữ không bị bóp méo và một dải có thể dừng giữa chừng một chữ, có vệt sáng quét và chớp vàng khi có điểm. Bốn màn hình góc và hai màn hình cuối sân là một lưới, hiện tỉ số của trận đang đánh; ảnh của chúng chỉ được vẽ lại khi tỉ số đổi. `shed()` cho một lưới độ sáng khác trong lượt quầng sáng, để quầng không làm trắng cả biển.
+- **Nhà** (`hall.ts`): vỏ nhà, sàn có ảnh sáng tối vẽ sẵn, khung khán đài có lối đi và đèn bậc, lan can, hai đường hầm có máy quay truyền hình, giàn thép mái, tầng trên là một tấm ảnh vẽ. Phần dựng hình là một lưới gộp, không đổ bóng.
+- **Đèn** (`beams.ts`): giàn treo, 20 chóa đèn, tám luồng sáng (một lưới cộng màu; tắt trên màn hình dọc). Vẫn chỉ có một nguồn sáng trời và một nguồn sáng chính: vùng sáng trên thảm, bóng đèn phản chiếu và ánh hắt trên sàn là ảnh vẽ hoặc tính trong chương trình tô của thảm (`matSurface` trong `arena.ts`).
+- **Máy ảnh chớp** trên khán đài: 150 điểm, chỉ hiện ở điểm nóng và điểm kết trận.
+- Trọng tài tròn trịa hơn, dùng chung một chất liệu có viền sáng. Bảng điểm cạnh sân không đổi.
+- Người chọn giảm chuyển động: khán đài không đung đưa, biển không chạy chữ và không chớp, luồng sáng đứng yên, không có máy ảnh chớp.
 
 Hai dãy cuối sân đặt lùi ra xa (từ 22,5 m) vì máy quay trên màn hình dọc lùi tới 20 m và cao tới 16 m; kiểm thử `tests/stands.test.ts` kiểm rằng với mọi tỉ lệ màn hình, máy quay không bao giờ nằm giữa khán giả.
 
@@ -228,7 +279,42 @@ Nhà thi đấu, đo lại cùng cách ngày 2026-12-25 (sân trường đo lạ
 | 1920×1080, tỉ lệ điểm ảnh 1 | 17,0 ms | 33,3 ms | 337 | 176 nghìn |
 | 390×844, tỉ lệ điểm ảnh 2 | 16,7 ms | 16,8 ms | 325 | 101 nghìn |
 
-Đây là số đo sau khi bỏ vẽ các dãy ngoài khung hình (trước đó là 229 và 227 nghìn tam giác, vì dãy sau lưng máy quay vẫn bị vẽ). Ở lượt đo này máy đang chạy việc khác, nên dòng 1920×1080 có vài khung bị rớt (1 % chậm nhất là 33 ms); lượt đo trước, khi máy rảnh, là 16,8 ms với nhiều tam giác hơn. Nhà thi đấu nhiều gần gấp đôi số tam giác của sân trường trên màn hình ngang (1.399 khán giả, mỗi người chừng 90 tam giác) nhưng số lệnh vẽ như nhau. Tức là giữ được 60 khung hình mỗi giây, bị chặn bởi tần số màn hình. Số lệnh vẽ và tam giác tính cả lượt vẽ bóng. Phần lớn lệnh vẽ là hai nhân vật (mỗi khối hình một lưới, cộng viền). **Chưa đo trên điện thoại thật nào.** Nếu khung hình chậm kéo dài, game tự giảm số điểm ảnh, rồi tắt bóng mặt trời (`render/quality.ts`). Nếu giảm mà khung hình không nhanh hơn ít nhất 10% thì đó là màn hình tự chậm (điện thoại bật tiết kiệm pin chỉ vẽ 30 khung hình mỗi giây): game trả lại mức cũ và thôi không thử nữa.
+Đây là số đo sau khi bỏ vẽ các dãy ngoài khung hình (trước đó là 229 và 227 nghìn tam giác, vì dãy sau lưng máy quay vẫn bị vẽ). Ở lượt đo này máy đang chạy việc khác, nên dòng 1920×1080 có vài khung bị rớt (1 % chậm nhất là 33 ms); lượt đo trước, khi máy rảnh, là 16,8 ms với nhiều tam giác hơn. Nhà thi đấu nhiều gần gấp đôi số tam giác của sân trường trên màn hình ngang (1.399 khán giả, mỗi người chừng 90 tam giác) nhưng số lệnh vẽ như nhau. Tức là giữ được 60 khung hình mỗi giây, bị chặn bởi tần số màn hình. Số lệnh vẽ và tam giác tính cả lượt vẽ bóng. Phần lớn lệnh vẽ là hai nhân vật (mỗi khối hình một lưới, cộng viền). **Chưa đo trên điện thoại thật nào.** Nếu khung hình chậm kéo dài, game tự bỏ quầng sáng (từ đợt 2026-12-28), rồi giảm số điểm ảnh, rồi tắt bóng mặt trời (`render/quality.ts`). Nếu giảm mà khung hình không nhanh hơn ít nhất 10% thì đó là màn hình tự chậm (điện thoại bật tiết kiệm pin chỉ vẽ 30 khung hình mỗi giây): game trả lại mức cũ và thôi không thử nữa.
+
+### Sau đợt nâng hình ảnh (2026-12-28)
+
+Cùng máy, cùng card **Intel UHD Graphics 770**. Hai cách đo, vì chúng trả lời hai câu hỏi khác nhau.
+
+**Có rớt khung hình không** (`npx playwright test perf --workers=1`, 30 giây theo nhịp màn hình 60 Hz):
+
+| Khung | Sân | Trung bình | 1 % khung chậm nhất | Lệnh vẽ | Tam giác |
+|---|---|---|---|---|---|
+| 1920×1080, tỉ lệ 1 | sân trường | 16,9 ms | 16,8 ms | 232 | 131 nghìn |
+| 1920×1080, tỉ lệ 1 | nhà thi đấu | 17,0 ms | 16,8 ms | 272 | 183 nghìn |
+| 390×844, tỉ lệ 2 | sân trường | 16,8 ms | 16,8 ms | 192 | 103 nghìn |
+| 390×844, tỉ lệ 2 | nhà thi đấu | 16,7 ms | 16,8 ms | 263 | 119 nghìn |
+
+Tức là vẫn 60 khung hình mỗi giây ở cả bốn trường hợp, và bộ tự hạ chất lượng không phải can thiệp (`post` và `shadows` còn bật, tỉ lệ điểm ảnh giữ nguyên).
+
+**Mỗi khung tốn bao nhiêu** (không bị màn hình chặn: mỗi khung hình chạy một bước rồi đọc lại một điểm ảnh để buộc card vẽ xong; trung bình 600–900 khung, hai lượt, máy rảnh):
+
+| Khung | Sân | Bản trước | Bản này |
+|---|---|---|---|
+| 1920×1080, tỉ lệ 1 | sân trường | 6,4–6,6 ms | 7,1 ms |
+| 1920×1080, tỉ lệ 1 | nhà thi đấu | 7,5–7,7 ms | 10,7–10,8 ms |
+| 390×844, tỉ lệ 2 | sân trường | 5,0–5,2 ms | 5,3 ms |
+| 390×844, tỉ lệ 2 | nhà thi đấu | 5,7–6,2 ms | 6,3 ms |
+
+Phần mã chạy (mô phỏng và gửi lệnh vẽ) gần như không đổi: 1,3 → 1,1 ms ở sân trường, 1,7 → 2,0 ms ở nhà thi đấu; số lệnh vẽ giảm (337 → 232 và 330 → 272) dù số tam giác tăng. Phần tăng nằm ở card đồ họa. Nhà thi đấu trên màn hình lớn là chỗ đắt nhất: thêm khoảng 3 ms, trong đó 1,2 ms là của nhân vật, quầng sáng và chỉnh tông màu, 2,1 ms là của nhà thi đấu dựng lại. Đo bằng cách tắt từng thứ: quầng sáng 1,0 ms, bóng đổ 0,8 ms, chỉnh tông màu 0,5 ms, sương 0,3 ms; thay **mọi** bề mặt bằng màu trơn chỉ bớt được 1,4 ms, nên không có một chương trình tô nào đáng bị cắt riêng. Còn dư 36% thời gian của một khung 60 Hz trên card tích hợp này (trước là 54%). Máy yếu hơn thì `quality.ts` bỏ quầng sáng trước tiên.
+
+Hai thứ đã cắt sau khi đo:
+
+- Bộ `EffectComposer` của three bị thay bằng lượt quầng sáng nhỏ (xem "Đợt nâng hình ảnh").
+- Ở sân trường, thứ duy nhất phát sáng là mặt trời, mà mặt trời ở sau lưng máy quay gần suốt trận. Lượt quầng sáng giờ bị bỏ khi không vật sáng nào nằm trong khung hình (`lit()` trong `post.ts`): 7,5 → 7,1 ms.
+
+**Khung khựng.** Trong Chromium không cửa sổ của Playwright (card thật, ANGLE trên Direct3D 11), mỗi lần game ghi lại một vùng đệm đỉnh hoặc đẩy lại một ảnh lên card thì ba khung hình sau card đứng 50–130 ms. Bản trước cũng bị ở sân trường, mỗi lần giao cầu một lần (vệt sau quả cầu). Các vùng đệm được ghi lại mỗi khung (dải vệt trong `fx.ts`, lá cờ, hoa giấy) giờ được khai báo `DynamicDrawUsage`, và trong chế độ đó các lần khựng ở cú giao cầu hết hẳn; còn lại là lần đẩy ảnh bảng điểm sau mỗi điểm, rơi vào quãng nghỉ 1,6 giây. Trong **Edge thật** (cùng bài đo, 30 giây mỗi sân, ngưỡng 25 ms): sân trường 0 khung chậm (bản trước 1), nhà thi đấu 1 khung chậm, là lúc dựng sân. Lần dựng nhà thi đấu đó dài hơn trước (khoảng 0,5 giây so với 0,2 giây); nó xảy ra một lần, lúc sân lần đầu hiện ra trên màn hình chọn, không phải giữa trận.
+
+**Chưa đo trên điện thoại thật nào**, và chưa đo ở màn hình 120 Hz hay 144 Hz: ở đó nhà thi đấu 1920×1080 trên card này (10,8 ms mỗi khung) không còn kịp 120 khung hình mỗi giây như bản trước (7,6 ms), dù hình vẫn đều nhờ vẽ giữa hai bước mô phỏng.
 
 ## Điều chỉnh cảm giác
 
@@ -246,6 +332,22 @@ Hai khóa `localStorage`, đều là tùy chọn, không phải điểm số: `s
 
 Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo cung vung và chỉ tính chạm khi cung đó cắt đường cầu. Mã làm gọn hơn: tới thời điểm vợt đi qua, cầu nằm trong tầm với quanh "điểm đẹp" thì là chạm, và đường vung (`sim/swing.ts`) được dựng đi qua đúng điểm đó. Vì game vốn tự chọn cung vung đi qua quả cầu khi người chơi đứng trong tầm, hai cách cho cùng kết quả với người chơi; cách này ít chỗ sai hơn.
 
+## Giới hạn đã biết ở đợt nâng hình ảnh (2026-12-28)
+
+- Chủ dự án chưa xem bản này. Mức "7–8 điểm" là mục tiêu của đợt, chưa phải đánh giá của ai ngoài người làm.
+- Chưa chạy trên điện thoại thật, Safari hay Firefox. Mọi số đo là từ Chromium và Edge trên một máy bàn có card Intel UHD 770.
+- Mỗi khung hình đắt hơn trước, nhất là nhà thi đấu ở 1920×1080 (xem "Hiệu năng"). Trên màn hình 120 Hz với card tích hợp, sân đó không còn đủ 120 khung hình mỗi giây.
+- Lần đầu nhà thi đấu hiện ra, hình đứng khoảng 0,5 giây (trước là 0,2 giây).
+- Sân trường: bóng đổ thật chỉ còn của người chơi và học sinh. Bóng của trường, cây và ghế là ảnh vẽ sẵn trên nền sân, không đổi theo gì cả. Tán phượng nhìn gần còn đơn giản; nửa sân bên phải ít chi tiết hơn bên trái.
+- Nhà thi đấu: đầu khán giả sáu cạnh, thấy rõ khi máy quay vào gần; luồng đèn mờ trong góc nhìn lúc đánh và tắt trên màn hình dọc; biển LED chớp khi có điểm làm chữ nhạt đi khoảng một giây; chữ số trên màn hình góc ló ra ở hai góc trên của khung hình; trọng tài không có nét viền mực như người chơi.
+- Quầng sáng không tràn qua người chơi (lớp `SHADE_LAYER`), nhưng vẫn tràn qua lưới, cột lưới, ghế trọng tài và trọng tài khi họ đứng trước biển LED.
+- Người chọn giảm chuyển động không thấy chớp sáng ở điểm chạm cầu, bụi dưới chân, vệt vợt, hoa giấy; nhân vật không nhún và không thở (`still` của `stepAnimator`). Vệt sau quả cầu được giữ vì mắt bám theo nó. Phần này mới được kiểm bằng kiểm thử đơn vị, đọc mã và ảnh tĩnh; chưa ai xem trên máy bật chế độ đó.
+- Khi hai người chơi chồng lên nhau trên màn hình, nét viền mực của người đứng gần bị thân người đứng xa che mất ở chỗ chồng: mọi nét viền được vẽ trước, mọi thân được vẽ sau.
+- Đồng hồ của tán cây và cánh hoa quay về 0 sau mỗi 3.600 giây, nên trang mở liền một giờ thì cây và hoa giật một khung hình.
+- Các đoạn chương trình tô chèn vào chất liệu của three (`onBeforeCompile`) không tự kiểm rằng chỗ chèn còn tồn tại: nâng three lên bản đổi tên các đoạn đó thì hiệu ứng mất mà không báo lỗi.
+- Bốn nhân vật vẫn chung một bộ động tác.
+- Đoạn phim trên trang chủ đã quay lại từ bản này; nó nặng 2,8 MB như trước.
+
 ## Giới hạn đã biết ở Đợt 2a (nhà thi đấu)
 
 - Cú lao người cứu cầu chưa có ai chơi thử; các con số (1,5 m, 0,6 giây) đặt theo số đo máy đấu máy. Nó áp dụng cho mọi quả cầu thấp, không riêng gần lưới, nên đỡ cú đập ở xa thân cũng dễ hơn trước. Không có tiếng riêng cho cú ngã, và khán đài không phản ứng riêng với một pha cứu cầu.
@@ -255,8 +357,6 @@ Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo
 - Chủ dự án đã chơi thử nhà thi đấu trên máy tính và trên một điện thoại ngày 2026-12-25 và nói ổn; không có số đo khung hình nào từ điện thoại đó. Nếu một máy chậm vì khán đài thì `render/quality.ts` không giúp được: nó chỉ giảm điểm ảnh và tắt bóng, còn khán đài là chi phí đỉnh hình. Khi đó: giảm `FULL`, số hàng trong `BANKS`, hoặc số cạnh của hình khán giả trong `stands.ts`.
 - Trên điện thoại cầm dọc, máy quay nhìn chúc xuống nên gần như không thấy khán đài trong trận; chỉ nghe thấy. Cầm ngang thì thấy.
 - Bốn nhân vật chỉ khác hình, không khác lối đánh. Hai tay vợt mới chưa có động tác riêng nào.
-- Khán giả giữa hai điểm ngồi yên hoàn toàn; đầu không quay theo cầu như học sinh ở sân trường.
-- Đoạn phim trên trang chủ vẫn là sân trường cũ.
 - Mỗi lần đổi sân trên màn hình chọn, sân cũ bị tháo và sân mới dựng lại (vài chục mili giây trên máy bàn; chưa đo trên điện thoại). Sân cũ trả lại hết những gì nó tạo, kể cả bản đồ bóng của đèn (`e2e/smoke.spec.ts` đếm số hình và số ảnh card đồ hoạ đang giữ trước và sau hai lần đổi sân).
 - Bấm "Đánh lại" ngay sau điểm kết trận thì trận mới bắt đầu trong lúc khán đài còn đứng reo (tới 14 giây tiếng, gần 6 giây hình). Sân trường cũng vậy. Đổi sang sân khác thì tiếng của sân cũ tắt ngay.
 - Dòng nối trong `render/index.ts` đưa đầu sân của người thắng cho trọng tài (`courtEnd(w, e.to)`) không có kiểm thử riêng: kiểm thử đơn vị không dựng được bộ vẽ WebGL. `tests/arena.test.ts` kiểm tay trọng tài theo đầu sân được đưa vào, `courtEnd` có kiểm thử ở phần mô phỏng.
