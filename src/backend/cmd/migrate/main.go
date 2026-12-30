@@ -39,7 +39,20 @@ func run() error {
 		return fmt.Errorf("initialize PostgreSQL: %w", err)
 	}
 	defer pool.Close()
-	runner, err := migrations.NewRunner(pool,
+	runner, err := migrations.NewRunner(pool, moduleCatalogs()...)
+	if err != nil {
+		return err
+	}
+	if err := runner.Up(ctx); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintln(os.Stdout, "migrations applied")
+	return nil
+}
+
+// moduleCatalogs lists every module's migrations; versions order them.
+func moduleCatalogs() [][]migrations.Migration {
+	return [][]migrations.Migration{
 		identity.Migrations(),
 		communication.Migrations(),
 		players.Migrations(),
@@ -49,13 +62,5 @@ func run() error {
 		moderation.Migrations(),
 		payments.Migrations(),
 		notifications.Migrations(),
-	)
-	if err != nil {
-		return err
 	}
-	if err := runner.Up(ctx); err != nil {
-		return err
-	}
-	_, _ = fmt.Fprintln(os.Stdout, "migrations applied")
-	return nil
 }
