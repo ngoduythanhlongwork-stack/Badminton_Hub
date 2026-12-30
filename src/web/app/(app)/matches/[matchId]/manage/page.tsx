@@ -236,7 +236,10 @@ function Published({
       {cancelled ? (
         <p className="flex max-w-[48rem] gap-2.5 border-2 border-destructive bg-card p-4 text-[0.9375rem] leading-relaxed text-ink">
           <CircleX className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
-          <span>Kèo đã hủy: không còn trong danh sách tìm kèo và không mở lại được. Người đã tham gia đã nhận thông báo kèm lý do.</span>
+          <span>
+            Kèo đã hủy: không còn trong danh sách tìm kèo và không mở lại được. Người đã tham gia hoặc chờ duyệt đã nhận thông báo và đọc
+            được lý do ở trang kèo.
+          </span>
         </p>
       ) : (
         !open && (
@@ -359,8 +362,8 @@ function Published({
             >
               <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
                 {told > 0
-                  ? `${told} người chơi đã tham gia sẽ nhận thông báo kèo bị hủy, kèm lý do bạn chọn.`
-                  : "Chưa có người chơi nào giữ chỗ, nên không ai nhận thông báo."}{" "}
+                  ? `${told} người chơi đã tham gia hoặc đang chờ duyệt sẽ nhận thông báo kèo bị hủy và đọc được lý do bạn chọn.`
+                  : "Chưa có người chơi nào tham gia hay chờ duyệt, nên không ai nhận thông báo."}{" "}
                 Không thể mở lại kèo đã hủy.
               </p>
             </ReasonToggle>

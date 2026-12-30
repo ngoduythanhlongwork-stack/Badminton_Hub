@@ -324,7 +324,7 @@ test.describe("Managing participants", () => {
     const manage = new ManageMatchPage(page);
     await manage.goto(match.id);
     await manage.openCancel();
-    await expect(manage.cancelPanel()).toContainText("1 người chơi đã tham gia sẽ nhận thông báo kèo bị hủy");
+    await expect(manage.cancelPanel()).toContainText("1 người chơi đã tham gia hoặc đang chờ duyệt sẽ nhận thông báo kèo bị hủy");
     await manage.confirmCancel("Không đặt được sân");
     await expect(manage.state()).toContainText("Đã hủy", AFTER_ACTION);
     await expect(page.getByRole("button", { name: /^(Duyệt|Từ chối|Mời ra|Hủy kèo)$/ })).toHaveCount(0);

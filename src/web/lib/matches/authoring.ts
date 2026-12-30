@@ -262,9 +262,10 @@ export function decisionsOpen(match: Pick<Match, "status" | "startAt">, now: Dat
   return (match.status === "OPEN" || match.status === "FULL") && new Date(match.startAt).getTime() > now.getTime();
 }
 
-/** Players who hold a place and will be told if the match is cancelled (the Host's own place excluded). */
+/** Players in the match or waiting for an answer, who will be told if it is cancelled (the Host's own place excluded). */
 export function playersToTell(participants: Participant[], hostId: string): number {
-  return participants.filter((p) => p.playerId !== hostId && (p.status === "JOINED" || p.status === "AWAITING_PAYMENT")).length;
+  const told: ParticipationStatus[] = ["REQUESTED", "AWAITING_PAYMENT", "JOINED"];
+  return participants.filter((p) => p.playerId !== hostId && told.includes(p.status)).length;
 }
 
 export const PUBLISH_PERMISSION = "matches.publish.own";

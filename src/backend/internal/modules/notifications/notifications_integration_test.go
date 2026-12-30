@@ -316,3 +316,28 @@ func TestModerationDecidedNotifiesReporterAndTargetOnce(t *testing.T) {
 		t.Fatalf("recipients=%d err=%v", recipients, err)
 	}
 }
+
+// Each cause has its own reader and its own news; none speaks of refunds (D-33).
+func TestCancellationTellsTheRightPersonWhatHappened(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	service := notificationIntegrationService(t, now, &CaptureEmailSender{})
+	const player, host = "40000000-0000-4000-8000-000000000001", "50000000-0000-4000-8000-000000000001"
+	const matchID = "60000000-0000-4000-8000-000000000001"
+	for i, tc := range []struct{ cause, recipient, title, path string }{
+		{"HOST_MATCH_CANCELLATION", player, "Host đã hủy kèo", "/matches/" + matchID},
+		{"HOST_REMOVAL", player, "Host đã mời bạn ra khỏi kèo", "/matches/" + matchID},
+		{"PLAYER_WITHDRAWAL", host, "Có người rút khỏi kèo", "/matches/" + matchID + "/manage"},
+	} {
+		payload, _ := json.Marshal(map[string]any{"eventId": tc.cause, "playerId": player, "hostId": host, "matchId": matchID, "participationId": "70000000-0000-4000-8000-000000000001", "cause": tc.cause, "occurredAt": now.Add(time.Duration(i-3) * time.Minute)})
+		if err := service.CancellationHandler()(context.Background(), outbox.Message{Payload: payload}); err != nil {
+			t.Fatal(err)
+		}
+		page, err := service.List(context.Background(), tc.recipient, 1, "")
+		if err != nil || len(page.Items) != 1 {
+			t.Fatalf("%s: items=%d error=%v", tc.cause, len(page.Items), err)
+		}
+		if got := page.Items[0]; got.Title != tc.title || got.ActionPath != tc.path || strings.Contains(got.Body, "hoàn tiền") {
+			t.Errorf("%s: %q %q %q", tc.cause, got.Title, got.ActionPath, got.Body)
+		}
+	}
+}

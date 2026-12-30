@@ -25,7 +25,8 @@
  *   Contact     TC17 Positive — Asking to join a match with a fee: "Đang chờ Host duyệt" with the Host's contact; it stays once the Host approves
  *               TC18 Negative — A guest and a player who has not asked get no contact, not even in the page's HTML
  *               TC19 Negative — Once the Host declines, the contact is gone from the page
- *               TC20 Boundary — A 200-character contact without spaces causes no horizontal scroll at 360px; no serious axe violations
+ *               TC20 Boundary — A 200-character contact without spaces is reached from the top of a 360px page and causes no horizontal scroll; no serious axe violations
+ *               TC21 Positive — The Host cancels while a request waits: the player is notified, and reads the reason and the contact
  *
  * Needs the API (TRUSTED_PROXY_CIDRS=127.0.0.0/8, with its outbox worker for notifications), Mailpit,
  * and the E2E admin from e2e/support/global-setup.ts. Every test makes its own Host, venue (in an
@@ -37,6 +38,7 @@ import { createPlayer } from "./support/accounts";
 import { blockingA11yViolations } from "./support/a11y";
 import { expectNoHorizontalOverflow, VIEWPORTS } from "./support/layout";
 import {
+  cancelMatch,
   createHost,
   createMatch,
   createVenue,
@@ -261,8 +263,32 @@ test.describe("The Host's contact", () => {
     const detail = new MatchDetailPage(page);
     await detail.goto(match.id);
     await expect(detail.contact()).toBeVisible();
+    await detail.contactJump().click();
+    await expect(detail.contact()).toBeInViewport();
     await expectNoHorizontalOverflow(page);
     expect(await blockingA11yViolations(page)).toEqual([]);
+  });
+});
+
+test.describe("The Host cancels", () => {
+  test("TC21 — Positive: a player still waiting is told, and reads why", async ({ page }) => {
+    const { host, match } = await freeMatch(page, { joinMode: "APPROVAL_REQUIRED" });
+    const player = await createPlayer(page, "Triệu Hoài An");
+    await joinAs(page, player, match.id);
+    await cancelMatch(page, host, match.id);
+    await login(page, player.email, player.password);
+
+    // The API writes the notification from its outbox, a moment after the cancellation.
+    const notifications = new NotificationsPage(page);
+    await expect(async () => {
+      await notifications.goto();
+      await expect(notifications.item("Host đã hủy kèo")).toContainText("Chưa đọc", { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await notifications.open("Host đã hủy kèo");
+    await page.waitForURL((url) => url.pathname === `/matches/${match.id}`);
+    const cancelled = page.getByRole("region", { name: "Kèo đã bị hủy" });
+    await expect(cancelled).toContainText("Lý do Host đưa ra: Sân báo bảo trì");
+    await expect(cancelled.getByTestId("host-contact")).toBeVisible();
   });
 });
 

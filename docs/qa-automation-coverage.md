@@ -62,6 +62,7 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Contact | `e2e/join.spec.ts` | TC18 | Negative | A guest and a player who has not asked receive no contact, not even in the page's HTML | 1280 |
 | Contact | `e2e/join.spec.ts` | TC19 | Negative | Once the Host declines, the contact is gone from the page's HTML | 1280 |
 | Contact | `e2e/join.spec.ts` | TC20 | Boundary | A 200-character contact without spaces: no horizontal scroll, no serious or critical axe violations | 360 |
+| Contact | `e2e/join.spec.ts` | TC21 | Positive | The Host cancels while a request waits: the player is notified, and reads the reason and the contact | 1280 |
 | F6 routes | `e2e/join.spec.ts` | TC15 | Boundary | No horizontal scroll: joined match with the cancel panel open, `/activity`, `/notifications`; header fits | 360 |
 | F6 routes | `e2e/join.spec.ts` | TC16 | Positive | No serious or critical axe violations on the join panel, `/activity` and `/notifications` | 360 |
 | Organizer | `e2e/host.spec.ts` | TC1 | Positive | A player without the right to publish is sent from `/matches/new` to `/profile/organizer`, applies, and sees the pending application | 1280 |

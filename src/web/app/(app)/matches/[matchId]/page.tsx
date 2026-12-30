@@ -56,7 +56,7 @@ export default async function MatchPage({ params }: { params: Params }) {
   const join = joinState(match, participation, viewer, now);
   // The status note already explains a cancelled or finished match; the panel stays only for someone who
   // was in a match the Host cancelled and may still reach them.
-  const showJoin = !((join.kind === "cancelled_match" && !match.hostContact) || (join.kind === "closed" && note));
+  const showJoin = !((join.kind === "cancelled_match" && !join.reason && !match.hostContact) || (join.kind === "closed" && note));
   const inRoom = participation !== null && IN_ROOM.has(participation.status);
   // Driven by what the API will accept, so the strip never offers a review that is closed or done (critique F8).
   const eligibility = participation?.status === "COMPLETED" ? await getReviewEligibility(match.id).catch(() => null) : null;
@@ -142,6 +142,7 @@ export default async function MatchPage({ params }: { params: Params }) {
               <MessagesSquare aria-hidden="true" />
               Phòng chat
             </Link>
+            {match.hostContact && <ContactJump />}
             {canReview && (
               <Link
                 href={`/matches/${match.id}/review`}
@@ -152,6 +153,15 @@ export default async function MatchPage({ params }: { params: Params }) {
               </Link>
             )}
           </div>
+        </div>
+      )}
+
+      {match.hostContact && !inRoom && !canReview && join.kind !== "host" && (
+        <div className="flex flex-col gap-3 border-2 border-ink bg-card px-4 py-3 lg:hidden">
+          <p className="text-[0.9375rem] font-semibold text-ink">
+            {join.kind === "requested" ? "Đang chờ Host duyệt. Nhắn hoặc gọi để chốt chỗ." : "Bạn vẫn liên hệ được với Host."}
+          </p>
+          <ContactJump />
         </div>
       )}
 
@@ -264,4 +274,14 @@ async function currentViewer(): Promise<Viewer> {
   if (!me) return { kind: "guest" };
   if (profile?.status !== "COMPLETE" || !profile.skillLevel) return { kind: "incomplete" };
   return { kind: "player", accountId: me.account.id, level: levelRank(profile.skillLevel) };
+}
+
+/** On a phone the contact sits below the facts and the Host: whoever may see it gets there from the top of the page. */
+function ContactJump() {
+  return (
+    <a href={`#${JOIN_PANEL_ID}`} className={cn(buttonVariants({ variant: "court", size: "sm" }), "shrink-0 max-sm:w-full lg:hidden")}>
+      Liên hệ Host
+      <ArrowDown aria-hidden="true" />
+    </a>
+  );
 }

@@ -802,10 +802,13 @@ func (r *PostgresRepository) CancelMatch(ctx context.Context, host, matchID, key
 		return Match{}, err
 	}
 	for _, p := range participants {
-		if p.Status == ParticipationAwaitingPayment || p.Status == ParticipationJoined {
-			if err = enqueueCancellation(ctx, tx, m, p, host, "HOST_MATCH_CANCELLATION", reason, "FULL", now); err != nil {
-				return Match{}, err
-			}
+		// A pending request ends with the match too: its player is told, and has nothing to get back.
+		refund := "FULL"
+		if p.Status == ParticipationRequested {
+			refund = "NONE"
+		}
+		if err = enqueueCancellation(ctx, tx, m, p, host, "HOST_MATCH_CANCELLATION", reason, refund, now); err != nil {
+			return Match{}, err
 		}
 	}
 	m.Status = StatusCancelled

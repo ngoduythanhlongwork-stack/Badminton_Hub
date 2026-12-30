@@ -9,11 +9,20 @@ describe("phoneIn: the 'Gọi' button must dial the Host, never a wrong number",
     ["028 3812 3456", "02838123456"],
     ["0901234567 0 912 345 678", "0901234567"],
     ["0901234567 0912345678", "0901234567"],
+    ["MB 0333 444 555 66, Zalo 0901234567", "0901234567"],
+    ["0901 234 567 - 19h", "0901234567"],
   ])("%s → %s", (contact, phone) => expect(phoneIn(contact)).toBe(phone));
 
-  test.each(["Zalo: Long cầu lông", "Sân 12, 19:00", "090123456", "STK 0901234567890", "19001234567", ""])("%s has none", (contact) =>
-    expect(phoneIn(contact)).toBeNull(),
-  );
+  test.each([
+    "Zalo: Long cầu lông",
+    "Sân 12, 19:00",
+    "090123456",
+    "STK 0901234567890",
+    "STK 0901 234 567 890",
+    "STK 1903 0901 234 567",
+    "19001234567",
+    "",
+  ])("%s has none", (contact) => expect(phoneIn(contact)).toBeNull());
 });
 
 describe("contactProblem", () => {

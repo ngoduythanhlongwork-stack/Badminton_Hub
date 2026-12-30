@@ -196,7 +196,7 @@ const terms = [
   },
   {
     label: "Hủy kèo",
-    detail: "Hủy sát giờ, dưới 6 tiếng, làm giảm độ tin cậy của bạn. Host hủy kèo thì bạn được báo ngay kèm lý do.",
+    detail: "Hủy sát giờ, dưới 6 tiếng, làm giảm độ tin cậy của bạn. Host hủy kèo thì bạn được báo ngay và xem được lý do.",
   },
 ];
 

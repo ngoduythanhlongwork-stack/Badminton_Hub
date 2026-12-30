@@ -99,6 +99,14 @@ describe("joinState", () => {
     expect(joinState(match({ status: "CANCELLED" }), null, { kind: "guest" }, NOW).kind).toBe("cancelled_match");
   });
 
+  test("the reason is shown only to someone whose place ended with the match: a player who left earlier wrote their own", () => {
+    const cancelled = match({ status: "CANCELLED", updatedAt: "2026-12-06T00:00:00Z" });
+    const reasonFor = (p: Participation) => joinState(cancelled, p, PLAYER, NOW);
+    expect(reasonFor(participation("CANCELLED", "Không đặt được sân"))).toEqual({ kind: "cancelled_match", reason: "Không đặt được sân" });
+    const left = { ...participation("CANCELLED", "Bận việc đột xuất"), updatedAt: "2026-12-05T00:00:00Z" };
+    expect(reasonFor(left)).toEqual({ kind: "cancelled_match", reason: null });
+  });
+
   test("guests and players without a finished profile are sent to finish that first", () => {
     expect(joinState(match(), null, { kind: "guest" }, NOW).kind).toBe("guest");
     expect(joinState(match(), null, { kind: "incomplete" }, NOW).kind).toBe("incomplete");

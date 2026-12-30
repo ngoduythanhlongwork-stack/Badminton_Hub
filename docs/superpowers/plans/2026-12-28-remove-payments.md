@@ -52,7 +52,7 @@ Không mở cho người dùng thật giữa PR 2 và PR 3.
 - Produces: `Draft.HostContact string`; `func (s Service) HostContact(ctx context.Context, viewerID, matchID string) (string, error)` (trả `""` khi không được xem); `func (s Service) PurgeHostContacts(ctx context.Context) (int, error)`; `UpdatePublished(ctx, host, matchID, key, description string, capacity int, contact *string)` (`nil` = giữ nguyên).
 - API: `MatchDraftRequest.hostContact` (bắt buộc), PATCH `/matches/{id}` nhận `hostContact` tùy chọn, `Match.hostContact` tùy chọn và chỉ có ở phản hồi một kèo.
 
-- [ ] **Step 1: Viết test thất bại** `TestHostContactIsReadableOnlyAsMABR12Allows` (integration, bảng trường hợp):
+- [x] **Step 1: Viết test thất bại** `TestHostContactIsReadableOnlyAsMABR12Allows` (integration, bảng trường hợp):
 
 | Người xem | Kết quả |
 | --- | --- |
@@ -65,13 +65,13 @@ Không mở cho người dùng thật giữa PR 2 và PR 3.
 | REQUESTED hoặc JOINED khi Host hủy kèo | liên hệ đến end+7 ngày |
 | Bị từ chối rồi gửi yêu cầu mới | liên hệ (tính theo lượt mới nhất) |
 
-- [ ] **Step 2:** Test đơn vị `TestDraftNeedsAOneLineContact`: `""`, `"   "`, 201 ký tự, `"a\nb"` → `ErrInvalid`; `"0901 234 567 (Zalo)"` hợp lệ. Test `TestPurgeHostContactsAfter30Days`: end+29 ngày giữ, end+31 ngày thành `''`.
-- [ ] **Step 3:** Test HTTP `TestMatchListsNeverCarryTheHostContact`: tạo kèo với liên hệ `"0901234567"`, gọi `GET /matches`, `/recommendations/matches`, `/me/activity` và đọc bảng outbox; không chuỗi nào chứa `0901234567`.
-- [ ] **Step 4:** Chạy `go test -tags=integration ./internal/modules/matches ./cmd/api -count=1`. Mong đợi: FAIL (chưa biên dịch được).
-- [ ] **Step 5: Migration 20:** `ALTER TABLE matches.matches ADD COLUMN host_contact text NOT NULL DEFAULT '' CHECK (char_length(host_contact) <= 200);`
-- [ ] **Step 6: Cài đặt.** Không thêm `host_contact` vào `matchColumns` hay struct `Match`: chỉ `HostContact` đọc cột này, nên không phản hồi nào vô tình mang nó. "Host hủy kèo" nhận ra bằng `m.status='CANCELLED' AND p.status='CANCELLED' AND p.updated_at=m.cancelled_at` (`CancelMatch` ghi cùng một thời điểm). `Publish` từ chối kèo có liên hệ rỗng (nháp cũ). Fingerprint của `UpdatePublished` gồm cả liên hệ. `matchDetail` và các phản hồi cho Host gọi `HostContact` rồi mới thêm `hostContact`. Thêm `PurgeHostContacts` vào `maintenance`.
-- [ ] **Step 7:** Sửa mọi draft trong test và `cmd/e2e-fixture` để có liên hệ. Chạy lại Step 4 và `go test ./...`. Mong đợi: PASS.
-- [ ] **Step 8: Commit** `feat(matches): store a host contact and show it only after a request`
+- [x] **Step 2:** Test đơn vị `TestDraftNeedsAOneLineContact`: `""`, `"   "`, 201 ký tự, `"a\nb"` → `ErrInvalid`; `"0901 234 567 (Zalo)"` hợp lệ. Test `TestPurgeHostContactsAfter30Days`: end+29 ngày giữ, end+31 ngày thành `''`.
+- [x] **Step 3:** Test HTTP `TestMatchListsNeverCarryTheHostContact`: tạo kèo với liên hệ `"0901234567"`, gọi `GET /matches`, `/recommendations/matches`, `/me/activity` và đọc bảng outbox; không chuỗi nào chứa `0901234567`.
+- [x] **Step 4:** Chạy `go test -tags=integration ./internal/modules/matches ./cmd/api -count=1`. Mong đợi: FAIL (chưa biên dịch được).
+- [x] **Step 5: Migration 20:** `ALTER TABLE matches.matches ADD COLUMN host_contact text NOT NULL DEFAULT '' CHECK (char_length(host_contact) <= 200);`
+- [x] **Step 6: Cài đặt.** Không thêm `host_contact` vào `matchColumns` hay struct `Match`: chỉ `HostContact` đọc cột này, nên không phản hồi nào vô tình mang nó. "Host hủy kèo" nhận ra bằng `m.status='CANCELLED' AND p.status='CANCELLED' AND p.updated_at=m.cancelled_at` (`CancelMatch` ghi cùng một thời điểm). `Publish` từ chối kèo có liên hệ rỗng (nháp cũ). Fingerprint của `UpdatePublished` gồm cả liên hệ. `matchDetail` và các phản hồi cho Host gọi `HostContact` rồi mới thêm `hostContact`. Thêm `PurgeHostContacts` vào `maintenance`.
+- [x] **Step 7:** Sửa mọi draft trong test và `cmd/e2e-fixture` để có liên hệ. Chạy lại Step 4 và `go test ./...`. Mong đợi: PASS.
+- [x] **Step 8: Commit** `feat(matches): store a host contact and show it only after a request`
 
 ### Task 2: Giới hạn yêu cầu và báo cho Host (backend)
 
@@ -82,11 +82,11 @@ Hiện Host **không** nhận thông báo khi có yêu cầu mới dù PRD E12 �
 **Interfaces:**
 - Produces: `matches.ErrTooManyRequests` → HTTP 429 `rate_limited`; topic outbox `matches.requested` với `{eventId, recipientId (Host), matchId, participationId, occurredAt}`; `func (s *Service) RequestedHandler() outbox.Handler`.
 
-- [ ] **Step 1: Test thất bại** `TestJoinStopsAt20RequestsIn24Hours`: 20 lượt (cả instant lẫn request, kể cả đã rút) → lượt 21 trả `ErrTooManyRequests`; lượt cũ hơn 24 giờ không tính; gửi lại cùng idempotency key vẫn trả kết quả cũ. Thêm ca đồng thời: đang có 19, hai goroutine gửi cùng lúc → đúng một thành công.
-- [ ] **Step 2: Test thất bại** `TestHostHearsAboutANewRequest`: request → một thông báo cho Host, kind `JOIN_REQUESTED`, tiêu đề "Có người xin vào kèo", nội dung "Xem hồ sơ và duyệt trong Quản lý kèo. Người này chưa có suất.", đường dẫn `/matches/{id}/manage`; phát lại event không tạo thông báo thứ hai; kèo vào ngay không tạo thông báo này.
-- [ ] **Step 3: Cài đặt.** Trong `Join`, lấy `pg_advisory_xact_lock(hashtextextended(player,0))` (khóa `reserve` đang dùng) trước khi đếm. Giữ thứ tự khóa hiện có: khóa kèo trước, khóa người chơi sau.
-- [ ] **Step 4:** `go test -tags=integration ./internal/modules/matches ./internal/modules/notifications ./cmd/api -count=1` → PASS.
-- [ ] **Step 5: Commit** `feat(matches): tell the host about requests and cap them per day`
+- [x] **Step 1: Test thất bại** `TestJoinStopsAt20RequestsIn24Hours`: 20 lượt (cả instant lẫn request, kể cả đã rút) → lượt 21 trả `ErrTooManyRequests`; lượt cũ hơn 24 giờ không tính; gửi lại cùng idempotency key vẫn trả kết quả cũ. Thêm ca đồng thời: đang có 19, hai goroutine gửi cùng lúc → đúng một thành công.
+- [x] **Step 2: Test thất bại** `TestHostHearsAboutANewRequest`: request → một thông báo cho Host, kind `JOIN_REQUESTED`, tiêu đề "Có người xin vào kèo", nội dung "Xem hồ sơ và duyệt trong Quản lý kèo. Người này chưa có suất.", đường dẫn `/matches/{id}/manage`; phát lại event không tạo thông báo thứ hai; kèo vào ngay không tạo thông báo này.
+- [x] **Step 3: Cài đặt.** Trong `Join`, lấy `pg_advisory_xact_lock(hashtextextended(player,0))` (khóa `reserve` đang dùng) trước khi đếm. Giữ thứ tự khóa hiện có: khóa kèo trước, khóa người chơi sau.
+- [x] **Step 4:** `go test -tags=integration ./internal/modules/matches ./internal/modules/notifications ./cmd/api -count=1` → PASS.
+- [x] **Step 5: Commit** `feat(matches): tell the host about requests and cap them per day`
 
 ### Task 3: Form tạo kèo và khung tham gia (web)
 
@@ -99,12 +99,12 @@ Hiện Host **không** nhận thông báo khi có yêu cầu mới dù PRD E12 �
 - Consumes: `Match.hostContact` (Task 1).
 - Produces: `phoneIn(contact: string): string | null`; `HOST_CONTACT_MAX = 200`; `<HostContact contact={string} />`.
 
-- [ ] **Step 1: Test thất bại** cho `phoneIn`: `"0901 234 567 (Zalo)"` → `"0901234567"`; `"+84 901.234.567"` → `"+84901234567"`; `"Zalo: Long cầu lông"` → `null`; `"Sân 12, 19:00"` → `null`.
-- [ ] **Step 2: Test thất bại** cho `readDraft`: thiếu liên hệ → `errors.hostContact` = "Ghi số điện thoại hoặc Zalo để người chơi liên hệ với bạn."; kèo có phí không đòi tài khoản nhận tiền; request luôn có `depositMinor: 0` và không có `paymentRecipient`/`paymentInstructions` (Task 7 bỏ hẳn trường này).
-- [ ] **Step 3: Form.** Bỏ ba trường cọc, tài khoản, hướng dẫn. Thêm "Liên hệ của bạn", gợi ý "Chỉ người đã gửi yêu cầu vào kèo này thấy." `joinMode` mặc định `APPROVAL_REQUIRED`, đặt lên đầu danh sách. Form sửa kèo đã công bố có thêm trường liên hệ.
-- [ ] **Step 4: Khung tham gia.** Trước khi gửi: phí, câu bắt buộc về tiền (nếu có phí), và "Gửi yêu cầu xong, bạn sẽ thấy liên hệ của Host để hẹn và chốt chỗ." Ở `requested`, `joined` và `cancelled_match` có `hostContact`: khối "Liên hệ Host" gồm nguyên văn chuỗi (text node), nút "Gọi" (`tel:`) khi `phoneIn` khác `null`, nút "Sao chép". Ở `requested` thêm "Bạn chưa có chỗ cho tới khi Host duyệt." Bỏ `awaiting_payment`, `JoinedMoney`, `FeeTerms`, `HoldOutcome` và mọi chữ hoàn tiền trong hộp hủy; giữ cảnh báo hủy sát giờ ảnh hưởng độ tin cậy.
-- [ ] **Step 5:** `npm run lint && npm run typecheck && npm run test` → PASS.
-- [ ] **Step 6: Commit** `feat(web): show the host's contact after a join request`
+- [x] **Step 1: Test thất bại** cho `phoneIn`: `"0901 234 567 (Zalo)"` → `"0901234567"`; `"+84 901.234.567"` → `"+84901234567"`; `"Zalo: Long cầu lông"` → `null`; `"Sân 12, 19:00"` → `null`.
+- [x] **Step 2: Test thất bại** cho `readDraft`: thiếu liên hệ → `errors.hostContact` = "Ghi số điện thoại hoặc Zalo để người chơi liên hệ với bạn."; kèo có phí không đòi tài khoản nhận tiền; request luôn có `depositMinor: 0` và không có `paymentRecipient`/`paymentInstructions` (Task 7 bỏ hẳn trường này).
+- [x] **Step 3: Form.** Bỏ ba trường cọc, tài khoản, hướng dẫn. Thêm "Liên hệ của bạn", gợi ý "Chỉ người đã gửi yêu cầu vào kèo này thấy." `joinMode` mặc định `APPROVAL_REQUIRED`, đặt lên đầu danh sách. Form sửa kèo đã công bố có thêm trường liên hệ.
+- [x] **Step 4: Khung tham gia.** Trước khi gửi: phí, câu bắt buộc về tiền (nếu có phí), và "Gửi yêu cầu xong, bạn sẽ thấy liên hệ của Host để hẹn và chốt chỗ." Ở `requested`, `joined` và `cancelled_match` có `hostContact`: khối "Liên hệ Host" gồm nguyên văn chuỗi (text node), nút "Gọi" (`tel:`) khi `phoneIn` khác `null`, nút "Sao chép". Ở `requested` thêm "Bạn chưa có chỗ cho tới khi Host duyệt." Bỏ `awaiting_payment`, `JoinedMoney`, `FeeTerms`, `HoldOutcome` và mọi chữ hoàn tiền trong hộp hủy; giữ cảnh báo hủy sát giờ ảnh hưởng độ tin cậy.
+- [x] **Step 5:** `npm run lint && npm run typecheck && npm run test` → PASS.
+- [x] **Step 6: Commit** `feat(web): show the host's contact after a join request`
 
 ### Task 4: Gỡ màn hình tiền (web)
 
@@ -114,22 +114,22 @@ Hiện Host **không** nhận thông báo khi có yêu cầu mới dù PRD E12 �
 
 **Interfaces:** `atTime(instant, timeZone, now)` chuyển từ `lib/payments/payments.ts` sang `lib/format/datetime.ts`, kèm test của nó.
 
-- [ ] **Step 1: E2E** (`join.spec.ts`), tiêu đề giữ quy ước `TCn — Tag: …`:
+- [x] **Step 1: E2E** (`join.spec.ts`), tiêu đề giữ quy ước `TCn — Tag: …`:
   - Positive: gửi yêu cầu vào kèo có phí → thấy "Đang chờ Host duyệt", liên hệ và câu về tiền; Host duyệt → "Bạn đã tham gia", liên hệ vẫn còn.
   - Negative: khách và người chưa gửi yêu cầu không thấy liên hệ, kể cả trong HTML trang trả về (`page.content()`).
   - Negative: bị từ chối → liên hệ biến mất.
   - Boundary: 360px không cuộn ngang với liên hệ 200 ký tự không dấu cách; axe không có lỗi serious/critical.
-- [ ] **Step 2:** Xóa và sửa các file trên. `journey.spec.ts` TC1 đổi bước trả cọc thành gửi yêu cầu → Host duyệt.
-- [ ] **Step 3: Trang chủ.** Dòng "Tiền sân" → nhãn "Phí kèo", nội dung "Host ghi rõ phí mỗi người. Bạn trả trực tiếp cho Host; Badminton Hub không giữ hay xác nhận tiền." "Hủy kèo" → "Hủy sát giờ, dưới 6 tiếng, làm giảm độ tin cậy của bạn. Host hủy kèo thì bạn được báo ngay kèm lý do." Danh sách minh họa cho Host dùng trạng thái "Đã duyệt" / "Đang chờ duyệt" thay cho trạng thái tiền; bỏ các câu "theo dõi ai đã trả tiền", "Xác nhận đã nhận chuyển khoản", "đã thanh toán".
-- [ ] **Step 4:** Tìm còn sót: `rg -i "thanh toán|chuyển khoản|tiền cọc|hoàn tiền|/payments|/refunds" src/web/app src/web/components src/web/lib src/web/e2e -g '!schema.d.ts'`. Mong đợi: chỉ còn nhãn case `PAYMENT` trong admin (Task 6 bỏ).
-- [ ] **Step 5: Commit** `feat(web): remove the payment, transfer and refund screens`
+- [x] **Step 2:** Xóa và sửa các file trên. `journey.spec.ts` TC1 đổi bước trả cọc thành gửi yêu cầu → Host duyệt.
+- [x] **Step 3: Trang chủ.** Dòng "Tiền sân" → nhãn "Phí kèo", nội dung "Host ghi rõ phí mỗi người. Bạn trả trực tiếp cho Host; Badminton Hub không giữ hay xác nhận tiền." "Hủy kèo" → "Hủy sát giờ, dưới 6 tiếng, làm giảm độ tin cậy của bạn. Host hủy kèo thì bạn được báo ngay kèm lý do." Danh sách minh họa cho Host dùng trạng thái "Đã duyệt" / "Đang chờ duyệt" thay cho trạng thái tiền; bỏ các câu "theo dõi ai đã trả tiền", "Xác nhận đã nhận chuyển khoản", "đã thanh toán".
+- [x] **Step 4:** Tìm còn sót: `rg -i "thanh toán|chuyển khoản|tiền cọc|hoàn tiền|/payments|/refunds" src/web/app src/web/components src/web/lib src/web/e2e -g '!schema.d.ts'`. Mong đợi: chỉ còn nhãn case `PAYMENT` trong admin (Task 6 bỏ).
+- [x] **Step 5: Commit** `feat(web): remove the payment, transfer and refund screens`
 
 ### Task 5: Kiểm tra và mở PR 2
 
-- [ ] Backend: `gofmt -l ./cmd ./internal` trống, `go vet ./...`, `go test ./...`, `go test -tags=integration ./... -count=1`, `go build ./...`.
-- [ ] Web: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run e2e` trên database riêng.
-- [ ] `/impeccable critique` và `audit` cho trang kèo và form tạo kèo; sửa lỗi tìm được.
-- [ ] Review code theo `superpowers:requesting-code-review`, trọng tâm: đường rò rỉ liên hệ.
+- [x] Backend: `gofmt -l ./cmd ./internal` trống, `go vet ./...`, `go test ./...`, `go test -tags=integration ./... -count=1`, `go build ./...`.
+- [x] Web: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run e2e` trên database riêng.
+- [x] `/impeccable critique` và `audit` cho trang kèo và form tạo kèo; sửa lỗi tìm được.
+- [x] Review code theo `superpowers:requesting-code-review`, trọng tâm: đường rò rỉ liên hệ.
 
 ---
 

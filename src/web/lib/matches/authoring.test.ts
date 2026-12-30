@@ -187,8 +187,8 @@ describe("participants", () => {
     expect(groups.left.map((p) => p.playerId)).toEqual(["d", "e"]);
   });
 
-  test("cancelling tells everyone holding a place but the Host", () => {
-    expect(playersToTell(list, HOST)).toBe(2);
+  test("cancelling tells everyone in the match or waiting for an answer, but the Host", () => {
+    expect(playersToTell(list, HOST)).toBe(3);
   });
 
   test("decisions close at the start, and on a match that is not open or full", () => {

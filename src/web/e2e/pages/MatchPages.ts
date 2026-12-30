@@ -134,6 +134,11 @@ export class MatchDetailPage {
     return this.joinPanel().getByTestId("host-contact");
   }
 
+  /** On a phone, the way from the top of the page down to the contact. */
+  contactJump(): Locator {
+    return this.page.getByRole("main").getByRole("link", { name: "Liên hệ Host" });
+  }
+
   joinButton(): Locator {
     return this.joinPanel().getByRole("button", { name: /^(Tham gia|Xin tham gia)$/ });
   }

@@ -227,10 +227,10 @@ export function DraftForm({
             error={errors.fee}
           />
         </div>
-        <ContactField value={values.hostContact} error={errors.hostContact} />
         <p className="text-sm leading-relaxed text-pretty text-ink-muted">
           Người chơi trả phí trực tiếp cho bạn; Badminton Hub không giữ hay xác nhận tiền. Sau khi đăng, phí không đổi được.
         </p>
+        <ContactField value={values.hostContact} error={errors.hostContact} />
       </Group>
 
       <Group title="Luật kèo">
@@ -319,7 +319,7 @@ function ContactField({ value, error }: { value: string; error?: string }) {
       autoComplete="off"
       placeholder="0901 234 567 (Zalo)"
       defaultValue={value}
-      hint="Chỉ người đã gửi yêu cầu vào kèo này thấy."
+      hint="Chỉ người đã gửi yêu cầu hoặc đã vào kèo này thấy."
       error={error}
     />
   );

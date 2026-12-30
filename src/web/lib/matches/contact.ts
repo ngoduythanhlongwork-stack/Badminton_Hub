@@ -16,8 +16,10 @@ export function contactProblem(contact: string): string | null {
   return null;
 }
 
-/** A Vietnamese mobile (10 digits) or landline (11), with the usual separators, and not part of a longer number. */
-const PHONE = /(?<!\d)(?:\+84|0)[ .-]?(?:[35789](?:[ .-]?\d){8}|2(?:[ .-]?\d){9})(?!\d)/;
+/** A Vietnamese mobile (10 digits) or landline (11), with the usual separators. */
+const NUMBER = String.raw`(?:\+84|0)[ .-]?(?:[35789](?:[ .-]?\d){8}|2(?:[ .-]?\d){9})(?!\d)`;
+/** Not part of a longer number, even one written in groups (a bank account), unless what follows is another phone number. */
+const PHONE = new RegExp(String.raw`(?<!\d[ .-]?)${NUMBER}(?![ .-]?(?!${NUMBER})\d)`);
 
 /** The first phone number in a contact, ready for a tel: link; null when there is none to be sure of. */
 export function phoneIn(contact: string): string | null {

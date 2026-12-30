@@ -175,8 +175,17 @@ function PanelBody({
       // Shown only to someone who was in it: money already handed over is between them and the Host (MA-AC13).
       return (
         <>
-          <Note>Bạn vẫn liên hệ được với Host đến 7 ngày sau giờ kèo, ví dụ để nhận lại tiền đã đưa.</Note>
-          {match.hostContact && <HostContact contact={match.hostContact} />}
+          {state.reason && (
+            <Note>
+              Lý do Host đưa ra: <span className="[overflow-wrap:anywhere]">{state.reason}</span>
+            </Note>
+          )}
+          {match.hostContact && (
+            <>
+              <Note>Bạn vẫn liên hệ được với Host đến 7 ngày sau giờ kèo, ví dụ để nhận lại tiền đã đưa.</Note>
+              <HostContact contact={match.hostContact} />
+            </>
+          )}
         </>
       );
     case "closed":

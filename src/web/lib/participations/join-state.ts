@@ -33,7 +33,7 @@ export type JoinState =
   | { kind: "requested"; participation: Participation; cancellable: boolean }
   | { kind: "declined"; status: "REJECTED" | "REMOVED"; reason: string }
   | { kind: "played"; status: ParticipationStatus }
-  | { kind: "cancelled_match" }
+  | { kind: "cancelled_match"; reason: string | null }
   | { kind: "closed" }
   | { kind: "full" }
   | { kind: "guest" }
@@ -63,7 +63,11 @@ export function joinState(match: Match, participation: Participation | null, vie
       return { kind: "played", status: participation.status };
   }
 
-  if (match.status === "CANCELLED") return { kind: "cancelled_match" };
+  if (match.status === "CANCELLED") {
+    // Cancelling the match ends the places in it at the same moment; anyone who left earlier has their own reason there.
+    const ended = participation?.status === "CANCELLED" && participation.updatedAt === match.updatedAt;
+    return { kind: "cancelled_match", reason: (ended && participation.decisionReason.trim()) || null };
+  }
   if (!live) return { kind: "closed" };
   if (match.status === "FULL") return { kind: "full" };
   if (viewer.kind === "guest") return { kind: "guest" };
