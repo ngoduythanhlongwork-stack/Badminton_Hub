@@ -157,14 +157,6 @@ type Hold struct {
 	TransferReportedAt  *time.Time
 }
 
-type PaymentRequiredEvent struct {
-	EventID, ParticipationID, MatchID, PayerID, PayeeID            string
-	FeeMinor, DepositMinor                                         int64
-	Currency, PaymentRecipient, PaymentInstructions, PolicyVersion string
-	InstructionVersion                                             int
-	HoldExpiresAt, MatchStartAt, OccurredAt                        time.Time
-}
-
 type CancellationEvent struct {
 	EventID, MatchID, ParticipationID, PlayerID, HostID string
 	Cause, Reason, RefundOutcome, PolicyVersion         string

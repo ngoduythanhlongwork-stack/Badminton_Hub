@@ -51,8 +51,8 @@ func TestEventRedeliveryCreatesOneObligationPerChannelAndReadIsIdempotent(t *tes
 	now := time.Now().UTC().Truncate(time.Second)
 	sender := &CaptureEmailSender{}
 	service := notificationIntegrationService(t, now, sender)
-	payload, _ := json.Marshal(map[string]any{"eventId": "receipt-1", "kind": "RECEIPT_ACKNOWLEDGED", "recipientId": "10000000-0000-4000-8000-000000000001", "matchId": "20000000-0000-4000-8000-000000000001", "occurredAt": now})
-	handler := service.PaymentEventHandler()
+	payload, _ := json.Marshal(map[string]any{"eventId": "request-1", "recipientId": "10000000-0000-4000-8000-000000000001", "matchId": "20000000-0000-4000-8000-000000000001", "occurredAt": now})
+	handler := service.RequestedHandler()
 	if err := handler(context.Background(), outbox.Message{ID: "message-1", Payload: payload}); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestEventRedeliveryCreatesOneObligationPerChannelAndReadIsIdempotent(t *tes
 		t.Fatal(err)
 	}
 	var count int
-	if err := service.pool.QueryRow(context.Background(), `SELECT count(*) FROM notifications.notifications WHERE source_event_id='receipt-1'`).Scan(&count); err != nil || count != 2 {
+	if err := service.pool.QueryRow(context.Background(), `SELECT count(*) FROM notifications.notifications WHERE source_event_id='request-1'`).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("count=%d error=%v", count, err)
 	}
 	page, err := service.List(context.Background(), "10000000-0000-4000-8000-000000000001", 20, "")
@@ -82,12 +82,12 @@ func TestEmailFailureRetriesThreeTimesWithoutChangingInAppOutcome(t *testing.T) 
 	now := time.Now().UTC().Truncate(time.Second)
 	sender := &failingSender{err: errors.New("mail unavailable")}
 	service := notificationIntegrationService(t, now, sender)
-	payload, _ := json.Marshal(map[string]any{"eventId": "transfer-1", "kind": "TRANSFER_REPORTED", "recipientId": "30000000-0000-4000-8000-000000000001", "occurredAt": now})
-	if err := service.PaymentEventHandler()(context.Background(), outbox.Message{Payload: payload}); err != nil {
+	payload, _ := json.Marshal(map[string]any{"eventId": "request-1", "recipientId": "30000000-0000-4000-8000-000000000001", "occurredAt": now})
+	if err := service.RequestedHandler()(context.Background(), outbox.Message{Payload: payload}); err != nil {
 		t.Fatal(err)
 	}
 	var emailID string
-	if err := service.pool.QueryRow(context.Background(), `SELECT id FROM notifications.notifications WHERE source_event_id='transfer-1' AND channel='EMAIL'`).Scan(&emailID); err != nil {
+	if err := service.pool.QueryRow(context.Background(), `SELECT id FROM notifications.notifications WHERE source_event_id='request-1' AND channel='EMAIL'`).Scan(&emailID); err != nil {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
@@ -116,14 +116,14 @@ func TestEmailFailureRetriesThreeTimesWithoutChangingInAppOutcome(t *testing.T) 
 	if strings.Count(logged, "\n") != 1 || !strings.Contains(logged, `"level":"WARN"`) || !strings.Contains(logged, `"notification_id":"`+emailID+`"`) || !strings.Contains(logged, `"attempt":3`) {
 		t.Fatalf("abandonment log=%s", logged)
 	}
-	if strings.Contains(logged, "player@example.com") || strings.Contains(logged, "mail unavailable") || strings.Contains(logged, "Có báo chuyển khoản mới") {
+	if strings.Contains(logged, "player@example.com") || strings.Contains(logged, "mail unavailable") || strings.Contains(logged, "Có người xin vào kèo") {
 		t.Fatalf("abandonment log leaks recipient, error or content: %s", logged)
 	}
 	var emailStatus, inAppStatus string
 	if err := service.pool.QueryRow(context.Background(), `SELECT delivery_status FROM notifications.notifications WHERE id=$1`, emailID).Scan(&emailStatus); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.pool.QueryRow(context.Background(), `SELECT delivery_status FROM notifications.notifications WHERE source_event_id='transfer-1' AND channel='IN_APP'`).Scan(&inAppStatus); err != nil {
+	if err := service.pool.QueryRow(context.Background(), `SELECT delivery_status FROM notifications.notifications WHERE source_event_id='request-1' AND channel='IN_APP'`).Scan(&inAppStatus); err != nil {
 		t.Fatal(err)
 	}
 	if emailStatus != "ABANDONED" || inAppStatus != "SENT" || sender.sent != 3 {
@@ -175,8 +175,8 @@ func TestNotificationListPaginates(t *testing.T) {
 	for i := 1; i <= 3; i++ {
 		service.clock = clock.Fixed{Time: now.Add(time.Duration(i) * time.Minute)}
 		// Each event happens a minute after the last; the inbox orders by when an item became visible.
-		payload, _ := json.Marshal(map[string]any{"eventId": fmt.Sprintf("page-%d", i), "kind": "RECEIPT_ACKNOWLEDGED", "recipientId": recipient, "matchId": "91000000-0000-4000-8000-000000000001", "occurredAt": now.Add(time.Duration(i) * time.Minute)})
-		if err := service.PaymentEventHandler()(context.Background(), outbox.Message{ID: "page-message", Payload: payload}); err != nil {
+		payload, _ := json.Marshal(map[string]any{"eventId": fmt.Sprintf("page-%d", i), "recipientId": recipient, "matchId": "91000000-0000-4000-8000-000000000001", "occurredAt": now.Add(time.Duration(i) * time.Minute)})
+		if err := service.RequestedHandler()(context.Background(), outbox.Message{ID: "page-message", Payload: payload}); err != nil {
 			t.Fatal(err)
 		}
 	}

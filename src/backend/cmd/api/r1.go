@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -15,7 +14,6 @@ import (
 	"badmintonhub/internal/modules/matches"
 	"badmintonhub/internal/modules/moderation"
 	"badmintonhub/internal/modules/notifications"
-	"badmintonhub/internal/modules/payments"
 	"badmintonhub/internal/modules/players"
 	"badmintonhub/internal/modules/recommendations"
 	"badmintonhub/internal/modules/venues"
@@ -53,10 +51,6 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 	if err != nil {
 		return r1Composition{}, err
 	}
-	paymentService, err := payments.NewService(pool, matchSettlement{matches: matchService}, clock.System{})
-	if err != nil {
-		return r1Composition{}, err
-	}
 	identitySender, notificationSender, capturedIdentity, capturedNotifications, err := selectEmailSenders(cfg)
 	if err != nil {
 		return r1Composition{}, err
@@ -83,17 +77,13 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 		return r1Composition{}, err
 	}
 	return r1Composition{
-		routes: httpapi.R1Routes{Identity: identityService, Players: playerService, Venues: venueService, Matches: matchService, Payments: paymentService, Notifications: notificationService, Communication: communicationService, Moderation: moderationService, Recommendations: recommendationService, Measurement: measurement, Logger: logger, ClientIP: httpapi.NewClientIPResolver(cfg.TrustedProxies), CaseSubjects: caseSubjects{messages: communicationService, matches: matchService, users: playerService, payments: paymentService}, Badges: playBadges{history: matchService, profiles: playerService}},
+		routes: httpapi.R1Routes{Identity: identityService, Players: playerService, Venues: venueService, Matches: matchService, Notifications: notificationService, Communication: communicationService, Moderation: moderationService, Recommendations: recommendationService, Measurement: measurement, Logger: logger, ClientIP: httpapi.NewClientIPResolver(cfg.TrustedProxies), CaseSubjects: caseSubjects{messages: communicationService, matches: matchService, users: playerService}, Badges: playBadges{history: matchService, profiles: playerService}},
 		handlers: map[string]outbox.Handler{
 			"identity.email":              emailHandler,
-			"matches.payment-required":    paymentService.PaymentRequiredHandler(),
-			"payments.transfer-reported":  combineHandlers(paymentService.TransferReportedHandler(), measurement.OutcomeHandler("TransferReported")),
-			"payments.deposit-satisfied":  combineHandlers(paymentService.DepositSatisfiedHandler(), measurement.OutcomeHandler("ReceiptAcknowledged")),
 			"matches.requested":           notificationService.RequestedHandler(),
 			"matches.joined":              combineHandlers(notificationService.JoinedHandler(), measurement.OutcomeHandler("JoinConfirmed")),
-			"payments.notification":       notificationService.PaymentEventHandler(),
 			"notifications.deliver-email": notificationService.EmailDeliveryHandler(),
-			"matches.cancelled":           combineHandlers(paymentService.CancellationHandler(), notificationService.CancellationHandler(), measurement.OutcomeHandler("ParticipationCancelled")),
+			"matches.cancelled":           combineHandlers(notificationService.CancellationHandler(), measurement.OutcomeHandler("ParticipationCancelled")),
 			"matches.trust-signal":        combineHandlers(trustProcessor.Handler(), measurement.TrustSignalHandler()),
 			"matches.completed":           measurement.OutcomeHandler("MatchCompleted"),
 			moderation.TopicCaseDecided:   notificationService.ModerationDecidedHandler(),
@@ -109,9 +99,6 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			}
 			if _, err := matchService.PurgeHostContacts(ctx); err != nil {
 				return fmt.Errorf("purge host contacts: %w", err)
-			}
-			if _, err := paymentService.MarkOverdue(ctx, 100); err != nil {
-				return fmt.Errorf("mark refunds overdue: %w", err)
 			}
 			if _, err := notificationService.DispatchDue(ctx, 100); err != nil {
 				return fmt.Errorf("dispatch notifications: %w", err)
@@ -183,26 +170,6 @@ func combineHandlers(handlers ...outbox.Handler) outbox.Handler {
 		}
 		return nil
 	}
-}
-
-type matchSettlement struct{ matches matches.Service }
-
-func (adapter matchSettlement) ApplyTransferReport(ctx context.Context, playerID, participationID string, reportedAt time.Time) error {
-	_, err := adapter.matches.ApplyTransferReport(ctx, playerID, participationID, reportedAt)
-	// Neither outcome changes on a retry: an expired hold stays expired, and a
-	// participation without a hold (fee but no deposit) has nothing to extend.
-	if errors.Is(err, matches.ErrHoldExpired) || errors.Is(err, matches.ErrNoHold) {
-		return nil
-	}
-	return err
-}
-
-func (adapter matchSettlement) ConfirmPayment(ctx context.Context, hostID, participationID string, confirmedAt time.Time) (bool, error) {
-	_, err := adapter.matches.ConfirmPaymentAt(ctx, hostID, participationID, confirmedAt)
-	if errors.Is(err, matches.ErrHoldExpired) || errors.Is(err, matches.ErrFull) || errors.Is(err, matches.ErrScheduleConflict) || errors.Is(err, matches.ErrNotOpen) {
-		return false, nil
-	}
-	return err == nil, err
 }
 
 type accountDirectory struct{ identity *identity.Service }

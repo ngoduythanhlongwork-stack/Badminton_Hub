@@ -16,7 +16,6 @@ import (
 	"badmintonhub/internal/modules/matches"
 	"badmintonhub/internal/modules/moderation"
 	"badmintonhub/internal/modules/notifications"
-	"badmintonhub/internal/modules/payments"
 	"badmintonhub/internal/modules/players"
 	"badmintonhub/internal/modules/recommendations"
 	"badmintonhub/internal/modules/venues"
@@ -28,7 +27,6 @@ type R1Routes struct {
 	Players         *players.Service
 	Venues          venues.Service
 	Matches         matches.Service
-	Payments        *payments.Service
 	Notifications   *notifications.Service
 	Communication   *communication.Service
 	Moderation      *moderation.Service
@@ -934,15 +932,15 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 		status, code, message = http.StatusConflict, "email_already_registered", "Email này đã được đăng ký."
 	case errors.Is(err, identity.ErrAccountUnavailable):
 		status, code, message = http.StatusForbidden, "account_unavailable", "Tài khoản hiện không thể thực hiện thao tác này."
-	case errors.Is(err, identity.ErrForbidden), errors.Is(err, venues.ErrForbidden), errors.Is(err, matches.ErrForbidden), errors.Is(err, payments.ErrForbidden), errors.Is(err, notifications.ErrForbidden):
+	case errors.Is(err, identity.ErrForbidden), errors.Is(err, venues.ErrForbidden), errors.Is(err, matches.ErrForbidden), errors.Is(err, notifications.ErrForbidden):
 		status, code, message = http.StatusForbidden, "forbidden", "Bạn không có quyền thực hiện thao tác này."
-	case errors.Is(err, identity.ErrConflict), errors.Is(err, players.ErrConflict), errors.Is(err, matches.ErrIdempotencyConflict), errors.Is(err, payments.ErrConflict), errors.Is(err, payments.ErrIdempotencyConflict), errors.Is(err, payments.ErrRefundLimit), errors.Is(err, communication.ErrConflict), errors.Is(err, moderation.ErrConflict):
+	case errors.Is(err, identity.ErrConflict), errors.Is(err, players.ErrConflict), errors.Is(err, matches.ErrIdempotencyConflict), errors.Is(err, communication.ErrConflict), errors.Is(err, moderation.ErrConflict):
 		status, code, message = http.StatusConflict, "conflict", "Dữ liệu đã thay đổi hoặc yêu cầu xung đột."
 	case errors.Is(err, players.ErrUnderage):
 		status, code, message = http.StatusUnprocessableEntity, "adult_eligibility_required", "Pilot chỉ dành cho người chơi từ 18 tuổi."
 	case errors.Is(err, players.ErrDateOfBirthFixed):
 		status, code, message = http.StatusConflict, "date_of_birth_locked", "Ngày sinh sau khi hoàn tất onboarding chỉ có thể sửa qua quy trình hỗ trợ."
-	case errors.Is(err, identity.ErrNotFound), errors.Is(err, players.ErrNotFound), errors.Is(err, venues.ErrNotFound), errors.Is(err, venues.ErrNotPublished), errors.Is(err, matches.ErrNotFound), errors.Is(err, payments.ErrNotFound), errors.Is(err, notifications.ErrNotFound), errors.Is(err, moderation.ErrNotFound):
+	case errors.Is(err, identity.ErrNotFound), errors.Is(err, players.ErrNotFound), errors.Is(err, venues.ErrNotFound), errors.Is(err, venues.ErrNotPublished), errors.Is(err, matches.ErrNotFound), errors.Is(err, notifications.ErrNotFound), errors.Is(err, moderation.ErrNotFound):
 		status, code, message = http.StatusNotFound, "not_found", "Không tìm thấy dữ liệu yêu cầu."
 	case errors.Is(err, matches.ErrTooManyRequests):
 		status, code, message = http.StatusTooManyRequests, "rate_limited", "Bạn đã gửi 20 yêu cầu trong 24 giờ. Vui lòng thử lại sau."
@@ -970,7 +968,7 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 		// Named so the profile form can mark the avatar picker.
 		status, code, message = http.StatusBadRequest, "validation_failed", "Hình đại diện phải là một trong các hình có sẵn."
 		details = map[string]any{"field": "avatarUrl"}
-	case errors.Is(err, identity.ErrInvalidInput), errors.Is(err, players.ErrInvalidProfile), errors.Is(err, venues.ErrInvalid), errors.Is(err, matches.ErrInvalid), errors.Is(err, payments.ErrInvalid), errors.Is(err, notifications.ErrInvalid), errors.Is(err, communication.ErrInvalid), errors.Is(err, moderation.ErrInvalid):
+	case errors.Is(err, identity.ErrInvalidInput), errors.Is(err, players.ErrInvalidProfile), errors.Is(err, venues.ErrInvalid), errors.Is(err, matches.ErrInvalid), errors.Is(err, notifications.ErrInvalid), errors.Is(err, communication.ErrInvalid), errors.Is(err, moderation.ErrInvalid):
 		status, code, message = http.StatusBadRequest, "validation_failed", "Dữ liệu gửi lên không hợp lệ."
 	case isInvalidTextRepresentation(err):
 		// A malformed id or cursor reached a typed column. The text is

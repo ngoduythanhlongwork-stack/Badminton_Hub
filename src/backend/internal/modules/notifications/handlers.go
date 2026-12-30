@@ -12,39 +12,8 @@ import (
 )
 
 type event struct {
-	EventID, Kind, RecipientID, HostID, MatchID, ParticipationID string
-	StartAt, OccurredAt                                          time.Time
-}
-
-func (s *Service) PaymentEventHandler() outbox.Handler {
-	return func(ctx context.Context, message outbox.Message) error {
-		var payload event
-		if err := json.Unmarshal(message.Payload, &payload); err != nil {
-			return errors.New("decode payment notification event")
-		}
-		title, body := paymentCopy(payload.Kind)
-		if title == "" {
-			return ErrInvalid
-		}
-		return s.create(ctx, payload.EventID, 1, payload.RecipientID, payload.Kind, title, body, "/payments", payload.OccurredAt, nil, true)
-	}
-}
-
-func paymentCopy(kind string) (string, string) {
-	switch kind {
-	case "TRANSFER_REPORTED":
-		return "Có báo chuyển khoản mới", "Người chơi đã báo chuyển khoản. Vui lòng kiểm tra giao dịch trước khi xác nhận."
-	case "RECEIPT_ACKNOWLEDGED":
-		return "Host đã ghi nhận tiền", "Host đã ghi nhận khoản thực nhận. Trạng thái tham gia được xác nhận riêng."
-	case "TRANSFER_NOT_FOUND":
-		return "Host chưa tìm thấy giao dịch", "Host chưa tìm thấy khoản chuyển và đã để lại lý do đối soát."
-	case "REFUND_DUE":
-		return "Có khoản cần hoàn", "Một nghĩa vụ hoàn tiền đã được tạo và cần xử lý trong 48 giờ."
-	case "REFUND_REPORTED_SENT":
-		return "Host đã báo gửi hoàn tiền", "Host đã báo gửi khoản hoàn. Vui lòng kiểm tra và xác nhận hoặc tranh chấp."
-	default:
-		return "", ""
-	}
+	EventID, RecipientID, HostID, MatchID, ParticipationID string
+	StartAt, OccurredAt                                    time.Time
 }
 
 // Copy for MODERATION_DECIDED. It is the same for the reporter and the target

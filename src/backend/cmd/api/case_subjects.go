@@ -8,7 +8,6 @@ import (
 	"badmintonhub/internal/httpapi"
 	"badmintonhub/internal/modules/communication"
 	"badmintonhub/internal/modules/matches"
-	"badmintonhub/internal/modules/payments"
 	"badmintonhub/internal/modules/players"
 )
 
@@ -25,9 +24,6 @@ type (
 	userSubjects interface {
 		GetPublicProfile(context.Context, string) (players.PublicProfile, error)
 	}
-	paymentSubjects interface {
-		PaymentSubject(context.Context, string) (payments.PaymentSummary, error)
-	}
 )
 
 // caseSubjects resolves a moderation case's subject through the module that
@@ -36,14 +32,13 @@ type caseSubjects struct {
 	messages messageSubjects
 	matches  matchSubjects
 	users    userSubjects
-	payments paymentSubjects
 }
 
 var _ httpapi.CaseSubjectResolver = caseSubjects{}
 
 func (c caseSubjects) CaseSubject(ctx context.Context, subjectType, subjectID string) (any, error) {
 	subject, err := c.resolve(ctx, subjectType, subjectID)
-	if errors.Is(err, communication.ErrNotFound) || errors.Is(err, matches.ErrNotFound) || errors.Is(err, players.ErrNotFound) || errors.Is(err, payments.ErrNotFound) {
+	if errors.Is(err, communication.ErrNotFound) || errors.Is(err, matches.ErrNotFound) || errors.Is(err, players.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
@@ -88,12 +83,6 @@ func (c caseSubjects) resolve(ctx context.Context, subjectType, subjectID string
 			return nil, err
 		}
 		return httpapi.AttendanceSubject{Kind: subjectType, MatchID: p.MatchID, PlayerID: p.PlayerID, Status: string(p.Status)}, nil
-	case "PAYMENT":
-		p, err := c.payments.PaymentSubject(ctx, subjectID)
-		if err != nil {
-			return nil, err
-		}
-		return httpapi.PaymentSubject{Kind: subjectType, Record: p.Record, AmountMinor: p.AmountMinor, Currency: p.Currency, Status: p.Status, MatchID: p.MatchID}, nil
 	default:
 		return nil, nil
 	}

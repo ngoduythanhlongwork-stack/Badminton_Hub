@@ -239,11 +239,6 @@ func (r *PostgresRepository) Join(c context.Context, player, mid, key string, no
 		if e = r.refresh(c, tx, mid, m.Capacity, now); e != nil {
 			return Participation{}, e
 		}
-		if m.FeeMinor > 0 {
-			if e = enqueuePaymentRequired(c, tx, p, m, now); e != nil {
-				return Participation{}, e
-			}
-		}
 		if status == ParticipationJoined {
 			if e = enqueueJoined(c, tx, p, m, now); e != nil {
 				return Participation{}, e
@@ -331,11 +326,6 @@ func (r *PostgresRepository) Decide(c context.Context, host, mid, pid, key strin
 		p.Hold = &hold
 	}
 	if target == ParticipationJoined || target == ParticipationAwaitingPayment {
-		if m.FeeMinor > 0 {
-			if e = enqueuePaymentRequired(c, tx, p, m, now); e != nil {
-				return Participation{}, e
-			}
-		}
 		if target == ParticipationJoined {
 			if e = enqueueJoined(c, tx, p, m, now); e != nil {
 				return Participation{}, e
@@ -375,17 +365,6 @@ func (r *PostgresRepository) createHold(ctx context.Context, tx pgx.Tx, p Partic
 	hold := Hold{ID: holdID, ParticipationID: p.ID, Status: HoldHeld, ExpiresAt: expiresAt}
 	_, err = tx.Exec(ctx, `INSERT INTO matches.holds(id,participation_id,match_id,player_id,status,expires_at,created_at,updated_at) VALUES($1,$2,$3,$4,'HELD',$5,$6,$6)`, hold.ID, p.ID, p.MatchID, p.PlayerID, expiresAt, now)
 	return hold, err
-}
-
-func enqueuePaymentRequired(ctx context.Context, tx pgx.Tx, p Participation, m Match, now time.Time) error {
-	eventID := "payment-required:" + p.ID
-	holdExpires := m.StartAt
-	if p.Hold != nil {
-		holdExpires = p.Hold.ExpiresAt
-	}
-	event := PaymentRequiredEvent{EventID: eventID, ParticipationID: p.ID, MatchID: m.ID, PayerID: p.PlayerID, PayeeID: m.HostID, FeeMinor: m.FeeMinor, DepositMinor: m.DepositMinor, Currency: m.Currency, PaymentRecipient: m.PaymentRecipient, PaymentInstructions: m.PaymentInstructions, PolicyVersion: m.CancellationPolicyVersion, InstructionVersion: m.PaymentInstructionVersion, HoldExpiresAt: holdExpires, MatchStartAt: m.StartAt, OccurredAt: now}
-	_, err := outbox.Enqueue(ctx, tx, "matches.payment-required", eventID, event, now)
-	return err
 }
 
 func enqueueCancellation(ctx context.Context, tx pgx.Tx, m Match, p Participation, actor, cause, reason, refund string, now time.Time) error {

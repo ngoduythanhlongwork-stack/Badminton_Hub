@@ -9,7 +9,6 @@ import (
 	"badmintonhub/internal/httpapi"
 	"badmintonhub/internal/modules/communication"
 	"badmintonhub/internal/modules/matches"
-	"badmintonhub/internal/modules/payments"
 	"badmintonhub/internal/modules/players"
 )
 
@@ -30,13 +29,10 @@ func (f fakeSubjects) ParticipationSubject(_ context.Context, id string) (matche
 func (f fakeSubjects) GetPublicProfile(_ context.Context, id string) (players.PublicProfile, error) {
 	return players.PublicProfile{AccountID: id, DisplayName: "Lan"}, f.err
 }
-func (f fakeSubjects) PaymentSubject(context.Context, string) (payments.PaymentSummary, error) {
-	return payments.PaymentSummary{Record: payments.RecordRefund, AmountMinor: 50000, Currency: "VND", Status: "DUE", MatchID: "m1"}, f.err
-}
 
 func subjectsWith(err error) caseSubjects {
 	f := fakeSubjects{err: err}
-	return caseSubjects{messages: f, matches: f, users: f, payments: f}
+	return caseSubjects{messages: f, matches: f, users: f}
 }
 
 func TestCaseSubjectMapsEveryKind(t *testing.T) {
@@ -46,7 +42,6 @@ func TestCaseSubjectMapsEveryKind(t *testing.T) {
 		"MATCH":      httpapi.MatchSubject{Kind: "MATCH", Title: "Kèo tối", HostID: "h1", Status: "DRAFT", VenueName: "Sân A"},
 		"USER":       httpapi.UserSubject{Kind: "USER", DisplayName: "Lan"},
 		"ATTENDANCE": httpapi.AttendanceSubject{Kind: "ATTENDANCE", MatchID: "m1", PlayerID: "p1", Status: "NO_SHOW"},
-		"PAYMENT":    httpapi.PaymentSubject{Kind: "PAYMENT", Record: "REFUND", AmountMinor: 50000, Currency: "VND", Status: "DUE", MatchID: "m1"},
 	}
 	for kind, want := range cases {
 		got, err := resolver.CaseSubject(context.Background(), kind, "id")
@@ -66,7 +61,7 @@ func TestCaseSubjectMapsEveryKind(t *testing.T) {
 // A deleted or never-completed subject must not break the case review: the
 // admin still needs the case and its audit trail.
 func TestCaseSubjectMissingRecordIsNull(t *testing.T) {
-	for kind, notFound := range map[string]error{"MESSAGE": communication.ErrNotFound, "MATCH": matches.ErrNotFound, "REVIEW": matches.ErrNotFound, "ATTENDANCE": matches.ErrNotFound, "USER": players.ErrNotFound, "PAYMENT": payments.ErrNotFound} {
+	for kind, notFound := range map[string]error{"MESSAGE": communication.ErrNotFound, "MATCH": matches.ErrNotFound, "REVIEW": matches.ErrNotFound, "ATTENDANCE": matches.ErrNotFound, "USER": players.ErrNotFound} {
 		got, err := subjectsWith(notFound).CaseSubject(context.Background(), kind, "id")
 		if err != nil || got != nil {
 			t.Errorf("%s: got %#v err=%v, want nil, nil", kind, got, err)

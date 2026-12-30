@@ -3,32 +3,11 @@ import type { ReactNode } from "react";
 import { TextLink } from "@/components/form/text-link";
 import type { CaseSubject } from "@/lib/admin/data";
 import { formatStamp } from "@/lib/admin/labels";
-import { formatMoney } from "@/lib/format/money";
 import { MATCH_STATUS } from "@/lib/matches/labels";
 import { PARTICIPATION_STATUS } from "@/lib/participations/join-state";
 import { labelOf, labelsOf } from "@/lib/players/labels";
 import { REVIEW_TAGS, SCALE, SKILL_FEEDBACK } from "@/lib/trust/review";
 import { Facts } from "./queue";
-
-const PAYMENT_RECORD = { OBLIGATION: "Khoản phải trả", TRANSFER_REPORT: "Báo chuyển khoản", REFUND: "Hoàn tiền" } as const;
-
-/** Each payment record's own lifecycle, in the words the payment screens use. */
-const PAYMENT_STATUS: Record<keyof typeof PAYMENT_RECORD, Record<string, string>> = {
-  OBLIGATION: { OPEN: "Chưa trả", PARTIALLY_SATISFIED: "Đã trả một phần", SATISFIED: "Đã trả đủ", CANCELLED: "Đã hủy" },
-  TRANSFER_REPORT: {
-    SUBMITTED: "Chờ Host xác nhận",
-    ACKNOWLEDGED: "Host đã nhận",
-    NOT_FOUND: "Host chưa thấy khoản này",
-    DISPUTED: "Đang đối chiếu",
-  },
-  REFUND: {
-    DUE: "Chờ hoàn",
-    OVERDUE: "Quá hạn hoàn",
-    REPORTED_SENT: "Host báo đã gửi",
-    CONFIRMED: "Người chơi đã nhận lại",
-    DISPUTED: "Đang đối chiếu",
-  },
-};
 
 function matchStatus(status: keyof typeof MATCH_STATUS | "DRAFT"): string {
   return status === "DRAFT" ? "Nháp" : MATCH_STATUS[status];
@@ -101,33 +80,13 @@ export function CaseSubjectPreview({
         ]}
       />
     );
-  } else if (subject.kind === "ATTENDANCE") {
+  } else {
     body = (
       <div className="space-y-3">
         <Facts
           items={[
             { term: "Người chơi", value: who(subject.playerId) },
             { term: "Đang ghi", value: <span className="font-semibold">{PARTICIPATION_STATUS[subject.status]}</span> },
-          ]}
-        />
-        <TextLink href={`/matches/${subject.matchId}`}>Mở trang kèo</TextLink>
-      </div>
-    );
-  } else {
-    body = (
-      <div className="space-y-3">
-        <Facts
-          items={[
-            { term: "Loại", value: PAYMENT_RECORD[subject.record] },
-            {
-              term: "Số tiền",
-              value: (
-                <span className="font-display text-[1.375rem] font-bold tabular-nums">
-                  {formatMoney(subject.amountMinor, subject.currency)}
-                </span>
-              ),
-            },
-            { term: "Trạng thái", value: PAYMENT_STATUS[subject.record][subject.status] ?? "Không rõ" },
           ]}
         />
         <TextLink href={`/matches/${subject.matchId}`}>Mở trang kèo</TextLink>
