@@ -20,6 +20,10 @@ const (
 	hostContactReadable = 7 * 24 * time.Hour
 	// Then the contact is erased.
 	hostContactKept = 30 * 24 * time.Hour
+	// Each join request reveals one contact, so requests are capped per account
+	// to keep an account from collecting them.
+	maxJoinRequests   = 20
+	joinRequestWindow = 24 * time.Hour
 )
 
 // cleanHostContact trims a contact and requires one line of 1 to 200 characters.
@@ -101,6 +105,24 @@ func (r *PostgresRepository) PurgeHostContacts(ctx context.Context, now time.Tim
 		return 0, fmt.Errorf("purging host contacts: %w", err)
 	}
 	return purged, nil
+}
+
+// checkRequestLimit refuses a join once the player has asked 20 times in 24
+// hours, whatever became of those requests. It takes the lock reserve uses, so
+// two requests sent together cannot both take the last one.
+func checkRequestLimit(ctx context.Context, tx pgx.Tx, player string, now time.Time) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, player); err != nil {
+		return fmt.Errorf("locking player requests: %w", err)
+	}
+	var recent int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM matches.participations p JOIN matches.matches m ON m.id=p.match_id
+WHERE p.player_id=$1 AND m.host_id<>$1 AND p.created_at>$2`, player, now.Add(-joinRequestWindow)).Scan(&recent); err != nil {
+		return fmt.Errorf("counting join requests: %w", err)
+	}
+	if recent >= maxJoinRequests {
+		return ErrTooManyRequests
+	}
+	return nil
 }
 
 // updateFingerprint identifies one published-match edit. The contact goes in as

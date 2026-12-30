@@ -74,6 +74,11 @@ func TestR1FreeMatchmakingJourneyOverHTTP(t *testing.T) {
 	if status := stringField(t, joined, "status"); status != "JOINED" {
 		t.Fatalf("participation status=%s", status)
 	}
+	// An instant join takes its place at once: there is nothing for the Host to decide.
+	var requests int
+	if err = pool.QueryRow(context.Background(), `SELECT count(*) FROM platform.outbox_messages WHERE topic='matches.requested'`).Scan(&requests); err != nil || requests != 0 {
+		t.Fatalf("requested events=%d error=%v", requests, err)
+	}
 }
 
 type testSession struct{ AccountID, AccessToken string }

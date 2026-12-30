@@ -208,6 +208,9 @@ func (r *PostgresRepository) Join(c context.Context, player, mid, key string, no
 	if !errors.Is(e, pgx.ErrNoRows) {
 		return Participation{}, e
 	}
+	if e = checkRequestLimit(c, tx, player, now); e != nil {
+		return Participation{}, e
+	}
 	status := ParticipationRequested
 	if m.JoinMode == JoinInstant {
 		if m.DepositMinor > 0 {
@@ -245,6 +248,11 @@ func (r *PostgresRepository) Join(c context.Context, player, mid, key string, no
 			if e = enqueueJoined(c, tx, p, m, now); e != nil {
 				return Participation{}, e
 			}
+		}
+	}
+	if status == ParticipationRequested {
+		if e = enqueueRequested(c, tx, p, m, now); e != nil {
+			return Participation{}, e
 		}
 	}
 	_, e = tx.Exec(c, `INSERT INTO matches.idempotency(actor_id,action,idempotency_key,fingerprint,participation_id,created_at) VALUES($1,'join',$2,$3,$4,$5)`, player, key, mid, pid, now)
@@ -399,6 +407,13 @@ func enqueueCancellation(ctx context.Context, tx pgx.Tx, m Match, p Participatio
 
 func enqueueJoined(ctx context.Context, tx pgx.Tx, p Participation, m Match, now time.Time) error {
 	_, err := outbox.Enqueue(ctx, tx, "matches.joined", "matches-joined:"+p.ID, map[string]any{"eventId": "matches-joined:" + p.ID, "recipientId": p.PlayerID, "hostId": m.HostID, "matchId": m.ID, "participationId": p.ID, "startAt": m.StartAt, "occurredAt": now}, now)
+	return err
+}
+
+// enqueueRequested tells the Host that someone is waiting for an answer.
+func enqueueRequested(ctx context.Context, tx pgx.Tx, p Participation, m Match, now time.Time) error {
+	eventID := "matches-requested:" + p.ID
+	_, err := outbox.Enqueue(ctx, tx, "matches.requested", eventID, map[string]any{"eventId": eventID, "recipientId": m.HostID, "matchId": m.ID, "participationId": p.ID, "occurredAt": now}, now)
 	return err
 }
 

@@ -26,7 +26,25 @@ import (
 	"badmintonhub/internal/modules/venues"
 	"badmintonhub/internal/platform/migrations"
 	"badmintonhub/internal/platform/testdb"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// Without this notice a Host learns of a request only by opening the match,
+// while the player is waiting for an answer (PRD E12).
+func assertHostHearsOnce(t *testing.T, pool *pgxpool.Pool, composition r1Composition, base string, host testSession, matchID string) {
+	t.Helper()
+	deliverLatestTopic(t, pool, composition, "matches.requested")
+	deliverLatestTopic(t, pool, composition, "matches.requested")
+	var notices []map[string]any
+	for _, raw := range itemsOf(t, requestJSON(t, http.MethodGet, base+"/me/notifications", host.AccessToken, "", nil, http.StatusOK)) {
+		if item := raw.(map[string]any); item["title"] == "Có người xin vào kèo" {
+			notices = append(notices, item)
+		}
+	}
+	if len(notices) != 1 || notices[0]["body"] != "Xem hồ sơ và duyệt trong Quản lý kèo. Người này chưa có suất." || notices[0]["actionPath"] != "/matches/"+matchID+"/manage" {
+		t.Fatalf("host notices=%v", notices)
+	}
+}
 
 // The Host's phone number may appear in one place only: the response for one
 // match, to someone MA-BR12 allows. Lists, events and notices never carry it.
@@ -77,6 +95,7 @@ func TestMatchListsNeverCarryTheHostContact(t *testing.T) {
 		t.Fatalf("host sees create=%v publish=%v", created["hostContact"], published["hostContact"])
 	}
 	requestJSON(t, http.MethodPost, match+"/join", player.AccessToken, "contact-join", nil, http.StatusCreated)
+	assertHostHearsOnce(t, pool, composition, base, host, stringField(t, created, "id"))
 
 	detail := func(token string) any {
 		t.Helper()

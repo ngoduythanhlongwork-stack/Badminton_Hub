@@ -214,6 +214,7 @@ var (
 	ErrAttendanceWindow      = errors.New("attendance window is closed")
 	ErrReviewWindow          = errors.New("review window is closed")
 	ErrReviewNotAllowed      = errors.New("review is not allowed")
+	ErrTooManyRequests       = errors.New("too many join requests in 24 hours")
 )
 
 // ErrNoHold means the participation exists but never had a payment hold (a

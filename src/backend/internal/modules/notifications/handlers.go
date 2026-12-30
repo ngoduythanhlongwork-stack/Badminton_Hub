@@ -83,6 +83,18 @@ func (s *Service) ModerationDecidedHandler() outbox.Handler {
 	}
 }
 
+// RequestedHandler consumes matches.requested and tells the Host that a player
+// is waiting for an answer.
+func (s *Service) RequestedHandler() outbox.Handler {
+	return func(ctx context.Context, message outbox.Message) error {
+		var payload event
+		if err := json.Unmarshal(message.Payload, &payload); err != nil {
+			return errors.New("decode join request event")
+		}
+		return s.create(ctx, payload.EventID, 1, payload.RecipientID, "JOIN_REQUESTED", "Có người xin vào kèo", "Xem hồ sơ và duyệt trong Quản lý kèo. Người này chưa có suất.", "/matches/"+payload.MatchID+"/manage", payload.OccurredAt, nil, true)
+	}
+}
+
 func (s *Service) JoinedHandler() outbox.Handler {
 	return func(ctx context.Context, message outbox.Message) error {
 		var payload event
