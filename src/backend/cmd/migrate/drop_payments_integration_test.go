@@ -141,6 +141,11 @@ func TestDroppingDepositsFreesPlacesHeldForAPayment(t *testing.T) {
 	seat(3, held, "EXPIRED")
 	seat(4, full, "JOINED")
 	seat(5, full, "CHECKED_IN")
+	// 6 withdrew a request that was never answered, 7 withdrew after joining.
+	const auditID = "b0000000-0000-4000-8000-000000000003"
+	seat(6, held, "CANCELLED")
+	seat(7, held, "CANCELLED")
+	exec(t, pool, `INSERT INTO matches.cancellation_audit(id,match_id,participation_id,actor_id,cause,reason,refund_outcome,policy_version,occurred_at) VALUES($1,$2,$3,$3,'PLAYER_WITHDRAWAL','Bận','NONE','v1',now())`, auditID, held, "c0000000-0000-4000-8000-000000000007")
 	if err := migrateUpTo(t, pool, math.MaxInt64); err != nil {
 		t.Fatal(err)
 	}
@@ -152,8 +157,12 @@ func TestDroppingDepositsFreesPlacesHeldForAPayment(t *testing.T) {
 		}
 		return got
 	}
-	if got := read(`SELECT string_agg(status||':'||decision_reason,',' ORDER BY id) FROM matches.participations`); got != "JOINED:,CANCELLED:Kèo không còn thu cọc,CANCELLED:Kèo không còn thu cọc,JOINED:,CHECKED_IN:" {
+	if got := read(`SELECT string_agg(status||':'||decision_reason,',' ORDER BY id) FROM matches.participations`); got != "JOINED:,CANCELLED:Kèo không còn thu cọc,CANCELLED:Kèo không còn thu cọc,JOINED:,CHECKED_IN:,CANCELLED:,CANCELLED:" {
 		t.Errorf("participations=%s", got)
+	}
+	// Only people who had a place may read the match room later (D-21).
+	if got := read(`SELECT string_agg(right(id::text,1),',' ORDER BY id) FROM matches.participations WHERE joined_at IS NOT NULL`); got != "1,4,5,7" {
+		t.Errorf("participations that had a place=%s, want 1,4,5,7", got)
 	}
 	if got := read(`SELECT status FROM matches.matches WHERE id=$1`, held); got != "OPEN" {
 		t.Errorf("match with a freed place=%s, want OPEN", got)

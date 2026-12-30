@@ -42,7 +42,7 @@ REQUESTED không giữ chỗ và không giữ lịch. Duyệt khi đã hết su�
 
 - **MA-BR01 [CHỐT D-03/D-05]:** chỉ công bố khi quyền hiệu lực và Host xác nhận sân ngoài app.
 - **MA-BR02 [CHỐT PRD E07]:** không nhận trùng lượt có hiệu lực; kiểm khoảng giao nhau existingStart < newEnd AND existingEnd > newStart; giờ liền kề không trùng.
-- **MA-BR03 [CHỐT D-33]:** occupied = lượt JOINED/CHECKED_IN chưa rút/loại; occupied <= capacity.
+- **MA-BR03 [CHỐT D-33]:** occupied = lượt JOINED/CHECKED_IN chưa rút/loại; occupied <= capacity. NO_SHOW trả lại suất, nên đổi "Vắng" thành "Có mặt" bị từ chối nếu suất đã có người khác hoặc người đó đã nhận kèo trùng giờ. Kèo đã hủy không nhận điểm danh.
 - **MA-BR04 [CHỐT D-12]:** Host chỉ chiếm suất nếu khai có chơi, tạo lượt tương ứng; không đồng nhất Host với participant. Host không tự đánh giá mình.
 - **MA-BR05 [CHỐT D-33]:** Host duyệt chỉ chuyển JOINED nếu kèo còn nhận, còn suất và lịch/quyền còn hợp lệ. Không trạng thái nào phụ thuộc vào tiền.
 - **MA-BR06 [CHỐT D-15]:** không giảm capacity dưới occupied; khi có JOINED cấm đổi venue, start/end, format, phí; Host phải hủy và tạo kèo mới. Mô tả, tăng capacity và liên hệ (D-33) sửa được.

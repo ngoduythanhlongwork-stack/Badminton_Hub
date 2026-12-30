@@ -13,7 +13,7 @@ Tiền điều kiện sửa: được cấp phạm vi; hậu điều kiện: th�
 | VE-02 Phạm vi quản lý | Admin giao địa điểm → Court Manager chỉnh đúng phạm vi | Thu hồi quyền không xóa địa điểm hoặc đổi Host của các kèo |
 | VE-03 Khám phá | Chọn vùng/khoảng cách/giá → danh sách → chi tiết | Thiếu GPS cho chọn vùng; không có kết quả hiển thị rõ |
 | VE-04 Giá/khả dụng | Nhập giá tham khảo + đơn vị + nguồn + thời điểm; thông tin giờ mở nếu có | Không có lịch sân thực thì hiển thị “chưa có thông tin”, không suy là còn sân |
-| VE-05 Gắn kèo | Host chọn địa điểm/sân con → khai báo đã tự đặt → lưu xác nhận với kèo | Venue chưa có gửi đề nghị bổ sung; sau khi có HELD/JOINED không đổi venue (D-15) |
+| VE-05 Gắn kèo | Host chọn địa điểm/sân con → khai báo đã tự đặt → lưu xác nhận với kèo | Venue chưa có gửi đề nghị bổ sung; sau khi có JOINED không đổi venue (D-15) |
 
 ## Trạng thái nghiệp vụ đã duyệt
 
@@ -49,6 +49,6 @@ Khách xem public theo D-09; quản lý chỉ sửa phạm vi được giao.
 ## Quyết định áp dụng
 
 D-11 chốt quyền/dữ liệu venue và hoãn rating/filter rating; D-09 chốt dữ liệu công khai;
-D-15 cấm đổi venue khi đã có HELD/JOINED.
+D-15 cấm đổi venue khi đã có JOINED.
 D-31 chốt cách đưa sân thí điểm vào danh mục: bảng có người duyệt, có nguồn từng dòng, nạp bằng `cmd/import-venues`;
 giá từ bài tổng hợp mang nguồn `LISTING`.

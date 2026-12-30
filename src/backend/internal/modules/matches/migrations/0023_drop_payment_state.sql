@@ -10,6 +10,18 @@ WHERE m.status = 'FULL'
   AND m.capacity > (SELECT count(*) FROM matches.participations p
                     WHERE p.match_id = m.id AND p.status IN ('JOINED','CHECKED_IN'));
 
+-- When a player first got a place. Only they may read the match room after
+-- losing it (D-21); a request that ended without a place never could. For old
+-- rows the time is approximate, only its presence is used. A cancellation is
+-- audited only for a place or a hold, and a hold that was not CONSUMED was
+-- never a place.
+ALTER TABLE matches.participations ADD COLUMN joined_at timestamptz;
+UPDATE matches.participations p
+SET joined_at = p.created_at
+WHERE (p.status IN ('JOINED','CHECKED_IN','COMPLETED','NO_SHOW','UNKNOWN','REMOVED')
+       OR p.status = 'CANCELLED' AND EXISTS (SELECT 1 FROM matches.cancellation_audit a WHERE a.participation_id = p.id))
+  AND NOT EXISTS (SELECT 1 FROM matches.holds h WHERE h.participation_id = p.id AND h.status <> 'CONSUMED');
+
 DROP TABLE matches.holds;
 ALTER TABLE matches.matches
     DROP COLUMN deposit_minor,

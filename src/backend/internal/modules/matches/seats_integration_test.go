@@ -147,3 +147,104 @@ func TestCancellingTellsAndFreesACheckedInPlayer(t *testing.T) {
 		t.Errorf("joining another match after the cancellation: %v", err)
 	}
 }
+
+// "Vắng" gives the seat back, so taking the answer back needs a free seat and
+// a free evening again (MA-BR03).
+func TestCorrectingAnAbsenceNeedsAFreePlace(t *testing.T) {
+	ctx := context.Background()
+	start := time.Now().UTC().Truncate(time.Second).Add(24 * time.Hour)
+	absent := func(t *testing.T, r *PostgresRepository, first Participation) {
+		t.Helper()
+		if _, err := r.RecordAttendance(ctx, seatHost, first.ID, "absent", ParticipationNoShow, "", start.Add(-20*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	correct := func(r *PostgresRepository, first Participation) (Participation, error) {
+		return r.RecordAttendance(ctx, seatHost, first.ID, "present", ParticipationCheckedIn, "", start.Add(-5*time.Minute))
+	}
+
+	t.Run("place given away", func(t *testing.T) {
+		r := integrationRepo(t)
+		var first Participation
+		if _, err := approveBoth(t, r, start, start.Add(-10*time.Minute), func(p Participation) { first = p; absent(t, r, p) }); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := correct(r, first); !errors.Is(err, ErrFull) {
+			t.Errorf("correction error=%v, want ErrFull", err)
+		}
+		if stored, err := r.Participation(ctx, first.ID); err != nil || stored.Status != ParticipationNoShow {
+			t.Errorf("stored=%s error=%v, want NO_SHOW", stored.Status, err)
+		}
+	})
+	t.Run("playing elsewhere", func(t *testing.T) {
+		r := integrationRepo(t)
+		feeMatch(t, r, seatMatch, seatHost, start, JoinInstant)
+		first, err := r.Join(ctx, seatOne, seatMatch, "in", start.Add(-10*time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		absent(t, r, first)
+		const elsewhere = "e2000000-0000-4000-8000-000000000003"
+		feeMatch(t, r, elsewhere, "e1000000-0000-4000-8000-000000000002", start.Add(30*time.Minute), JoinInstant)
+		if _, err = r.Join(ctx, seatOne, elsewhere, "elsewhere", start.Add(-10*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = correct(r, first); !errors.Is(err, ErrScheduleConflict) {
+			t.Errorf("correction error=%v, want ErrScheduleConflict", err)
+		}
+	})
+	t.Run("place still free", func(t *testing.T) {
+		r := integrationRepo(t)
+		feeMatch(t, r, seatMatch, seatHost, start, JoinInstant)
+		first, err := r.Join(ctx, seatOne, seatMatch, "in", start.Add(-10*time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		absent(t, r, first)
+		if p, err := correct(r, first); err != nil || p.Status != ParticipationCheckedIn {
+			t.Errorf("corrected=%s error=%v, want CHECKED_IN", p.Status, err)
+		}
+	})
+}
+
+// A match that is off has no attendance: checking someone in would block their
+// evening again.
+func TestACancelledMatchTakesNoAttendance(t *testing.T) {
+	r := integrationRepo(t)
+	ctx := context.Background()
+	start := time.Now().UTC().Truncate(time.Second).Add(24 * time.Hour)
+	feeMatch(t, r, seatMatch, seatHost, start, JoinInstant)
+	p, err := r.Join(ctx, seatOne, seatMatch, "in", start.Add(-10*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = r.RecordAttendance(ctx, seatHost, p.ID, "absent", ParticipationNoShow, "", start.Add(-20*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = r.CancelMatch(ctx, seatHost, seatMatch, "off", "Sân mất điện", start.Add(-10*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = r.RecordAttendance(ctx, seatHost, p.ID, "present", ParticipationCheckedIn, "", start.Add(-5*time.Minute)); !errors.Is(err, ErrReviewNotAllowed) {
+		t.Errorf("attendance on a cancelled match: error=%v, want ErrReviewNotAllowed", err)
+	}
+}
+
+func TestACheckedInPlayerIsAlreadyParticipating(t *testing.T) {
+	r := integrationRepo(t)
+	ctx := context.Background()
+	start := time.Now().UTC().Truncate(time.Second).Add(24 * time.Hour)
+	feeMatch(t, r, seatMatch, seatHost, start, JoinInstant)
+	if _, err := r.pool.Exec(ctx, `UPDATE matches.matches SET capacity=2,status='OPEN' WHERE id=$1`, seatMatch); err != nil {
+		t.Fatal(err)
+	}
+	p, err := r.Join(ctx, seatOne, seatMatch, "in", start.Add(-10*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = r.RecordAttendance(ctx, seatHost, p.ID, "here", ParticipationCheckedIn, "", start.Add(-20*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = r.Join(ctx, seatOne, seatMatch, "again", start.Add(-10*time.Minute)); !errors.Is(err, ErrAlreadyParticipating) {
+		t.Errorf("joining twice: error=%v, want ErrAlreadyParticipating", err)
+	}
+}

@@ -160,12 +160,21 @@ refuses the money fields an older web sends. Do this once, in order:
    GROUP BY topic, status;
    ```
 
-3. Stop the old API, take a backup, and run `migrate`. Players whose place was still waiting for a deposit
-   lose it ("Kèo không còn thu cọc") and are not notified, so tell them if there are any.
+3. Stop the old API, repeat the check in step 1, and list the players whose place still waits for a deposit.
+   They lose it ("Kèo không còn thu cọc") without a notification, and after the migration they can no longer
+   be told apart, so keep the list and tell them.
+
+   ```sql
+   SELECT match_id, player_id FROM matches.participations WHERE status = 'AWAITING_PAYMENT';
+   ```
+
+   Then take a backup and run `migrate`.
 4. Start the new API and the new web.
 
 If step 3 stops with "payments holds money records" or "moderation still has cases about payments", no
-payment data has been dropped and the old API can be started again.
+payment data has been dropped and the old API can be started again; if only migration 21 went through, it
+just refuses new reports about payments. If migration 22 went through and 23 failed, neither API works
+fully: fix the cause and run `migrate` again, or restore the backup.
 
 ## Pilot venue list
 

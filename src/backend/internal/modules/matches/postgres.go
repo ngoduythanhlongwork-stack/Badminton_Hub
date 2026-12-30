@@ -64,7 +64,7 @@ func (r *PostgresRepository) Publish(c context.Context, host, mid string, now ti
 			return Match{}, e
 		}
 		pid, _ := id.New()
-		_, e = tx.Exec(c, `INSERT INTO matches.participations(id,match_id,player_id,status,start_at,end_at,created_at,updated_at) VALUES($1,$2,$3,'JOINED',$4,$5,$6,$6)`, pid, m.ID, host, m.StartAt, m.EndAt, now)
+		_, e = tx.Exec(c, `INSERT INTO matches.participations(id,match_id,player_id,status,start_at,end_at,created_at,updated_at,joined_at) VALUES($1,$2,$3,'JOINED',$4,$5,$6,$6,$6)`, pid, m.ID, host, m.StartAt, m.EndAt, now)
 		if e != nil {
 			return Match{}, e
 		}
@@ -198,7 +198,7 @@ func (r *PostgresRepository) Join(c context.Context, player, mid, key string, no
 		return Participation{}, ErrFull
 	}
 	var existing Participation
-	e = scanPart(tx.QueryRow(c, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE match_id=$1 AND player_id=$2 AND status IN('REQUESTED','JOINED')`, mid, player), &existing)
+	e = scanPart(tx.QueryRow(c, `SELECT id,match_id,player_id,status,decision_reason,created_at,updated_at FROM matches.participations WHERE match_id=$1 AND player_id=$2 AND status IN('REQUESTED','JOINED','CHECKED_IN')`, mid, player), &existing)
 	if e == nil {
 		return Participation{}, ErrAlreadyParticipating
 	}
@@ -217,7 +217,7 @@ func (r *PostgresRepository) Join(c context.Context, player, mid, key string, no
 	}
 	pid, _ := id.New()
 	p := Participation{ID: pid, MatchID: mid, PlayerID: player, Status: status, CreatedAt: now, UpdatedAt: now}
-	_, e = tx.Exec(c, `INSERT INTO matches.participations(id,match_id,player_id,status,start_at,end_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7)`, pid, mid, player, status, m.StartAt, m.EndAt, now)
+	_, e = tx.Exec(c, `INSERT INTO matches.participations(id,match_id,player_id,status,start_at,end_at,created_at,updated_at,joined_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7,CASE WHEN $4='JOINED' THEN $7::timestamptz END)`, pid, mid, player, status, m.StartAt, m.EndAt, now)
 	if e != nil {
 		return Participation{}, mapConflict(e)
 	}
@@ -295,7 +295,7 @@ func (r *PostgresRepository) Decide(c context.Context, host, mid, pid, key strin
 	p.Status = target
 	p.DecisionReason = reason
 	p.UpdatedAt = now
-	_, e = tx.Exec(c, `UPDATE matches.participations SET status=$2,decision_reason=$3,updated_at=$4 WHERE id=$1`, pid, target, reason, now)
+	_, e = tx.Exec(c, `UPDATE matches.participations SET status=$2,decision_reason=$3,updated_at=$4,joined_at=CASE WHEN $2='JOINED' THEN $4::timestamptz ELSE joined_at END WHERE id=$1`, pid, target, reason, now)
 	if e != nil {
 		return Participation{}, e
 	}

@@ -8,7 +8,7 @@ Tiền điều kiện: có kèo và quan hệ thành viên hợp lệ; hậu đi
 
 | Spec | Luồng chính | Ngoại lệ |
 | --- | --- | --- |
-| CO-01 Thành viên | Kèo công bố → phòng gắn kèo; Host có quyền; JOINED cấp quyền Player | REQUESTED/HELD chưa là thành viên; Court Manager không tự vào |
+| CO-01 Thành viên | Kèo công bố → phòng gắn kèo; Host có quyền; JOINED cấp quyền Player | REQUESTED chưa là thành viên, kể cả khi yêu cầu bị rút hoặc kèo bị hủy; Court Manager không tự vào |
 | CO-02 Tin nhắn | Kiểm quyền hiện tại → gửi văn bản → lưu actor/thời điểm → người được phép xem | Gửi lại cùng request không nhân message; không phát message chưa được chấp nhận |
 | CO-03 Quyền sau thay đổi | Nhận rút/loại/hủy/hoàn thành → đổi quyền theo policy | Không dựa membership cache cũ để tiếp tục gửi |
 | CO-04 Kiểm duyệt | Người có quyền report → case Admin → ẩn nếu có quyết định → giữ audit | Ẩn không xóa chứng cứ cần cho case; Host không xem phòng kèo khác |
@@ -20,8 +20,8 @@ Tiền điều kiện: có kèo và quan hệ thành viên hợp lệ; hậu đi
 | Host hợp lệ, kèo chưa đóng | Có | Có |
 | Player JOINED/CHECKED_IN | Có | Có |
 | REQUESTED | Không; liên hệ Host qua thông tin trên kèo (MA-BR12) | Không |
-| CANCELLED/REMOVED của Player | Đọc lịch sử đến thời điểm mất quyền trong 30 ngày | Không |
-| Participant của kèo CANCELLED | Đọc lịch sử 30 ngày | Không |
+| CANCELLED/REMOVED của Player đã từng JOINED | Đọc lịch sử đến thời điểm mất quyền trong 30 ngày | Không |
+| Participant đã từng JOINED của kèo CANCELLED | Đọc lịch sử 30 ngày | Không |
 | Participant COMPLETED | Đọc 30 ngày | Tối đa 7 ngày sau kết thúc |
 | Admin có case | Chỉ dữ liệu cần điều tra | Không giả danh thành viên |
 
