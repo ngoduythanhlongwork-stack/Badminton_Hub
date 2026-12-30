@@ -11,9 +11,10 @@ Player and Host remain capabilities of the same account; match ownership defines
 
 Hosts arrange courts outside the app and attest that they have a court. The app
 does not reserve court inventory or guarantee that a booking was verified.
-Players transfer money directly to the Host, who acknowledges receipt and performs
-refunds outside the app. Reporting a transfer is not confirmation of receipt.
-Payment-gateway confirmation, in-app court booking and automated settlement are future scope.
+Badminton Hub takes no part in money between a Player and a Host (D-33): the fee is information
+the Host publishes, and the two settle it directly. A Player who has sent a join request sees the
+Host's contact for that match, and the Host confirms the place by approving the request.
+Online payment and in-app court booking are future scope and need a new decision.
 
 Read [the business specification index](specs/README.md), [decision register](specs/DECISIONS.md)
 and [traceability matrix](specs/TRACEABILITY.md). D-01–D-25 and spec version 1.0 are approved
@@ -27,7 +28,7 @@ Enable a badminton player to find and join a suitable match in the shortest prac
 
 ```text
 Onboard -> Discover/Search -> Evaluate Match -> Eligibility Check
-       -> Deposit/Payment -> Joined -> Reminder -> Check-in
+       -> Request -> Contact Host -> Approved/Joined -> Reminder -> Check-in
        -> Complete -> Rate -> Update Reliability/Recommendation Signals
 ```
 
@@ -88,7 +89,7 @@ arranged outside the app, and supplies:
 - Game mode/format and play style.
 - Minimum/maximum rating or level.
 - Maximum participant count.
-- Cost per player and deposit requirement.
+- Cost per player, as information only (D-33), and the Host's contact for this match.
 - Join mode: Instant Join or Approval Required.
 - Reliability requirement and match rules.
 
@@ -98,7 +99,7 @@ Discovery supports Nearby, filters, and recommendations. Filters include time, s
 
 A match card should support a fast decision with time, venue, distance, level, participants/capacity, cost, recommendation score, and primary action.
 
-Detail adds host, participant social proof, court, rules, reliability requirement, and payment/cancellation information.
+Detail adds host, participant social proof, court, rules, reliability requirement, the fee as information, and, once the viewer has sent a request, the Host's contact.
 
 Natural-language search is deferred from this specification baseline. A future beta
 may convert language into a validated DTO before normal search services; it cannot decide eligibility.
@@ -112,8 +113,6 @@ Eligibility checks:
 - User is not banned/blocked from the relevant context.
 - Skill and reliability satisfy rules or route to Host approval.
 - User has no overlapping joined/confirmed match.
-- Required deposit is acknowledged by the receiving Host, or the participation is
-  explicitly pending under the approved hold workflow. A Player transfer report alone does not confirm joining.
 
 Join must be idempotent. Concurrent attempts must not exceed capacity.
 
@@ -121,7 +120,7 @@ Skill mismatch should prefer a Join Request over a hard block when the Host allo
 
 ### E08 Host match management
 
-Host can view participants and pending requests; approve, reject, or remove; distinguish paid/unpaid/cancelled/no-show states; cancel the match; and message participants.
+Host can view participants and pending requests; approve, reject, or remove; distinguish requested/joined/cancelled/no-show states; cancel the match; and message participants.
 
 ### E09 Check-in and attendance
 
@@ -140,35 +139,20 @@ Do not ask players for a toxic-feeling numeric skill score. Use signals to adjus
 
 Reliability receives positive signals for completion, negative signals for late cancellation, and stronger negative signals for confirmed no-show. The internal formula need not be public; the displayed result must remain understandable.
 
-### E11 Payment lifecycle
+### E11 Fee information and Host contact
 
-MVP purposes: `MATCH_DEPOSIT`, `MATCH_PAYMENT`, `REFUND`.
-`COURT_BOOKING`, provider callbacks and automated settlement are deferred.
+Replaces the payment lifecycle (D-33, 2026-12-28).
 
-Players transfer directly to Hosts. The app records the amount due, Player reports,
-Host acknowledgements, refund obligations, reports of refund execution and their
-confirmation/disputes. It does not hold money or certify bank transfers.
-
-Requirements:
-
-- Keep amount due, reported transfer, acknowledged receipt and refund lifecycle distinct.
-- Host acknowledgement and repeat user actions are idempotent and auditable.
-- Acknowledging money does not override match capacity, an expired hold or schedule conflicts.
-- Money uses an integer minor unit plus currency; never use only `IsPaid`.
-- Preserve evidence and corrections with actor/source/time; restrict access to relevant parties.
-- Detailed payment outcomes and invariants follow D-13–D-17; physical state names remain a technical design choice.
-
-Cancellation policy is approved by D-15: Player cancellation at least 6 hours before start receives
-a full refund of acknowledged receipts; later Player cancellation receives no refund unless an Admin case decides otherwise.
-Host cancellation or removal receives a full refund. MVP has no partial refund tier.
-
-Policy version and the applied result must be stored so later configurable policies do not rewrite history.
+- A match states its fee per Player in VND, or that it is free. The fee is information: the app does not collect, confirm, track or refund it.
+- The Host gives one contact for each match. Only the Host and Players who have sent a request to that match can read it; guests, lists and search never carry it.
+- The contact is hidden when the request is rejected, removed or withdrawn, stays readable to Players of a match the Host cancelled, is hidden 7 days after the match ends and deleted after 30 days.
+- Screens that show a fee say that it is paid directly to the Host and that Badminton Hub does not hold or confirm money.
+- A report about money is a conduct report. Admin may restrict an account; Admin does not decide who owes whom.
 
 ### E12 Notifications
 
-Required events: join confirmation/request/approval, player joined, match full/cancelled/reminder,
-transfer reported, Host receipt acknowledged/not found, and refund obligation/report/confirmation/dispute.
-Keep receipt and participation outcomes distinct. MVP channels are in-app plus email; push is deferred.
+Required events: join confirmation/request/approval, player joined, and match full/cancelled/reminder.
+MVP channels are in-app plus email; push is deferred.
 
 ### E13 Match room communication
 
@@ -196,8 +180,7 @@ Return score plus reasons such as “same skill level,” “1.5 km away,” or 
 
 ### Capacity
 
-Confirmed participants must not exceed `maxParticipants`. Paid-join holds also protect against
-over-allocation and schedule conflicts according to D-13. Waitlist is deferred.
+Confirmed participants must not exceed `maxParticipants`. A request does not hold a place. Waitlist is deferred.
 
 ### Schedule conflict
 
@@ -225,14 +208,12 @@ Transitions require explicit authorization and the invariants defined in `MATCHE
 Initial state set:
 
 ```text
-REQUESTED -> APPROVED -> PAYMENT_PENDING -> JOINED -> CHECKED_IN -> COMPLETED
-        \-> REJECTED       \-> PAYMENT_FAILED
+REQUESTED -> JOINED -> CHECKED_IN -> COMPLETED
+        \-> REJECTED
 JOINED -> CANCELLED | NO_SHOW
 ```
 
-Instant Join may skip `REQUESTED/APPROVED`. Payment-free matches may skip payment states.
-This combined journey is not the database state model. Spec 1.0 separates participation,
-holds and payment records; implementation enums must preserve those independent lifecycles.
+Instant Join skips `REQUESTED`. No state depends on money (D-33).
 
 ## 5. Roles and permissions
 
@@ -256,12 +237,12 @@ MVP supports report user, block user, and report match. Reasons: Spam, Fraud, Ha
 - Pilot availability target: 99%.
 - HTTPS, secure session/token handling, rate limiting, audit events, least privilege, and protection of personal/location data.
 - Accessibility target: WCAG 2.2 AA for key journeys.
-- Mobile-first PWA; degraded/offline behavior must never falsely confirm a join or payment.
+- Mobile-first PWA; degraded/offline behavior must never falsely confirm a join.
 - Horizontal scaling should remain possible; multi-node deployment is not required for pilot.
 
 ## 8. Analytics events
 
-At minimum capture: onboarding completed, search submitted, recommendation viewed, match card viewed, match detail viewed, join started, join succeeded/failed with reason, payment result, cancellation, check-in, match completion, rating submitted, and recommendation reason exposure.
+At minimum capture: onboarding completed, search submitted, recommendation viewed, match card viewed, match detail viewed, join started, join succeeded/failed with reason, cancellation, check-in, match completion, rating submitted, and recommendation reason exposure.
 
 ## 9. MVP sitemap
 
@@ -294,5 +275,6 @@ Home
 - Membership subscriptions.
 - Gamification beyond the four play badges of D-26: no points, leaderboards, streaks, levels-as-rewards or comparisons between players. The browser game HUYỀN THOẠI SÂN CẦU (D-30, 2026-12-25; named SÂN NHÀ until D-32) is a marketing piece outside the product journey and is not gamification of the product: it has no account link, stores nothing on the server and feeds nothing into recommendations.
 - Complex league ranking.
-- In-app court booking, payment gateway callbacks, platform custody of money and automated settlement.
+- In-app court booking.
+- Any part in money between players and Hosts (D-33): payment accounts, transfer reports, paid/unpaid marks, deposits, refunds, payment gateways and custody of money.
 - AI search beta, waitlist, QR check-in and push are outside the current specification baseline.

@@ -71,7 +71,7 @@ Find a game that fits skill, place, time, format, style, and budget without alre
 
 ### Host
 
-Fill matches faster, approve or reject requests, manage slots and attendance, collect deposits, reduce no-shows, and communicate within the match context.
+Fill matches faster, approve or reject requests, manage slots and attendance, reduce no-shows, and communicate within the match context.
 
 ### Court Manager
 
@@ -120,8 +120,8 @@ Instrument the funnel before treating any target as validated.
 ### Phase 1 — Matchmaking MVP
 
 Email/password authentication, adult onboarding, player profile, skill level, venue
-listing/discovery, approved Hosts creating/managing matches, find/join, direct-to-Host
-transfer acknowledgement and refund tracking, check-in, reliability, ratings,
+listing/discovery, approved Hosts creating/managing matches, find/join, contact
+with the Host to agree the place and the fee outside the app (D-33), check-in, reliability, ratings,
 in-app/email notifications, match-scoped communication and explainable basic recommendation.
 Hosts book courts outside the app. Natural-language search is deferred from the current spec baseline.
 

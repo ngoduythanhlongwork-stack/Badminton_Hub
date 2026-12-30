@@ -221,7 +221,8 @@ and dead-lettering are unchanged. Notification email uses it to space its three 
 
 ## ADR-017 — Independent paid-join lifecycles and transactional notification
 
-Status: **Accepted — 2026-10-05**
+Status: **Accepted — 2026-10-05; the payment and hold parts are superseded by ADR-025 (2026-12-28).
+The notification part stands.**
 
 Matches owns participation, capacity, schedule and time-bounded holds. Payments owns fee snapshots,
 transfer reports, Host receipts and refund obligations. A transfer report never changes participation;
@@ -487,9 +488,29 @@ Constraints:
 - The web build copies the game's build into `src/web/public/huyen-thoai-san-cau/` (not committed), so a
   production build must run from the repository root.
 
+## ADR-025 — Payments removed; the Host's contact is match data
+
+Status: **Accepted — 2026-12-28** (D-33). Implementation follows
+[the plan](superpowers/plans/2026-12-28-remove-payments.md).
+
+The Payments module, payment holds and every money state are removed, not hidden. Matches owns the fee
+as plain information and one contact string per match.
+
+- A join has one lifecycle, participation. A place is taken only by `JOINED`/`CHECKED_IN`; nothing
+  expires, so the hold-expiry and refund-overdue maintenance steps go.
+- Matches decides who may read the contact, in one function, and the HTTP layer only asks it. Lists,
+  search, recommendations, events, notifications, logs and analytics never carry the contact.
+- Migrations stay forward-only and their history is immutable: the `payments` package keeps its
+  original migration and one that drops the schema, and nothing else. The drop refuses to run when any
+  transfer report, receipt or refund exists, because D-24 required keeping such records for 5 years.
+- Web screens stop using payments before the API drops it, so each merged step works on its own.
+
+Rejected: a feature flag that hides the screens (it keeps the liability, the data and the code), and a
+private chat before joining (general messaging is out of scope; a phone number is enough for the pilot).
+
 ## Open decisions
 
 1. Production email relay/provider (the SMTP adapter and production guard are decided in ADR-020).
-2. Direct-to-Host transfers are chosen for the pilot; provider/settlement integration is future scope.
+2. Online payment is out of the product (D-33, ADR-025); adding it later needs a new decision.
 3. Map/geocoding provider and cost/privacy constraints.
 4. Production hosting and object storage.

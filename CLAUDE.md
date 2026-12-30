@@ -7,7 +7,7 @@ This section is project-owned and sits outside the scaffold markers, so re-runni
 - `src/web` — Next.js 16 web/PWA. Planned as a BFF with iron-session; the browser never holds API tokens.
 - `docs/api/openapi.json` — API contract; `internal/httpapi/openapi_test.go` fails when routes or error codes drift.
 - `docs/ARCHITECTURE_DECISIONS.md` (ADRs), `docs/PRD.md`, `docs/PRODUCT_BLUEPRINT.md`, `docs/specs/`, `docs/OPERATIONS_RUNBOOK.md`.
-- Plans: `docs/superpowers/plans/`. Active: `2026-12-02-frontend-ui-build.md` (slices F0–F11).
+- Plans: `docs/superpowers/plans/`. Active: `2026-12-28-remove-payments.md` (D-33). Done: `2026-12-02-frontend-ui-build.md` (slices F0–F11).
 
 ## Commands
 - Local services: `docker compose -f infra/compose.yaml up -d` (PostgreSQL 17 on 54320, Redis on 6379, Mailpit on 1025/8025).

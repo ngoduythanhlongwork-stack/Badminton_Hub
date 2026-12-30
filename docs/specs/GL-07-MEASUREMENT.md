@@ -7,12 +7,12 @@ Tiền điều kiện: sự kiện nguồn đã có outcome; hậu điều kiệ
 ## Sự kiện và dữ liệu đã duyệt
 
 OnboardingCompleted, SearchSubmitted, RecommendationExposed, MatchDetailViewed,
-JoinStarted, JoinConfirmed, JoinRejected, TransferReported, ReceiptAcknowledged,
+JoinStarted, JoinConfirmed, JoinRejected,
 ParticipationCancelled, MatchCancelled, AttendanceConfirmed/Corrected,
-MatchCompleted, ReviewSubmitted, RefundReported/Confirmed, CaseResolved.
+MatchCompleted, ReviewSubmitted, CaseResolved. (Các sự kiện tiền đã bỏ theo D-33.)
 Đây là tên nghiệp vụ, chưa là schema kỹ thuật. Mỗi event cần ID, source/version, occurredAt,
 actor pseudonymous khi phù hợp, match/participation tham chiếu, reason và metric-definition version.
-Không ghi JoinConfirmed từ TransferReported. Frontend retry/exposure nhiều lần phải có quy tắc phiên/count rõ.
+Không ghi JoinConfirmed từ một request chưa duyệt. Frontend retry/exposure nhiều lần phải có quy tắc phiên/count rõ.
 
 ## Định nghĩa chỉ số đã duyệt
 
@@ -21,7 +21,7 @@ Không ghi JoinConfirmed từ TransferReported. Frontend retry/exposure nhiều 
 | Đăng ký | Số tài khoản đăng ký duy nhất | Tách verified/COMPLETE; không dùng tất cả làm “đã sẵn sàng chơi” |
 | MAU | Unique Player có search/detail/join/check-in/review hoặc quản lý kèo trong tháng | Loại tài khoản test |
 | Kèo hoàn thành/tháng | MatchCompleted duy nhất | Tháng theo timezone pilot; correction phải được phản ánh |
-| Fill rate | Tổng confirmed ở thời điểm bắt đầu / tổng capacity snapshot của kèo thực diễn ra | Tỷ lệ có trọng số; không tính hold; Host chơi tính cả numerator/denominator; kèo hủy báo riêng |
+| Fill rate | Tổng confirmed ở thời điểm bắt đầu / tổng capacity snapshot của kèo thực diễn ra | Tỷ lệ có trọng số; không tính request; Host chơi tính cả numerator/denominator; kèo hủy báo riêng |
 | Search → detail | Unique search session có detail view / unique search session | Session hết hạn sau 30 phút không hoạt động |
 | Detail → join | Unique cặp Player/kèo xem rồi JOINED / unique cặp Player/kèo có detail view | Trong 7 ngày sau view và trước giờ kèo; cohort đủ cửa sổ |
 | Repeat 30 ngày | Player có lần chơi xác nhận thứ hai trong 30 ngày sau lần đầu / cohort Player chơi lần đầu đã quan sát đủ 30 ngày | Không tính chỉ gửi request lần nữa; không dùng cohort mới chưa đủ ngày |
@@ -37,12 +37,12 @@ Baseline PRD: API thường dưới 500ms, recommendation dưới 1s, availabili
 WCAG 2.2 AA cho hành trình chính, HTTPS, bảo vệ dữ liệu và rate limit.
 Dùng p95 ở tải pilot D-24: 50 concurrent users, 500 accounts, 10.000 matches lịch sử và
 1.000 candidate còn hiệu lực; đo sau warm-up. Availability theo tháng, loại maintenance báo trước.
-Mất mạng không hiển thị join/payment thành công nếu server chưa xác nhận. Hiển thị pending,
+Mất mạng không hiển thị join thành công nếu server chưa xác nhận. Hiển thị pending,
 cho truy vấn lại kết quả; retry không tạo thêm nghĩa vụ.
 
 ## Quy tắc
 
-- **GL07-BR01 [CHỐT PRD §8]:** instrument từ outcome thật; báo chuyển khác nhận tiền, giữ chỗ khác JOINED.
+- **GL07-BR01 [CHỐT PRD §8]:** instrument từ outcome thật; request khác JOINED.
 - **GL07-BR02 [CHỐT D-24]:** mỗi metric lưu định nghĩa/mẫu số/window/exclusion version; không đổi tên giữ số cũ âm thầm.
 - **GL07-BR03 [CHỐT guardrail]:** retry/correction không nhân event nghiệp vụ hoặc đếm attendance sai; corrections truy về nguồn.
 - **GL07-BR04 [CHỐT PRD §7]:** offline không giả thành công; bảo vệ thông tin và khả năng truy cập.

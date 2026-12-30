@@ -1,6 +1,6 @@
 # Communication — CO-01 đến CO-04
 
-PO APPROVED 1.0 — Nguồn PRD E13; D-19, D-21, D-24, D-25. Actor: Host, participant đủ điều kiện, Admin case.
+PO APPROVED 1.0 — Nguồn PRD E13; D-19, D-21, D-24, D-25, D-33. Actor: Host, participant đủ điều kiện, Admin case.
 Mục tiêu: trao đổi trong phạm vi kèo; không messenger chung, nhóm xã hội hoặc inbox riêng.
 Tiền điều kiện: có kèo và quan hệ thành viên hợp lệ; hậu điều kiện: message chỉ tới người còn quyền.
 
@@ -19,7 +19,7 @@ Tiền điều kiện: có kèo và quan hệ thành viên hợp lệ; hậu đi
 | --- | --- | --- |
 | Host hợp lệ, kèo chưa đóng | Có | Có |
 | Player JOINED/CHECKED_IN | Có | Có |
-| REQUESTED/AWAITING_PAYMENT | Không | Không |
+| REQUESTED | Không; liên hệ Host qua thông tin trên kèo (MA-BR12) | Không |
 | CANCELLED/REMOVED của Player | Đọc lịch sử đến thời điểm mất quyền trong 30 ngày | Không |
 | Participant của kèo CANCELLED | Đọc lịch sử 30 ngày | Không |
 | Participant COMPLETED | Đọc 30 ngày | Tối đa 7 ngày sau kết thúc |
@@ -37,15 +37,15 @@ Membership là nguồn từ Matches; quyền hạn chế là nguồn từ Modera
 - **CO-BR05 [CHỐT D-21]:** chỉ văn bản UTF-8 đã trim 1–2.000 ký tự; không attachment/read-receipt/edit/delete tự do.
 
 Dữ liệu: phòng thuộc kèo; member provenance; message ID nghiệp vụ, sender, body, created time, moderation state.
-Thông tin tài khoản nhận tiền chính thức nằm Payments, không coi số tài khoản gửi trong chat là hướng dẫn thanh toán của hệ thống.
+Hệ thống không có hướng dẫn thanh toán (D-33); số tài khoản gửi trong chat là thỏa thuận riêng giữa hai bên.
 
 ## Tiêu chí nghiệm thu
 
-- **CO-AC01:** Given Player đang chờ duyệt/cọc; When vào phòng; Then từ chối dù xem được kèo public (BR01).
+- **CO-AC01:** Given Player đang chờ duyệt; When vào phòng; Then từ chối dù xem được kèo public (BR01).
 - **CO-AC02:** Given vừa bị loại; When gửi bằng trang đã mở; Then kiểm lại và từ chối (BR02).
 - **CO-AC03:** Given Admin không có case; When đọc phòng riêng; Then không mặc nhiên được truy cập (BR03).
 - **CO-AC04:** Given gửi thành công nhưng mất phản hồi; When retry cùng request; Then không nhân tin (BR04).
-- **CO-AC05:** Given người gửi thông tin nhận tiền khác trong chat; When Player thanh toán; Then nguồn chính thức vẫn là hướng dẫn Payments có version (BR03).
+- **CO-AC05:** rút theo D-33.
 
 ## Quyết định áp dụng
 
