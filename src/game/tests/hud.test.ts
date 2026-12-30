@@ -47,13 +47,13 @@ describe("the timing call-out", () => {
   it("names a dive that got to the shuttle for what it was", () => {
     const { hud, w, callout } = setup();
     const stroke = { action: "clear", serve: false, family: "under", hand: "fore", startedAt: 0, hitAt: 0.1, endsAt: 0.7, resolved: true, aim: { right: 0, forward: 0 }, reachFor: { x: 0, y: 0.4, z: 2 }, grade: "good" } as const;
-    w.players.A.stroke = { ...stroke, aim: { ...stroke.aim }, reachFor: { ...stroke.reachFor }, dive: { vx: 0, vz: -9, far: 1.2 } };
+    w.players.A.stroke = { ...stroke, aim: { ...stroke.aim }, reachFor: { ...stroke.reachFor }, dive: { vx: 0, vz: -9, far: 1.2 }, lift: 0 };
     hud.onEvent({ ...hit, shot: "lift", grade: "good" }, w);
     expect(callout.textContent).toBe("Cứu cầu!");
     // A dive that came off the frame is still called by its timing, and a stroke played standing by its grade.
     hud.onEvent({ ...hit, shot: "lift", grade: "late" }, w);
     expect(callout.textContent).toBe("Trễ");
-    w.players.A.stroke = { ...stroke, aim: { ...stroke.aim }, reachFor: { ...stroke.reachFor }, dive: null };
+    w.players.A.stroke = { ...stroke, aim: { ...stroke.aim }, reachFor: { ...stroke.reachFor }, dive: null, lift: 0 };
     hud.onEvent({ ...hit, shot: "lift", grade: "good" }, w);
     expect(callout.textContent).toBe("Tốt");
   });

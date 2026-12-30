@@ -23,7 +23,7 @@ export const restPoint = (p: Player, end: End): Vec3 => local(p, end, 0.38, 1.05
  * still swings, through the nearest point the arm can get to, so a miss looks like a miss and not like a stretch.
  */
 export function swingTarget(p: Player, end: End, s: Stroke): Vec3 {
-  const ideal = idealPoint(p.pos, end, s.family, s.hand);
+  const ideal = idealPoint(p.pos, end, s.family, s.hand, s.family === "overhead" ? s.lift : 0);
   const off = sub(s.reachFor, ideal);
   const far = len(off);
   return far <= REACH[s.family] ? s.reachFor : add(ideal, scale(off, REACH[s.family] / far));
@@ -49,7 +49,7 @@ export function racketHeadAt(p: Player, end: End, now: number): Vec3 {
   // The top of the backswing for each kind of stroke.
   const back =
     s.family === "overhead"
-      ? local(p, end, 0.3 * side, 1.9, -0.45)
+      ? local(p, end, 0.3 * side, 1.9 + s.lift, -0.45)
       : s.family === "side"
         ? local(p, end, 0.95 * side, 1.35, -0.5)
         : local(p, end, 0.5 * side, 0.9, -0.35);

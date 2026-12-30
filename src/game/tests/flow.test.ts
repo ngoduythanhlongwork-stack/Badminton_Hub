@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGame } from "../src/app/game";
 import type { Renderer, View } from "../src/render";
 import type { CameraPose } from "../src/render/camera";
+import { LOOKS } from "../src/render/character/looks";
 import { CROWN_RADIUS, TREES } from "../src/render/scene";
+import { CHARACTERS, FOE, type CharacterId } from "../src/ui/strings";
 
 let root: HTMLElement;
 let game: ReturnType<typeof createGame>;
@@ -119,10 +121,32 @@ describe("game flow", () => {
     expect([...root.querySelectorAll(".sn-board-name")].map((n) => n.textContent)).toEqual(["Lý Tông Vỹ", "Lâm Đan"]);
   });
 
-  it("offers four characters and two courts, each with a line about it", () => {
+  it("puts the two women across the net from each other", () => {
     make();
     click("Đánh nhanh");
-    for (const [name, count] of [["character", 4], ["venue", 2]] as const) {
+    (root.querySelector('input[name="character"][value="ut-mai"]') as HTMLInputElement).click();
+    click("Vào trận");
+    expect([...root.querySelectorAll(".sn-board-name")].map((n) => n.textContent)).toEqual(["Út Mai", "Chị Sen"]);
+    game.start({ character: "chi-sen" });
+    expect([...root.querySelectorAll(".sn-board-name")].map((n) => n.textContent)).toEqual(["Chị Sen", "Út Mai"]);
+  });
+
+  it("gives every character a look, and an opponent who is paired back with them", () => {
+    const ids = Object.keys(CHARACTERS) as CharacterId[];
+    expect(Object.keys(LOOKS).sort()).toEqual([...ids].sort());
+    for (const id of ids) {
+      expect(FOE[id]).not.toBe(id);
+      expect(FOE[FOE[id]]).toBe(id);
+    }
+    // No two wear the same shirt, and no two share a name.
+    expect(new Set(ids.map((id) => LOOKS[id].shirt)).size).toBe(ids.length);
+    expect(new Set(ids.map((id) => CHARACTERS[id].name)).size).toBe(ids.length);
+  });
+
+  it("offers six characters and two courts, each with a line about it", () => {
+    make();
+    click("Đánh nhanh");
+    for (const [name, count] of [["character", 6], ["venue", 2]] as const) {
       const options = [...root.querySelectorAll(`input[name="${name}"]`)];
       expect(options).toHaveLength(count);
       for (const o of options) expect(o.parentElement!.querySelector("small")!.textContent!.length).toBeGreaterThan(10);

@@ -40,6 +40,8 @@ export interface Stroke {
    * comes through, `far` metres in all.
    */
   dive: { vx: number; vz: number; far: number } | null;
+  /** How far off the floor the stroke is played, in metres: more than 0 only for a smash that is jumped for. */
+  lift: number;
 }
 
 export interface Player {

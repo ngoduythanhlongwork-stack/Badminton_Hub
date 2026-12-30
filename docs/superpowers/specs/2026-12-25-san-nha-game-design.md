@@ -176,6 +176,27 @@ Tài liệu kèm game ở Đợt 1: `README.md`, `controls.md`, `licences.txt`, 
 
 Thể lực và chạy nhanh; nhảy đập; phím K trái tay; tay cầm; đổi phím; máy mức Khó; ba mức đồ họa và các tùy chỉnh bóng đổ, khử răng cưa, mật độ người xem; nhạc nền; phím H ẩn giao diện; phím F3 bảng gỡ lỗi; mài giũa chuyển động, ánh sáng, máy quay theo nhận xét của người dùng sau Đợt 1. Hai vòng chơi thử mù bằng tác tử mới (đánh giá màn hình, độ dễ hiểu, lỗi), `QA_REPORT.md` và `PERFORMANCE_REPORT.md` với số đo thật.
 
+### 6.1 Đợt 2 như đã làm và đã cắt (2026-12-30)
+
+Chủ dự án xem lại phạm vi trên ngày 2026-12-30 và quyết định như sau. Lý do chung, theo lời chủ dự án: game cần đơn giản, dễ chơi, không thêm nút làm rối người chơi.
+
+| Hạng mục | Kết quả | Ai quyết |
+|---|---|---|
+| Nhạc nền | Đã làm (Đợt 1b, 2a) | |
+| Mài giũa chuyển động, ánh sáng, máy quay | Đã làm (đợt nâng hình ảnh 2026-12-28) | |
+| Nhảy đập | Đã làm, **không có nút riêng**: nhân vật tự nhảy khi bấm Đập lúc cầu còn cao | Chủ dự án |
+| Phím K trái tay | **Bỏ.** Nhân vật tự chọn trái tay theo phía cầu tới, như từ Đợt 1 | Chủ dự án |
+| Nút nào ra đúng cú đó | **Thêm vào Đợt 2**: bấm Ngang là đánh ngang, Đập là đập, Bỏ nhỏ là bỏ nhỏ; chỉ nút Phông mới đưa cầu lên cao. Mục 5.3 không nói gì về việc này; mã Đợt 1 cho nút Đập và nút Ngang gặp cầu thấp thành hất cầu, nay bỏ | Chủ dự án |
+| Máy mức Khó | **Bỏ khỏi đợt này** | Chủ dự án |
+| Tay cầm, đổi phím | **Bỏ** | Chủ dự án |
+| Phím H ẩn giao diện, phím F3 bảng gỡ lỗi | **Bỏ** | Chủ dự án |
+| Ba mức đồ họa và các tùy chỉnh | **Bỏ bảng chọn.** Một mức duy nhất, đẹp nhất mà không làm giảm độ mượt; game tự hạ khi máy chậm (`render/quality.ts`) | Chủ dự án |
+| Hai nhân vật nữ | **Thêm vào Đợt 2**: Út Mai và Chị Sen, tên và hình tự đặt | Chủ dự án yêu cầu; tên và hình là của người xây |
+| Thể lực và chạy nhanh | **Không làm.** Chạy nhanh cần thêm một nút; thể lực mà không có chạy nhanh chỉ làm người chơi chậm đi ở loạt đánh dài, trái với "đơn giản, dễ chơi" | **Người xây tự quyết**, chủ dự án chưa nói rõ về mục này |
+| Hai vòng chơi thử mù, `QA_REPORT.md`, `PERFORMANCE_REPORT.md` | Đã làm; hai báo cáo nằm trong `src/game/` | |
+
+Kế hoạch thực hiện: `docs/superpowers/plans/2026-12-30-huyen-thoai-san-cau-2b-strokes.md`.
+
 ## 7. Mục giới thiệu trên trang chủ, Đợt 3
 
 - Một mục mới trên trang chủ: tên game, một câu giới thiệu, **video ngắn**, nút **"Chơi nhanh"** dẫn tới game.

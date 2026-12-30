@@ -1,13 +1,13 @@
 import type { Build } from "./pose";
 
-export type CharacterId = "ti-lua" | "anh-hai" | "ly-tong-vy" | "lam-dan";
+export type CharacterId = "ti-lua" | "anh-hai" | "ut-mai" | "chi-sen" | "ly-tong-vy" | "lam-dan";
 
 /** Colours and shapes that tell the two characters apart; the rig turns these into meshes. */
 export interface Look {
   build: Build;
   skin: number;
   hair: number;
-  hairStyle: "spiky" | "crew" | "swept";
+  hairStyle: "spiky" | "crew" | "swept" | "ponytail" | "bob";
   shirt: number;
   shirtTrim: number;
   collar: boolean;
@@ -27,6 +27,10 @@ export interface Look {
   backInk: number;
   /** A sweatband round the head, for those who wear one. */
   headband?: number;
+  /** A short skirt over the shorts, in the same colour. */
+  skirt?: boolean;
+  /** Longer lashes and finer brows. */
+  lashes?: boolean;
   /** How thick the limbs and trunk are drawn, relative to a slim adult. */
   bulk: number;
   headRadius: number;
@@ -76,6 +80,56 @@ export const LOOKS: Record<CharacterId, Look> = {
     backInk: 0xf4ecd6,
     bulk: 1.12,
     headRadius: 0.146,
+  },
+  // Út Mai: a girl in her teens, light and quick; apricot-blossom yellow shirt with leaf-green trim, white skirt,
+  // hair tied up in a tail. Made up, name and looks both.
+  "ut-mai": {
+    build: { thigh: 0.4, shin: 0.41, hipHalf: 0.09, torso: 0.43, shoulderHalf: 0.156, upperArm: 0.25, forearm: 0.24, neck: 0.2, racket: 0.56, stance: 0.2, cheer: "jump" },
+    skin: 0xeec19b,
+    hair: 0x1f1613,
+    hairStyle: "ponytail",
+    shirt: 0xf5c02a,
+    shirtTrim: 0x2f8a55,
+    collar: false,
+    shorts: 0xfaf6ec,
+    shoes: 0xfaf6ec,
+    socks: 0xfaf6ec,
+    racket: 0x2f8a55,
+    wristband: 0x2f8a55,
+    iris: 0x4a2a14,
+    sole: 0xf5c02a,
+    pattern: "vee",
+    back: "9",
+    backInk: 0x2f8a55,
+    skirt: true,
+    lashes: true,
+    bulk: 0.84,
+    headRadius: 0.14,
+  },
+  // Chị Sen: a woman of about thirty, steady and tireless; lotus-pink shirt with cream shoulders, deep green skirt,
+  // hair cut to the jaw. Made up, name and looks both.
+  "chi-sen": {
+    build: { thigh: 0.43, shin: 0.44, hipHalf: 0.099, torso: 0.46, shoulderHalf: 0.172, upperArm: 0.27, forearm: 0.255, neck: 0.21, racket: 0.56, stance: 0.22, cheer: "nod" },
+    skin: 0xe2af86,
+    hair: 0x191210,
+    hairStyle: "bob",
+    shirt: 0xe2608c,
+    shirtTrim: 0xfdf3e3,
+    collar: false,
+    shorts: 0x1f4d3d,
+    shoes: 0xfdf3e3,
+    socks: 0xfdf3e3,
+    racket: 0xe2608c,
+    wristband: null,
+    iris: 0x3a2413,
+    sole: 0xe2608c,
+    pattern: "yoke",
+    back: "4",
+    backInk: 0xfdf3e3,
+    skirt: true,
+    lashes: true,
+    bulk: 0.92,
+    headRadius: 0.141,
   },
   // The two tournament players. The names are real players' (see ui/strings.ts); the looks are invented and are
   // not theirs: no real face, no real kit, and colours kept away from any national team's.

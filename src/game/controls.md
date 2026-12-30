@@ -27,10 +27,14 @@ Chơi được cả khi cầm dọc lẫn cầm ngang.
 - **Đứng đúng chỗ:** vòng vàng trên sân là nơi cầu sẽ rơi. Chạy vào đó.
 - **Bấm đúng lúc:** vòng sáng lên khi cầu vào tầm vợt. Bấm sớm hoặc trễ quá thì cầu yếu và lệch; ngoài tầm thì hụt.
 - **Chọn điểm rơi:** giữ hướng lúc vợt chạm cầu. Trái/phải là hai bên sân; lên là sâu hơn, xuống là ngắn hơn.
-- **Cùng một nút, khác cú đánh:**
-  - Phông khi cầu thấp thành **hất cầu**.
-  - Bỏ nhỏ khi đứng sát lưới và cầu thấp thành **bỏ nhỏ sát lưới**.
-  - Đập khi cầu chưa đủ cao thành **đánh ngang**; thấp nữa thì thành hất cầu.
-- Thuận tay hay trái tay do game chọn theo phía cầu tới.
+- **Nút nào ra đúng loại cú đó.** Chỉ nút Phông mới đưa cầu lên cao; ba nút còn lại không bao giờ thành phông.
+  - **Phông:** cao và sâu. Cầu thấp thì là hất cầu, vẫn cao và sâu.
+  - **Bỏ nhỏ:** nhẹ và ngắn. Đứng sát lưới, cầu thấp thì là bỏ nhỏ sát lưới.
+  - **Ngang:** thấp và nhanh. Đứng càng xa lưới cầu rơi càng ngắn, vì cầu bay thấp không đi được quá xa. Cầu sát sàn ngay trước lưới thì không thể vừa thấp vừa sâu: nó được đẩy tới giữa sân, sát lưới hẳn thì chỉ vừa qua lưới.
+  - **Đập:** cầu cao từ 2 m trở lên là đập. Thấp hơn thì không ai đập xuống được, nên ra cú đánh ngang, giống hệt nút Ngang.
+- **Nhân vật tự lo phần còn lại, không có nút riêng:**
+  - **Thuận tay hay trái tay** theo phía cầu tới.
+  - **Nhảy đập:** bấm Đập khi cầu còn cao (từ 2,7 m) thì nhân vật tự bật nhảy, với tới cả quả cầu quá tầm tay người đứng. Đón cầu sớm hơn, cú đập mạnh và cắm hơn, đổi lại tiếp đất mất một nhịp mới chạy được.
+  - **Lao người cứu cầu:** cầu thấp hơi xa tầm thì cứ bấm, nhân vật tự lao tới.
 
-Chưa có ở bản này: chạy nhanh, nhảy đập, phím trái tay riêng, tay cầm, đổi phím.
+Không có ở game này (chủ dự án quyết định ngày 2026-12-30 để game dễ chơi): phím trái tay riêng, phím nhảy, chạy nhanh và thể lực, tay cầm, đổi phím.

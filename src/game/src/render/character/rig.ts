@@ -113,6 +113,13 @@ function faceTexture(look: Look, face: Shown): THREE.CanvasTexture {
           c.ellipse(x, eyeY, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.95);
           c.moveTo(x + side * (rx - 1), eyeY - 8);
           c.lineTo(x + side * (rx + 5), eyeY - 13);
+          if (look.lashes) {
+            // Two more lashes at the outer corner, swept up and out.
+            c.moveTo(x + side * (rx - 4), eyeY - 13);
+            c.lineTo(x + side * (rx + 3), eyeY - 21);
+            c.moveTo(x + side * (rx + 1), eyeY - 2);
+            c.lineTo(x + side * (rx + 8), eyeY - 5);
+          }
         }
         c.stroke();
         c.strokeStyle = "rgba(27, 21, 18, 0.35)";
@@ -125,7 +132,7 @@ function faceTexture(look: Look, face: Shown): THREE.CanvasTexture {
       const tilt = face === "effort" ? 8 : face === "down" ? -7 : face === "joy" ? -2 : 0;
       const lift = face === "joy" ? 5 : face === "effort" ? -3 : 0;
       c.strokeStyle = hex(shade(look.hair, 0.04));
-      c.lineWidth = look.hairStyle === "crew" ? 7.5 : 6;
+      c.lineWidth = look.lashes ? 4.5 : look.hairStyle === "crew" ? 7.5 : 6;
       c.beginPath();
       c.moveTo(x - side * 19, eyeY - 35 - lift + tilt);
       c.quadraticCurveTo(x, eyeY - 40 - lift, x + side * 21, eyeY - 33 - lift - tilt * 0.4);
@@ -419,6 +426,15 @@ export function createCharacter(look: Look): Character {
   // ring, so the two meet in a clean line however the trunk leans.
   const hipsMesh = add(turned(0.1, [b.hipHalf + 0.08 * k, b.hipHalf + 0.094 * k, b.hipHalf + 0.09 * k], 14, true, 0.4), shorts);
   hipsMesh.scale.set(1, 1, 0.74);
+  if (look.skirt) {
+    // A short skirt flaring from the waist. It hangs from the hips and is the colour of the shorts under it, so
+    // a thigh that comes through it in a lunge reads as the shorts showing.
+    const wide = b.hipHalf + 0.094 * k;
+    const skirt = add(turned(0.15, [wide * 0.98, wide * 1.12, wide * 1.3, wide * 1.46], 16, true, 0.94), shorts);
+    skirt.rotation.x = Math.PI;
+    skirt.position.y = -0.1;
+    hipsMesh.add(skirt);
+  }
   const half = b.shoulderHalf;
   /** The shirt is tucked in: it ends this far below the hips, inside the waistband. */
   const hem = 0.04;
@@ -540,6 +556,33 @@ export function createCharacter(look: Look): Character {
     top.add(ball(12, 8), sheen, [r * 0.18, r * 0.92, r * 0.3], [-0.5, 0, -0.3], [r * 0.5, r * 0.3, r * 0.56]);
     top.add(ball(12, 8), hair, [0, r * 0.82, -r * 0.2], [0.2, 0, 0], [r * 0.82, r * 0.4, r * 0.7]);
     lock(-0.2, 0.86, 0.8, 0.22, 0.5, [-0.5, 0.5, 1]);
+  } else if (look.hairStyle === "ponytail") {
+    cap(0.5, -0.5);
+    // Drawn back smooth over the crown into a tail that stands off the back of the head and falls to the neck,
+    // with a fringe brushed to one side.
+    top.add(ball(12, 8), hair, [0, r * 0.8, -r * 0.08], [0.1, 0, 0], [r * 0.86, r * 0.36, r * 0.84]);
+    top.add(ball(12, 8), sheen, [r * 0.14, r * 0.86, r * 0.3], [-0.45, 0, -0.25], [r * 0.56, r * 0.26, r * 0.5]);
+    top.add(ball(10, 6), hair, [-r * 0.34, r * 0.7, r * 0.7], [-0.9, 0, 0.5], [r * 0.5, r * 0.2, r * 0.34]);
+    top.add(ball(10, 6), hair, [r * 0.42, r * 0.66, r * 0.66], [-0.9, 0, -0.6], [r * 0.34, r * 0.18, r * 0.3]);
+    for (const side of [-1, 1]) top.add(ball(8, 6), hair, [side * r * 0.9, r * 0.2, r * 0.16], [0, 0, 0], [r * 0.11, r * 0.34, r * 0.2]);
+    // The tie, in the shirt's second colour, then the tail: out from the back of the head and down to the
+    // shoulders, each piece a little lower and thinner than the last.
+    top.add(new THREE.CylinderGeometry(r * 0.23, r * 0.23, r * 0.15, 12), look.shirtTrim, [0, r * 0.66, -r * 1.04], [1.0, 0, 0]);
+    top.add(ball(10, 8), hair, [0, r * 0.58, -r * 1.34], [0.85, 0, 0], [r * 0.27, r * 0.36, r * 0.27]);
+    top.add(ball(10, 8), hair, [0, r * 0.14, -r * 1.6], [0.3, 0, 0], [r * 0.26, r * 0.5, r * 0.24]);
+    top.add(ball(10, 8), hair, [0, -r * 0.5, -r * 1.66], [-0.08, 0, 0], [r * 0.21, r * 0.46, r * 0.19]);
+    top.add(ball(8, 6), hair, [0, -r * 1.0, -r * 1.6], [-0.2, 0, 0], [r * 0.13, r * 0.28, r * 0.12]);
+  } else if (look.hairStyle === "bob") {
+    cap(0.54, -0.42, 1.06);
+    // Cut to the jaw: full at the sides and the back, with a fringe straight across the brow.
+    top.add(ball(12, 8), hair, [0, r * 0.74, -r * 0.04], [0, 0, 0], [r * 0.94, r * 0.42, r * 0.94]);
+    top.add(ball(12, 8), sheen, [-r * 0.16, r * 0.86, r * 0.26], [-0.4, 0, 0.25], [r * 0.56, r * 0.24, r * 0.5]);
+    for (const side of [-1, 1]) {
+      top.add(ball(10, 8), hair, [side * r * 0.9, -r * 0.12, -r * 0.08], [0, 0, side * 0.08], [r * 0.24, r * 0.7, r * 0.56]);
+      top.add(ball(8, 6), hair, [side * r * 0.74, -r * 0.5, r * 0.3], [0.2, 0, side * 0.2], [r * 0.16, r * 0.3, r * 0.2]);
+    }
+    top.add(ball(12, 8), hair, [0, -r * 0.2, -r * 0.7], [0.12, 0, 0], [r * 0.86, r * 0.66, r * 0.44]);
+    top.add(ball(12, 6), hair, [0, r * 0.6, r * 0.74], [-0.75, 0, 0], [r * 0.7, r * 0.2, r * 0.34]);
   } else {
     cap(0.46, -0.46);
     // Cut short and square on top.

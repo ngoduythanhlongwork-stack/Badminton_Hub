@@ -49,7 +49,8 @@ function button(doc: Document, label: string, onClick: () => void, primary = fal
 }
 
 function choice<T extends string>(doc: Document, legend: string, name: string, options: Array<{ value: T; label: string; detail?: string }>, current: T, onPick: (v: T) => void) {
-  const set = h(doc, "fieldset", "sn-choice");
+  // More than four to choose from are set three across where the screen has the room.
+  const set = h(doc, "fieldset", options.length > 4 ? "sn-choice sn-choice-many" : "sn-choice");
   set.append(h(doc, "legend", "", legend));
   const row = h(doc, "div", "sn-choice-row");
   for (const o of options) {
@@ -105,6 +106,7 @@ export function showScreen(host: HTMLElement, name: ScreenName | null, ctx: Scre
   }
 
   if (name === "setup") {
+    panel.classList.add("sn-panel-setup");
     const draft: Settings = { ...ctx.settings };
     panel.append(h(doc, "h2", "sn-heading", TEXT.quickPlay));
     panel.append(

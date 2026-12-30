@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PATH_DT, predictFlight, sampleFlight, solveLaunch } from "../src/sim/ballistics";
+import { mishitPace, resolveShot, shotTarget } from "../src/sim/contact";
+import { makeRng } from "../src/sim/rng";
 import { SHOTS, type ShotType } from "../src/sim/shots";
 import { DT, newShuttle, stepShuttle } from "../src/sim/shuttle";
 import { v3, type Vec3 } from "../src/sim/vec";
@@ -79,6 +81,112 @@ describe("launch solver", () => {
     expect(time("clear")).toBeGreaterThan(time("drop"));
     expect(time("drop")).toBeGreaterThan(time("smash"));
     expect(launch("clear").flight.peak).toBeGreaterThan(launch("drive").flight.peak + 2);
+  });
+
+  // "Press Ngang and it is a drive": wherever it is struck from, it goes over low and quick, and is no lob.
+  describe("a drive from anywhere on court", () => {
+    const heights = [0.3, 0.6, 1.0, 1.4, 1.8, 2.3, 2.8];
+    // From as near the net as a player can stand to the back line.
+    const depths = [0.35, 0.5, 0.8, 1.2, 3, 5, 6.5, 7.5, 7.9];
+    const aims = [-1, 0, 1].flatMap((right) => [-1, 0, 1].map((forward) => ({ right, forward })));
+    // Aimed as the match aims it, with no scatter.
+    const fly = (shot: ShotType, at: Vec3, aim = { right: 0, forward: 0 }) => {
+      const target = shotTarget(shot, 1, at, aim, "perfect", () => 0.5);
+      const vel = solveLaunch(at, target, SHOTS[shot].launch);
+      return { target, speed: Math.hypot(vel.x, vel.y, vel.z), flight: predictFlight(at, vel) };
+    };
+    /** Every drive: each height and depth, from the middle and from a side line, with each direction held. */
+    const everyDrive = (check: (drive: ReturnType<typeof fly>, at: Vec3, where: string) => void) => {
+      for (const h of heights) {
+        for (const d of depths) {
+          for (const x of [0.2, -2.4]) {
+            for (const aim of aims) check(fly("drive", v3(x, h, d), aim), v3(x, h, d), `from ${h} m high, ${d} m back, x ${x}, held ${aim.right},${aim.forward}`);
+          }
+        }
+      }
+    };
+
+    it("clears the tape and comes down in court", () => {
+      everyDrive(({ flight }, _at, where) => {
+        expect(flight.netClearance!, where).toBeGreaterThanOrEqual(0.09);
+        expect(-flight.landing.z, where).toBeGreaterThan(0.9);
+        expect(-flight.landing.z, where).toBeLessThan(6.7);
+        expect(Math.abs(flight.landing.x), where).toBeLessThan(2.59);
+      });
+    });
+
+    it("is never a lob: it stays about a racket's length above where it was struck, or about head height if struck low", () => {
+      everyDrive(({ flight }, at, where) => expect(flight.peak, where).toBeLessThanOrEqual(Math.max(at.y + 0.6, 2.9)));
+    });
+
+    it("stays far under a lift from the same spot, and is in the air a much shorter time", () => {
+      for (const h of heights) {
+        for (const d of [1.2, 3, 5, 6.5]) {
+          const drive = fly("drive", v3(0.2, h, d)).flight;
+          const lift = fly("lift", v3(0.2, h, d)).flight;
+          expect(lift.peak - drive.peak, `from ${h} m high, ${d} m back`).toBeGreaterThan(2);
+          expect(drive.time, `from ${h} m high, ${d} m back`).toBeLessThan(lift.time * 0.75);
+        }
+      }
+    });
+
+    it("is flat over the net from the middle and the back of the court, where it used to float", () => {
+      everyDrive(({ flight }, at, where) => {
+        if (at.z >= 3 && at.y >= 1 && at.y <= 1.8) expect(flight.netClearance!, where).toBeLessThan(1);
+      });
+    });
+
+    it("has a top pace under a smash's, and keeps its ordinary pace when struck from above the tape near the net", () => {
+      const smash = SHOTS.smash.launch;
+      everyDrive(({ speed }, _at, where) => {
+        expect(speed, where).toBeLessThanOrEqual(44 + 1e-6);
+        expect(speed, where).toBeLessThan(smash.mode === "speed" ? smash.speed : 0);
+      });
+      // Struck downwards it is as flat as it can be: more pace would make a smash of it.
+      for (const h of [2.3, 2.8]) expect(fly("drive", v3(0.2, h, 1.2)).speed).toBeLessThanOrEqual(34 + 1e-6);
+    });
+  });
+
+  it("gives a soft shot the lowest of its arcs that clears the tape: the one two degrees flatter does not", () => {
+    for (const shot of ["drop", "net", "serveShort"] as const) {
+      const spec = SHOTS[shot].launch;
+      if (spec.mode !== "flat") throw new Error(`${shot} is not a soft shot`);
+      for (const from of [v3(0, 2.6, 6), v3(1.5, 1.2, 1), v3(-2, 0.6, 0.7), v3(0.3, 1.05, 2.4), v3(0, 2.2, 3.5)]) {
+        const target = v3(0.4, 0, -SHOTS[shot].depth);
+        const vel = solveLaunch(from, target, spec);
+        const where = `${shot} from ${from.y} m high, ${from.z} m back`;
+        expect(predictFlight(from, vel).netClearance!, where).toBeGreaterThanOrEqual(spec.margin);
+        const arc = Math.round((Math.atan2(vel.y, Math.hypot(vel.x, vel.z)) * 180) / Math.PI);
+        const flatter = solveLaunch(from, target, { mode: "angle", elevationDeg: arc - 2 });
+        const crossed = predictFlight(from, flatter).netClearance;
+        expect(crossed !== null && crossed < spec.margin, where).toBe(true);
+      }
+    }
+  });
+
+  it("lets most mistimed drops over the net: a soft shot is not robbed of the little pace it has", () => {
+    // Every drop and net shot on a grid of contact points, aimed and scattered as a late one is.
+    const over = (pace: (roll: number) => number) => {
+      const rng = makeRng(7);
+      let crossed = 0;
+      let all = 0;
+      for (const y of [0.2, 0.5, 0.9, 1.4, 2.0, 2.5, 2.9]) {
+        for (const z of [0.6, 1.2, 2, 3, 4.5, 6, 7.3]) {
+          for (const x of [-1.5, 0.5]) {
+            const at = v3(x, y, z);
+            const shot = resolveShot("drop", y, z);
+            const vel = solveLaunch(at, shotTarget(shot, 1, at, { right: 0, forward: 0 }, "late", rng), SHOTS[shot].launch);
+            const k = pace(rng());
+            all += 1;
+            if (predictFlight(at, v3(vel.x * k, vel.y * k, vel.z * k)).landing.z < 0) crossed += 1;
+          }
+        }
+      }
+      return crossed / all;
+    };
+    expect(over((roll) => mishitPace(true, roll))).toBeGreaterThan(0.85);
+    // With what a hard shot loses, the same drops are thrown away: this is why the two differ.
+    expect(over((roll) => mishitPace(false, roll))).toBeLessThan(0.7);
   });
 
   it("takes pace off a hard shot struck from too low, so it still clears the tape and finds its spot", () => {

@@ -650,6 +650,18 @@ a.sn-btn {
   gap: 8px;
 }
 
+/* Six characters: from a phone held sideways up, the panel grows and they stand three across, so it is no taller than
+   it was with four. */
+@media (min-width: 640px) {
+  .sn-panel-setup {
+    width: min(100%, 640px);
+  }
+
+  .sn-choice-many .sn-choice-row {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 .sn-option {
   position: relative;
   display: block;
@@ -705,6 +717,22 @@ a.sn-btn {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 18px;
+}
+
+/* With six characters the setup panel is taller than most screens. Its two buttons stay at the foot of the screen
+   while the options scroll under them, so "Vào trận" is never below the fold. */
+.sn-panel-setup .sn-actions {
+  position: sticky;
+  /* Down over the overlay's own padding, to the edge of the screen: nothing shows under the buttons. */
+  bottom: calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  margin-bottom: calc(-1 * clamp(18px, 4vw, 30px));
+  padding: 12px 0 max(28px, env(safe-area-inset-bottom) + 12px);
+  background: var(--sn-paper);
+  border-top: 2px solid var(--sn-ink);
+}
+
+.sn-overlay[data-screen="setup"] {
+  scroll-padding-bottom: 96px;
 }
 
 .sn-actions-stack {

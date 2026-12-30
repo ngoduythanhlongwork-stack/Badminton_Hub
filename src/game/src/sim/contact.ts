@@ -3,7 +3,7 @@ import { BOUNDS, type Action, type Family, type Grade, type Hand } from "./playe
 import { gauss, type Rng } from "./rng";
 import { SHOTS, type ShotType } from "./shots";
 import { DT } from "./shuttle";
-import { clamp, dist, type Vec3 } from "./vec";
+import { clamp, dist, lerp, type Vec3 } from "./vec";
 
 /** Where each kind of stroke wants to meet the shuttle, relative to the feet. */
 const SWEET: Record<Family, { right: number; forward: number; height: number }> = {
@@ -16,6 +16,23 @@ const SWEET: Record<Family, { right: number; forward: number; height: number }> 
 export const REACH: Record<Family, number> = { overhead: 0.9, side: 1.0, under: 1.15 };
 /** Without a jump nobody reaches higher than this. */
 export const MAX_CONTACT_HEIGHT = 3.05;
+/**
+ * A smash at a shuttle that is still high is played in the air; nobody asks for it, the player jumps by themselves.
+ * `from` is how high the shuttle must be when the racket comes through. The jump raises the stroke's best point,
+ * and the highest the racket can reach, by `lift`, so the shuttle is taken earlier and struck more steeply, with
+ * `pace` times the speed. Coming down costs `lock` seconds before the feet can move.
+ */
+export const JUMP = { from: 2.7, lift: 0.3, lock: 0.18, pace: 1.06 } as const;
+
+/** How far off the floor a stroke is played: 0 for all but a smash at a shuttle still `JUMP.from` up or higher. */
+export const liftFor = (action: Action, meetHeight: number): number => (action === "smash" && meetHeight >= JUMP.from ? JUMP.lift : 0);
+/**
+ * What a mistimed shot keeps of its pace, for a `roll` from 0 to 1. A hard or a high shot comes off the frame with
+ * up to a fifth less. A soft one is solved to creep over the tape and has no pace to lose: with a fifth less,
+ * nearly every second one went into the net (measured, 46 %; the other buttons lose one in twenty). It comes off a
+ * little short or a little long instead, and is punished by where it lands.
+ */
+export const mishitPace = (soft: boolean, roll: number): number => (soft ? 0.92 + 0.14 * roll : 0.8 + 0.22 * roll);
 /** Timing windows in seconds, and how close the shuttle must pass at its nearest. */
 export const GRADE_WINDOW = { perfect: 0.05, good: 0.12 } as const;
 export const GRADE_DISTANCE = { perfect: 0.35, good: 0.7 } as const;
@@ -28,15 +45,27 @@ export const SPREAD: Record<Grade, number> = { perfect: 0.08, good: 0.22, early:
 const LINE_MARGIN = 0.4;
 const MARGIN_IN_SIGMAS = 2.2;
 
+/**
+ * A drive dug out from under the tape. `from`, `mid` and `steep` are how steeply it has to climb to the tape (metres
+ * up for each metre along): below `from` it is an ordinary drive, at `mid` it is sent to `midDepth` past the net,
+ * from `steep` up to `steepDepth`, which is hardly more than a push over the net.
+ */
+const DIG = { from: 0.45, mid: 1.15, steep: 3, midDepth: 3, steepDepth: 1.2 } as const;
+/**
+ * The longest a drive is sent, from racket to floor, in metres. Further than this it cannot stay flat at any pace a
+ * drive has, so from the back of the court it comes down shorter than from the middle.
+ */
+const DRIVE_RUN = 10.8;
+
 export const familyFor = (height: number): Family => (height >= 1.85 ? "overhead" : height >= 0.95 ? "side" : "under");
 
 /** Forehand when the shuttle is on the racket side (everyone is right-handed), backhand otherwise. */
 export const handFor = (pos: Vec3, end: End, shuttle: Vec3): Hand => ((shuttle.x - pos.x) * end >= -0.15 ? "fore" : "back");
 
-export function idealPoint(pos: Vec3, end: End, family: Family, hand: Hand): Vec3 {
+export function idealPoint(pos: Vec3, end: End, family: Family, hand: Hand, lift = 0): Vec3 {
   const o = SWEET[family];
   const right = hand === "fore" ? o.right : -o.right * 0.8;
-  return { x: pos.x + right * end, y: o.height, z: pos.z - o.forward * end };
+  return { x: pos.x + right * end, y: o.height + lift, z: pos.z - o.forward * end };
 }
 
 /**
@@ -78,11 +107,11 @@ export interface Judgement {
 }
 
 /**
- * The racket meets the shuttle wherever it is when the racket comes through, if that is within reach.
- * The grade says how far that moment was from the shuttle's best one: its closest pass to the ideal point.
+ * The racket meets the shuttle wherever it is when the racket comes through, if that is within reach and no higher
+ * than `top`. The grade says how far that moment was from the shuttle's best one: its closest pass to the ideal point.
  */
-export function judgeContact(ideal: Vec3, reach: number, shuttleNow: Vec3, hitAt: number, pathAt: (t: number) => Vec3): Judgement {
-  if (dist(shuttleNow, ideal) > reach || shuttleNow.y > MAX_CONTACT_HEIGHT || shuttleNow.y < 0.05) {
+export function judgeContact(ideal: Vec3, reach: number, shuttleNow: Vec3, hitAt: number, pathAt: (t: number) => Vec3, top: number = MAX_CONTACT_HEIGHT): Judgement {
+  if (dist(shuttleNow, ideal) > reach || shuttleNow.y > top || shuttleNow.y < 0.05) {
     return { grade: "miss", timingError: 0, closest: dist(shuttleNow, ideal) };
   }
   let best = hitAt;
@@ -103,7 +132,12 @@ export function judgeContact(ideal: Vec3, reach: number, shuttleNow: Vec3, hitAt
   return { grade, timingError, closest };
 }
 
-/** The same button gives a different shot depending on how high, and how near the net, the shuttle is met. */
+/**
+ * A button always gives its own kind of shot: high and deep, soft and short, flat and quick, or hard. Within its
+ * kind the shot follows how high, and how near the net, the shuttle is met. Nothing but the clear button lobs: a
+ * smash asked for at a shuttle too low to hit downwards is a flat drive, and a drive from the floor is the
+ * flattest shot that still gets over.
+ */
 export function resolveShot(action: Action, contactHeight: number, distToNet: number): ShotType {
   switch (action) {
     case "clear":
@@ -111,9 +145,9 @@ export function resolveShot(action: Action, contactHeight: number, distToNet: nu
     case "drop":
       return contactHeight < 1.7 && distToNet <= 2.2 ? "net" : "drop";
     case "smash":
-      return contactHeight >= 2.0 ? "smash" : contactHeight >= 1.2 ? "drive" : "lift";
+      return contactHeight >= 2.0 ? "smash" : "drive";
     case "drive":
-      return contactHeight >= 0.9 ? "drive" : "lift";
+      return "drive";
   }
 }
 
@@ -133,6 +167,14 @@ export function shotTarget(
   const margin = clean ? Math.max(LINE_MARGIN, MARGIN_IN_SIGMAS * sigma) : LINE_MARGIN;
   const maxX = COURT.singlesHalfWidth - margin;
   let depth = p.depth + clamp(aim.forward, -1, 1) * p.depthAim;
+  if (shot === "drive") {
+    // Dug out from under the tape close to the net, a drive cannot be flat and deep at once: it has to climb
+    // steeply to get over, and sent deep it would come down like a lob. It is pushed to mid-court instead, and
+    // from right under the net only just over it; the held direction counts for less the more it has to climb.
+    const climb = (COURT.netCentre + 0.1 - contact.y) / Math.max(0.15, Math.abs(contact.z));
+    const ramp = (lo: number, hi: number) => clamp((climb - lo) / (hi - lo), 0, 1);
+    depth = climb > DIG.mid ? lerp(DIG.midDepth, DIG.steepDepth, ramp(DIG.mid, DIG.steep)) : lerp(depth, DIG.midDepth, ramp(DIG.from, DIG.mid));
+  }
   let x: number;
   if (serveTo) {
     // The receiver's court, seen from above: their right is on the +x side when they stand on z > 0.
@@ -150,6 +192,9 @@ export function shotTarget(
   else depth *= 0.8;
   x += gauss(rng) * sigma;
   depth += gauss(rng) * sigma;
-  if (clean) depth = Math.max(0.3, depth);
+  // After the scatter, so that no drive is asked to carry further than a flat one can.
+  if (shot === "drive") depth = Math.min(depth, Math.sqrt(Math.max(0, DRIVE_RUN ** 2 - (x - contact.x) ** 2)) - Math.abs(contact.z));
+  // However badly it is struck, a shot is meant for the other side of the net.
+  depth = Math.max(0.3, depth);
   return { x, y: 0, z: -hitterEnd * depth };
 }
