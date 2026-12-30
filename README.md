@@ -94,8 +94,8 @@ and survive API restarts.
 ## Current status
 
 Business specification 1.0 is PO-approved. Backend R3 is verified through `/api/v1`: the complete
-matchmaking loop now covers identity/onboarding, venue and match discovery, free/paid joining,
-direct-transfer/refund tracking, reminders, attendance, completion, review, correction-aware
+matchmaking loop now covers identity/onboarding, venue and match discovery, joining, the Host's
+contact (payments were removed, D-33), reminders, attendance, completion, review, correction-aware
 reliability, match-room communication, moderation and deterministic recommendations with measurement.
 The next milestone is pilot hardening, production adapters and web integration; no Phase 2 scope is implied.
 

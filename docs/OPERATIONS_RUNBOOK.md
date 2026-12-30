@@ -135,6 +135,38 @@ manifest. Preserve any needed development data with the backup script first. Rec
 `docker compose -f infra/compose.yaml down -v` deletes PostgreSQL and Redis volumes; only the operator may
 authorize that action.
 
+## Upgrading past the removal of payments
+
+Migrations 21–23 (D-33) drop the payment tables, the deposit columns and the holds. An API built before
+them stops working once they are applied, and the web and the API must be released together: the new API
+refuses the money fields an older web sends. Do this once, in order:
+
+1. Check that nothing blocks the upgrade. Every count must be 0; money records and payment cases need a
+   retention decision first (D-24), and the migration refuses to run while they exist.
+
+   ```sql
+   SELECT (SELECT count(*) FROM payments.transfer_reports) AS transfer_reports,
+          (SELECT count(*) FROM payments.receipts) AS receipts,
+          (SELECT count(*) FROM payments.refunds) AS refunds,
+          (SELECT count(*) FROM moderation.cases WHERE subject_type = 'PAYMENT') AS payment_cases;
+   ```
+
+2. Stop web traffic, leave the old API running, and wait until its outbox has nothing left that the new
+   API no longer handles. Discard dead messages as described under "Dead letters" above.
+
+   ```sql
+   SELECT topic, status, count(*) FROM platform.outbox_messages
+   WHERE status <> 'processed' AND (topic = 'matches.payment-required' OR topic LIKE 'payments.%')
+   GROUP BY topic, status;
+   ```
+
+3. Stop the old API, take a backup, and run `migrate`. Players whose place was still waiting for a deposit
+   lose it ("Kèo không còn thu cọc") and are not notified, so tell them if there are any.
+4. Start the new API and the new web.
+
+If step 3 stops with "payments holds money records" or "moderation still has cases about payments", no
+payment data has been dropped and the old API can be started again.
+
 ## Pilot venue list
 
 The pilot's venues (D-31) come from `infra/data/hcm-pilot-venues.csv`, a reviewed table with one source

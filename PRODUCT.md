@@ -35,7 +35,7 @@ Instead of hunting for a game in Facebook/Zalo groups: matches are filtered by s
 
 ## Capabilities and Constraints
 
-- Backend: Go API with 74 `/api/v1` operations described in `docs/api/openapi.json`. Web: Next.js 16 PWA acting as a BFF; the browser never holds API tokens.
+- Backend: Go API with 71 `/api/v1` operations described in `docs/api/openapi.json`. Web: Next.js 16 PWA acting as a BFF; the browser never holds API tokens.
 - Accounts: email + password with email verification; adults only; onboarding is explicit and resumable (level, experience, formats, style, usual times, area).
 - Match lifecycle: DRAFT → OPEN → FULL → IN_PROGRESS → COMPLETED, or CANCELLED. Join is Instant or Approval Required; skill mismatch prefers a join request over a hard block.
 - Joining and cancelling are never shown as done before the server confirms; a request is not a place; offline mode must never fake a join.
