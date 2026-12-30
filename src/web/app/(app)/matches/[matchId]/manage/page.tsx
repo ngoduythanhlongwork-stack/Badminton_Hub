@@ -7,7 +7,6 @@ import { cancelHostedMatch, decideParticipant } from "@/app/(app)/matches/hostin
 import { DoneNotice } from "@/components/form/done-notice";
 import { TextLink } from "@/components/form/text-link";
 import { PublishButton, RequestActions } from "@/components/host/manage-controls";
-import { TransferConfirmation } from "@/components/payments/transfer-confirmation";
 import { ReasonToggle } from "@/components/host/reason-panel";
 import { MatchFacts } from "@/components/matches/match-facts";
 import { MatchStatusBadge } from "@/components/matches/match-status";
@@ -15,8 +14,7 @@ import { LevelRuler, levelIndex } from "@/components/players/level-insignia";
 import { PlayerAvatar } from "@/components/players/player-summary";
 import { AttendanceButtons } from "@/components/trust/attendance";
 import { buttonVariants } from "@/components/ui/button";
-import { formatClock, formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
-import { formatMoney } from "@/lib/format/money";
+import { atTime, formatClock, formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import {
   CANCEL_MATCH_REASONS,
   decisionsOpen,
@@ -30,15 +28,13 @@ import { levelRank, type Match } from "@/lib/matches/labels";
 import { getPublicPlayer, type PublicPlayer } from "@/lib/players/current";
 import { RELIABILITY, SKILL_LEVELS, labelOf } from "@/lib/players/labels";
 import { PARTICIPATION_STATUS } from "@/lib/participations/join-state";
-import { getLedger, getPendingReports, type PayeeTransferReport } from "@/lib/payments/data";
-import { atTime, lateWarning, payeeLine, PURPOSE_LABEL, totals } from "@/lib/payments/payments";
 import { attendancePhase, attendanceWindow } from "@/lib/trust/review";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Quản lý kèo · Badminton Hub" };
 
 type Params = Promise<{ matchId: string }>;
-type SearchParams = Promise<{ done?: string; who?: string; amount?: string; at?: string }>;
+type SearchParams = Promise<{ done?: string; who?: string; at?: string }>;
 
 /** What the last command did, said once at the top after the action's redirect; `name` is the player it was about. */
 const DONE: Record<string, (name: string) => string> = {
@@ -50,21 +46,13 @@ const DONE: Record<string, (name: string) => string> = {
   remove: (name) => `Đã mời ${name} ra khỏi kèo. Người chơi thấy lý do bạn ghi ở trang kèo.`,
   cancel: () => "Đã hủy kèo.",
   drop: () => "Đã hủy nháp.",
-  received: (name) => `Đã ghi nhận tiền của ${name}. Người chơi sẽ có thông báo.`,
-  notfound: (name) => `Đã báo ${name} là bạn chưa thấy tiền. Người chơi sẽ đọc lý do bạn ghi và có thể báo lại.`,
 };
 
 /**
  * The results Tách cheers for: something the Host made happen for the match. Never a refusal or a
- * removal, and never money (DESIGN.md, Illustration: Tách).
+ * removal (DESIGN.md, Illustration: Tách).
  */
 const CHEER = new Set(["publish", "approve"]);
-
-/** Where a paid player's money stands, for the Host: one line, and the reports waiting on an answer. */
-type Money = { line: string | null; waiting: PayeeTransferReport[] };
-
-/** People whose money the Host follows: holding a place or in. */
-const PAYING = new Set<Participant["status"]>(["AWAITING_PAYMENT", "JOINED", "CHECKED_IN"]);
 
 /*
  * "Quản lý kèo" (plan F7) for the match's Host only; anyone else gets "not found". A draft is shown
@@ -84,12 +72,7 @@ export default async function ManageMatchPage({ params, searchParams }: { params
   const open = decisionsOpen(match, now);
   const subject = participants.find((participant) => participant.id === query.who);
   const subjectName = subject ? nameOf(players.get(subject.playerId)) : "người chơi";
-  const received = Number(query.amount);
-  const done =
-    query.done === "received" && Number.isSafeInteger(received) && received > 0
-      ? `Đã ghi nhận ${formatMoney(received, match.currency)} từ ${subjectName}. Người chơi sẽ có thông báo.`
-      : DONE[query.done ?? ""]?.(subjectName);
-  const money = match.feeMinor > 0 && !draft ? await moneyFor(match, participants) : new Map<string, Money>();
+  const done = DONE[query.done ?? ""]?.(subjectName);
 
   return (
     <div className="space-y-8">
@@ -147,11 +130,7 @@ export default async function ManageMatchPage({ params, searchParams }: { params
         )}
       </header>
 
-      {draft ? (
-        <DraftReview match={match} />
-      ) : (
-        <Published match={match} participants={participants} players={players} money={money} open={open} />
-      )}
+      {draft ? <DraftReview match={match} /> : <Published match={match} participants={participants} players={players} open={open} />}
     </div>
   );
 }
@@ -238,13 +217,11 @@ function Published({
   match,
   participants,
   players,
-  money,
   open,
 }: {
   match: Match;
   participants: Participant[];
   players: Map<string, PublicPlayer>;
-  money: Map<string, Money>;
   open: boolean;
 }) {
   const groups = groupParticipants(participants, match.hostId);
@@ -316,16 +293,6 @@ function Published({
               participant={participant}
               player={players.get(participant.playerId)}
               status
-              money={
-                money.has(participant.id) && (
-                  <MoneyBlock
-                    match={match}
-                    participant={participant}
-                    money={money.get(participant.id)!}
-                    name={nameOf(players.get(participant.playerId))}
-                  />
-                )
-              }
               attendance={<Attendance match={match} participant={participant} name={nameOf(players.get(participant.playerId))} now={now} />}
             >
               {/* Hidden once attendance opens (30 minutes before the start): one slip beside "Có mặt" / "Vắng" must not open the removal (critique F12). */}
@@ -342,10 +309,7 @@ function Published({
                   action={decideParticipant}
                   fields={{ matchId: match.id, participationId: participant.id, decision: "remove" }}
                 >
-                  <p className="text-[0.9375rem] text-ink">
-                    Chỗ được trả lại cho kèo. Người chơi sẽ đọc lý do này ở trang kèo.
-                    {match.feeMinor > 0 && " Số tiền bạn đã xác nhận nhận được của người này sẽ thành khoản cần hoàn trong 48 giờ."}
-                  </p>
+                  <p className="text-[0.9375rem] text-ink">Chỗ được trả lại cho kèo. Người chơi sẽ đọc lý do này ở trang kèo.</p>
                 </ReasonToggle>
               )}
             </Row>
@@ -356,8 +320,7 @@ function Published({
       {groups.left.length > 0 && (
         // Folded away: these people need nothing from the Host. The summary names the region.
         <section aria-labelledby="group-left" className="max-w-[56rem] border-t border-border pt-4">
-          {/* Opened when someone here still has a transfer waiting on the Host: it must not hide behind the fold. */}
-          <details open={groups.left.some((participant) => (money.get(participant.id)?.waiting.length ?? 0) > 0)}>
+          <details>
             <summary
               id="group-left"
               className="min-h-11 cursor-pointer py-2 text-[0.9375rem] font-semibold text-court underline-offset-4 hover:underline"
@@ -366,22 +329,7 @@ function Published({
             </summary>
             <ul className="mt-3 space-y-2">
               {groups.left.map((participant) => (
-                <Row
-                  key={participant.id}
-                  participant={participant}
-                  player={players.get(participant.playerId)}
-                  status
-                  money={
-                    money.has(participant.id) && (
-                      <MoneyBlock
-                        match={match}
-                        participant={participant}
-                        money={money.get(participant.id)!}
-                        name={nameOf(players.get(participant.playerId))}
-                      />
-                    )
-                  }
-                />
+                <Row key={participant.id} participant={participant} player={players.get(participant.playerId)} status />
               ))}
             </ul>
           </details>
@@ -412,9 +360,8 @@ function Published({
               <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
                 {told > 0
                   ? `${told} người chơi đã tham gia sẽ nhận thông báo kèo bị hủy, kèm lý do bạn chọn.`
-                  : "Chưa có người chơi nào giữ chỗ, nên không ai nhận thông báo."}
-                {match.feeMinor > 0 && " Số tiền bạn đã xác nhận nhận được của từng người sẽ thành khoản cần hoàn trong 48 giờ."} Không thể
-                mở lại kèo đã hủy.
+                  : "Chưa có người chơi nào giữ chỗ, nên không ai nhận thông báo."}{" "}
+                Không thể mở lại kèo đã hủy.
               </p>
             </ReasonToggle>
           </div>
@@ -443,7 +390,6 @@ function Row({
   player,
   status,
   extra = [],
-  money,
   attendance,
   children,
 }: {
@@ -452,8 +398,6 @@ function Row({
   status?: boolean;
   /** Whether the player came (F9): the Host's answer, or when the Host can give it. */
   attendance?: ReactNode;
-  /** A paid player's money: where it stands and the transfers waiting on the Host (F8). */
-  money?: ReactNode;
   /** More facts for the second line (a request's fit and when it came). */
   extra?: string[];
   children?: ReactNode;
@@ -479,7 +423,6 @@ function Row({
         </div>
       </div>
       {attendance}
-      {money}
       {children && (
         // An open reason panel takes the row's full width, under the player it is about (critique F1).
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:has-[section]:basis-full sm:has-[section]:justify-start">
@@ -524,66 +467,6 @@ async function playersFor(participants: Participant[], hostId: string): Promise<
   return new Map(found.flatMap((player, index) => (player ? [[ids[index], player] as const] : [])));
 }
 
-/** The paid player's money in their row: one line, then each transfer they reported with the Host's three answers. */
-function MoneyBlock({ match, participant, money, name }: { match: Match; participant: Participant; money: Money; name: string }) {
-  const zone = match.venue.timeZone;
-  const now = new Date();
-  const hold =
-    participant.status === "AWAITING_PAYMENT" && participant.holdExpiresAt
-      ? `giữ chỗ đến ${atTime(participant.holdExpiresAt, zone, now)}`
-      : null;
-  const line = [money.line, hold].filter(Boolean).join(" · ");
-  return (
-    <div className="space-y-3 sm:order-last sm:basis-full">
-      {line && (
-        <p data-testid="payment-state" className="text-[0.9375rem] leading-snug font-semibold [overflow-wrap:anywhere] text-ink">
-          {line}
-        </p>
-      )}
-      {money.waiting.map((report) => (
-        <div key={report.id} className="space-y-3 border-t border-border pt-3">
-          <p className="text-[0.9375rem] leading-snug [overflow-wrap:anywhere] text-ink tabular-nums">
-            {PURPOSE_LABEL[report.purpose]} {formatMoney(report.amountMinor, report.currency)} · mã{" "}
-            <span className="font-semibold">{report.reference}</span> · chuyển {atTime(report.claimedAt, zone, now)}
-          </p>
-          <TransferConfirmation
-            report={{ id: report.id, amountMinor: report.amountMinor, currency: report.currency }}
-            name={name}
-            warning={lateWarning(participant.status, report.purpose, name)}
-            context={{ matchId: match.id, participationId: participant.id, payerId: report.payerId, back: "manage" }}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Each paying player's ledger and the reports waiting on the Host, read once for the page. Someone whose
- * place is gone (expired, left, removed) is included only while a report of theirs still waits: the
- * Host must still answer it, with a warning about what confirming it means.
- */
-async function moneyFor(match: Match, participants: Participant[]): Promise<Map<string, Money>> {
-  const pending = await getPendingReports(match.id);
-  const waitingFor = (participant: Participant) => pending.filter((report) => report.participationId === participant.id);
-  const shown = participants.filter(
-    (participant) => participant.playerId !== match.hostId && (PAYING.has(participant.status) || waitingFor(participant).length > 0),
-  );
-  // An unreadable ledger only drops that player's money line; the rest of the page still works.
-  const ledgers = await Promise.all(
-    shown.map((participant) => (PAYING.has(participant.status) ? getLedger(participant.id).catch(() => null) : null)),
-  );
-  return new Map(
-    shown.map((participant, index) => {
-      const ledger = ledgers[index];
-      return [
-        participant.id,
-        { line: ledger ? payeeLine(totals(ledger), match.currency) : null, waiting: waitingFor(participant) },
-      ] as const;
-    }),
-  );
-}
-
 /** Statuses the Host can still answer for; the API takes a changed answer until the window closes. */
 const ANSWERABLE = new Set<Participant["status"]>(["JOINED", "CHECKED_IN", "NO_SHOW"]);
 
@@ -598,7 +481,7 @@ function attendanceNote(match: Match, joined: Participant[], now: Date): string 
 
 /**
  * The attendance line of a player in the match (F9): before the window, when it opens; inside it, the
- * Host's answer and the two buttons; after it, what was recorded. Nothing for someone still paying.
+ * Host's answer and the two buttons; after it, what was recorded. Nothing for someone whose place is only held.
  */
 function Attendance({ match, participant, name, now }: { match: Match; participant: Participant; name: string; now: Date }) {
   if (match.status === "CANCELLED" || participant.status === "AWAITING_PAYMENT") return null;

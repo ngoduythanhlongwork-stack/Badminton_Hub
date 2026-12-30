@@ -156,17 +156,14 @@ type MatchInput = {
   format?: "SINGLES" | "DOUBLES" | "MIXED";
   style?: "CASUAL" | "SOCIAL" | "TRAINING" | "COMPETITIVE";
   feeMinor?: number;
-  depositMinor?: number;
-  /** Where the money goes; defaults to a demo account whenever the match has a fee. */
-  paymentRecipient?: string;
-  paymentInstructions?: string;
+  /** How players reach the Host; a match cannot be published without it (D-33). */
+  hostContact?: string;
   capacity?: number;
   joinMode?: "INSTANT" | "APPROVAL_REQUIRED";
 };
 
-/** Payment details for seeded paid matches: a made-up account, never a real one. */
-export const DEMO_RECIPIENT = "Ngân hàng Demo · 0000 1111 2222 · LE MINH KHANG";
-export const DEMO_INSTRUCTIONS = "Nội dung chuyển khoản: tên của bạn + ngày chơi.";
+/** A made-up contact for seeded matches, never a real number. */
+export const DEMO_CONTACT = "0900 000 000 (Zalo)";
 
 /** A published match (OPEN). Defaults fit PROFILE, so a player with that profile gets it recommended. */
 export async function createMatch(page: Page, host: Host, venue: Venue, input: MatchInput = {}) {
@@ -189,12 +186,10 @@ export async function createMatch(page: Page, host: Host, venue: Venue, input: M
         maxLevel: input.maxLevel ?? 5,
         capacity: input.capacity ?? 8,
         feeMinor: input.feeMinor ?? 80000,
-        depositMinor: input.depositMinor ?? 0,
+        // Kept until the API drops deposits.
+        depositMinor: 0,
         currency: "VND",
-        ...((input.feeMinor ?? 80000) > 0 && {
-          paymentRecipient: input.paymentRecipient ?? DEMO_RECIPIENT,
-          paymentInstructions: input.paymentInstructions ?? DEMO_INSTRUCTIONS,
-        }),
+        hostContact: input.hostContact ?? DEMO_CONTACT,
         joinMode: input.joinMode ?? "INSTANT",
         hostPlays: true,
         courtAttested: true,
@@ -243,14 +238,13 @@ export async function createPlayerIn(page: Page, area: string, displayName = "Ph
 
 export { PROFILE };
 
-/* Paid matches (plan F8): what the API holds, read and written as the player or the Host. */
+/* Places: what the API holds, read and decided as the player or the Host. */
 
 type Account = { accessToken: string };
 
-export type HoldState = { status: string; expiresAt: string; transferReportedAt: string | null };
-export type ParticipationState = { id: string; status: string; hold?: HoldState };
+export type ParticipationState = { id: string; status: string };
 
-/** The player's participation in a match, with its hold, as the API has it now. */
+/** The player's participation in a match, as the API has it now. */
 export async function participationOf(page: Page, player: Account, matchId: string): Promise<ParticipationState> {
   const response = await page.request.get(`${API_URL}/api/v1/matches/${matchId}/participation`, {
     headers: { authorization: `Bearer ${player.accessToken}` },
@@ -259,57 +253,21 @@ export async function participationOf(page: Page, player: Account, matchId: stri
   return (await response.json()) as ParticipationState;
 }
 
-export type Obligation = { id: string; purpose: "MATCH_DEPOSIT" | "MATCH_PAYMENT"; amountMinor: number; status: string };
-
-/** The participation's obligations; they are written by the outbox shortly after joining, so this waits for them. */
-export async function obligationsOf(page: Page, account: Account, participationId: string): Promise<Obligation[]> {
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const response = await page.request.get(`${API_URL}/api/v1/participations/${participationId}/payment-obligations`, {
-      headers: { authorization: `Bearer ${account.accessToken}` },
-    });
-    if (response.ok()) return ((await response.json()) as { items: Obligation[] }).items;
-    if (response.status() !== 404) throw new Error(`obligations returned ${response.status()}: ${await response.text()}`);
-    await page.waitForTimeout(250);
-  }
-  throw new Error(`no obligations for ${participationId} after 10 s`);
-}
-
-export type TransferReport = { id: string; obligationId: string; amountMinor: number; reference: string; status: string };
-
-/** Transfer reports on the participation (player or Host). */
-export async function transferReportsOf(page: Page, account: Account, participationId: string): Promise<TransferReport[]> {
-  const response = await page.request.get(`${API_URL}/api/v1/participations/${participationId}/payment-ledger`, {
-    headers: { authorization: `Bearer ${account.accessToken}` },
-  });
-  if (!response.ok()) throw new Error(`ledger returned ${response.status()}: ${await response.text()}`);
-  return ((await response.json()) as { transferReports: TransferReport[] }).transferReports;
-}
-
-/** The player reports a transfer of the whole obligation of `purpose` (the deposit by default). */
-export async function reportTransferAs(
+/** The Host answers a request through the API, so a player's spec can start from the answer. */
+export async function decideAs(
   page: Page,
-  player: Account,
+  host: Account,
+  matchId: string,
   participationId: string,
-  reference: string,
-  purpose: Obligation["purpose"] = "MATCH_DEPOSIT",
-): Promise<TransferReport> {
-  const obligation = (await obligationsOf(page, player, participationId)).find((item) => item.purpose === purpose);
-  if (!obligation) throw new Error(`no ${purpose} obligation on ${participationId}`);
-  const response = await page.request.post(`${API_URL}/api/v1/payment-obligations/${obligation.id}/transfer-reports`, {
-    headers: { authorization: `Bearer ${player.accessToken}`, "idempotency-key": `e2e-report-${obligation.id}-${reference}` },
-    data: { amountMinor: obligation.amountMinor, claimedAt: new Date().toISOString(), reference },
-  });
-  if (!response.ok()) throw new Error(`transfer report returned ${response.status()}: ${await response.text()}`);
-  return (await response.json()) as TransferReport;
-}
-
-/** The Host confirms they received `amountMinor` for a report. */
-export async function acknowledgeAs(page: Page, host: Account, reportId: string, amountMinor: number): Promise<void> {
-  const response = await page.request.post(`${API_URL}/api/v1/transfer-reports/${reportId}/acknowledge`, {
-    headers: { authorization: `Bearer ${host.accessToken}`, "idempotency-key": `e2e-ack-${reportId}` },
-    data: { amountReceivedMinor: amountMinor },
-  });
-  if (!response.ok()) throw new Error(`acknowledge returned ${response.status()}: ${await response.text()}`);
+  decision: "approve" | "reject",
+): Promise<void> {
+  await ok(
+    await page.request.post(`${API_URL}/api/v1/matches/${matchId}/participants/${participationId}/${decision}`, {
+      headers: { authorization: `Bearer ${host.accessToken}`, "idempotency-key": crypto.randomUUID() },
+      ...(decision === "reject" && { data: { reason: "Trình độ chưa hợp với kèo này" } }),
+    }),
+    `${decision} request`,
+  );
 }
 
 /* Trust and play (plan F9): room messages, attendance and completion, made through the API. */

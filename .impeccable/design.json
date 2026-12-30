@@ -34,7 +34,7 @@
       "action": { "displayName": "Action", "purpose": "Labels on 48px square action buttons." },
       "body-lg": { "displayName": "Body Large", "purpose": "Section support copy and term explanations, 34–60ch." },
       "body": { "displayName": "Body", "purpose": "Tile facts, list items, nav links at 600." },
-      "label": { "displayName": "Label", "purpose": "Slot badges, reason chips, payment statuses, Host record." },
+      "label": { "displayName": "Label", "purpose": "Slot badges, reason chips, request statuses, Host record." },
       "caption": { "displayName": "Caption", "purpose": "'Ví dụ minh họa' labels on court." }
     },
     "shadows": [],
@@ -133,11 +133,11 @@
       "css": ".ds-nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--court); color: var(--court-ink); padding: 16px 32px; } .ds-wordmark { display: inline-flex; align-items: center; gap: 8px; color: var(--court-ink); text-decoration: none; font-family: var(--font-display, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-size: 1.5rem; font-weight: 700; line-height: 1; } .ds-nav nav { display: flex; gap: 4px; } .ds-nav nav a { color: var(--court-ink); padding: 8px 12px; font-family: var(--font-text, 'Be Vietnam Pro', system-ui, sans-serif); font-size: 0.9375rem; font-weight: 600; text-decoration: none; text-underline-offset: 4px; } .ds-nav nav a:hover { text-decoration: underline; } .ds-nav a:focus-visible { outline: 3px solid var(--shuttle); outline-offset: 3px; }"
     },
     {
-      "name": "Payment Status Line",
+      "name": "Request Status Line",
       "kind": "custom",
       "refersTo": "status-line",
-      "description": "Roster status: icon plus word, never colour alone; reported is never styled as received.",
-      "html": "<ul class=\"ds-roster\"><li><b>Minh</b><span class=\"ds-ok\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>Đã nhận tiền</span></li><li><b>Hà</b><span class=\"ds-wait\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/></svg>Báo đã chuyển, chờ xác nhận</span></li><li><b>Long</b><span class=\"ds-no\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg>Chưa chuyển</span></li></ul>",
+      "description": "Roster status: icon plus word, never colour alone; a request is never styled as a place.",
+      "html": "<ul class=\"ds-roster\"><li><b>Minh</b><span class=\"ds-ok\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>Đã duyệt</span></li><li><b>Hà</b><span class=\"ds-wait\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/></svg>Đang chờ duyệt</span></li><li><b>Long</b><span class=\"ds-no\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg>Đã từ chối</span></li></ul>",
       "css": ".ds-roster { list-style: none; margin: 0; padding: 0 20px; background: var(--card); color: var(--ink); border: 1px solid var(--border); font-family: var(--font-text, 'Be Vietnam Pro', system-ui, sans-serif); max-width: 380px; } .ds-roster li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); } .ds-roster li:last-child { border-bottom: 0; } .ds-roster span { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; } .ds-ok { color: var(--court); } .ds-wait { color: var(--ink); } .ds-no { color: var(--ink-muted); }"
     }
   ],
@@ -165,7 +165,7 @@
       "**Do** answer time, venue, distance, level, open slots and fee first on every match tile, times in tabular Barlow Condensed numerals.",
       "**Do** state every recommendation reason in plain Vietnamese words in a reason chip, never as a percentage.",
       "**Do** label every illustrative match, roster or figure \"Ví dụ minh họa\".",
-      "**Do** show joined, paid or cancelled only after the server confirms; a reported transfer is its own pending state with its own icon.",
+      "**Do** show joined or cancelled only after the server confirms; a request waiting on the Host is its own state with its own icon.",
       "**Do** use lucide-react for every icon, 16–20px, `aria-hidden`, paired with text.",
       "**Do** write product copy in Vietnamese and identifiers in English.",
       "**Do** meet WCAG 2.2 AA: use the measured pairs above (court ink, court muted and shuttle on court; ink and ink muted on floor and white) and keep layouts free of horizontal scroll from 360px.",

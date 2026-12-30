@@ -27,7 +27,7 @@
  * Needs the API (TRUSTED_PROXY_CIDRS=127.0.0.0/8) with its outbox worker (profile counts are written shortly after
  * attendance), and DATABASE_URL for `cmd/e2e-fixture complete-match`: a presence counts towards a badge only once
  * the match has ended (D-26). Every test makes its own Host, venue (in an area of its own), match and players; matches are free
- * so no payment step gets in the way. Tests that change a setting put it back before they end.
+ * so no fee note gets in the way. Tests that change a setting put it back before they end.
  */
 import type { Page } from "@playwright/test";
 import { createPlayer } from "./support/accounts";

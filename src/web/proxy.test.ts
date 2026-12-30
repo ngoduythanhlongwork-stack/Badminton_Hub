@@ -116,8 +116,8 @@ test.each(["/huyen-thoai-san-cau-admin", "/huyen-thoai-san-cau/settings", "/san-
 });
 
 test("the redirect keeps the query string in next", async () => {
-  const response = await proxy(await request("/payments?tab=due"));
-  expect(response.headers.get("location")).toBe("http://web.test/login?next=%2Fpayments%3Ftab%3Ddue");
+  const response = await proxy(await request("/activity?view=history"));
+  expect(response.headers.get("location")).toBe("http://web.test/login?next=%2Factivity%3Fview%3Dhistory");
 });
 
 test.each(["/", "/matches", "/matches/0b8f6c1e-0000-4000-8000-000000000001", "/venues", "/venues/v1", "/players/0b8f6c1e-0000-4000-8000-000000000002", "/login", "/register", "/verify-email", "/forgot-password", "/reset-password", "/huyen-thoai-san-cau", "/san-nha"])(
@@ -157,7 +157,7 @@ test("two concurrent requests with the same expiring session refresh once", asyn
   const fetch = vi.fn(async () => refreshResponse());
   vi.stubGlobal("fetch", fetch);
   const data = session();
-  const [first, second] = await Promise.all([proxy(await request("/activity", data)), proxy(await request("/payments", data))]);
+  const [first, second] = await Promise.all([proxy(await request("/activity", data)), proxy(await request("/notifications", data))]);
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(first.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION_COOKIE}=`));
   expect(second.headers.get("set-cookie")).toMatch(new RegExp(`^${SESSION_COOKIE}=`));

@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 /*
  * The install metadata (plan F11). Colours are the court (theme) and floor (background) tokens of
  * DESIGN.md. There is no service worker: nothing a signed-in player sees is cached on the device, and
- * offline must never show a join or a payment as done (GL-07 BR04).
+ * offline must never show a join as done (GL-07 BR04).
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {

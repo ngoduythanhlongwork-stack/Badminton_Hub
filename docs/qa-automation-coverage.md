@@ -49,7 +49,7 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Join | `e2e/join.spec.ts` | TC3 | Negative | Two players race for the last place: one joins, the other sees "Kèo đã đủ người" | 1280 |
 | Join | `e2e/join.spec.ts` | TC4 | Positive | A match the Host approves: "Xin tham gia" → "Đang chờ Host duyệt", listed under "Sắp tới" | 1280 |
 | Join | `e2e/join.spec.ts` | TC5 | Negative | An instant match outside the player's level explains why; no button | 1280 |
-| Join | `e2e/join.spec.ts` | TC6 | Positive | A paid match without a deposit shows its fee and "trước giờ chơi" before the "Tham gia" button (F8) | 1280 |
+| Join | `e2e/join.spec.ts` | TC6 | Positive | A match with a fee shows it and "Trả trực tiếp cho Host…" before the "Tham gia" button (D-33) | 1280 |
 | Join | `e2e/join.spec.ts` | TC7 | Positive | A guest gets "Đăng nhập để tham gia" and comes back to the match | 1280 |
 | Cancel | `e2e/join.spec.ts` | TC8 | Positive | Cancel shows the 6-hour rule, takes a reason, frees the place; the match moves to "Lịch sử" | 1280 |
 | Cancel | `e2e/join.spec.ts` | TC9 | Boundary | Under 6 hours before the start the panel warns of a late cancellation | 1280 |
@@ -58,6 +58,10 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Activity | `e2e/join.spec.ts` | TC12 | Positive | The Host finds their match under "Tôi tổ chức"; it opens its management page; tabs are URL links | 1280 |
 | Activity | `e2e/join.spec.ts` | TC13 | Positive | A new player sees an empty state with the next step in every tab and on `/notifications` | 1280 |
 | Activity | `e2e/join.spec.ts` | TC14 | Negative | A guest opening `/activity` or `/notifications` is sent to log in first | 1280 |
+| Contact | `e2e/join.spec.ts` | TC17 | Positive | Asking to join a match with a fee: "Đang chờ Host duyệt" with the Host's contact and "Gọi"; both stay once the Host approves | 1280 |
+| Contact | `e2e/join.spec.ts` | TC18 | Negative | A guest and a player who has not asked receive no contact, not even in the page's HTML | 1280 |
+| Contact | `e2e/join.spec.ts` | TC19 | Negative | Once the Host declines, the contact is gone from the page's HTML | 1280 |
+| Contact | `e2e/join.spec.ts` | TC20 | Boundary | A 200-character contact without spaces: no horizontal scroll, no serious or critical axe violations | 360 |
 | F6 routes | `e2e/join.spec.ts` | TC15 | Boundary | No horizontal scroll: joined match with the cancel panel open, `/activity`, `/notifications`; header fits | 360 |
 | F6 routes | `e2e/join.spec.ts` | TC16 | Positive | No serious or critical axe violations on the join panel, `/activity` and `/notifications` | 360 |
 | Organizer | `e2e/host.spec.ts` | TC1 | Positive | A player without the right to publish is sent from `/matches/new` to `/profile/organizer`, applies, and sees the pending application | 1280 |
@@ -66,7 +70,7 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Organizer | `e2e/host.spec.ts` | TC4 | Positive | An approved organizer gets "Tạo kèo", which opens the match form | 1280 |
 | Authoring | `e2e/host.spec.ts` | TC5 | Positive | The Host picks a venue by area, fills the form and saves a draft: "Nháp", seen by nobody else | 1280 |
 | Authoring | `e2e/host.spec.ts` | TC6 | Positive | The Host edits the draft and publishes it: it opens, the Host's own place counts, players find it | 1280 |
-| Authoring | `e2e/host.spec.ts` | TC7 | Negative | An end before the start, or no court attestation, is refused and saves nothing | 1280 |
+| Authoring | `e2e/host.spec.ts` | TC7 | Negative | An end before the start, no court attestation, or no contact is refused and saves nothing | 1280 |
 | Authoring | `e2e/host.spec.ts` | TC8 | Boundary | A published match keeps its details; capacity cannot drop below the places taken | 1280 |
 | Managing | `e2e/host.spec.ts` | TC9 | Positive | From the match page to "Quản lý kèo"; approving a request puts the player in the match | 1280 |
 | Managing | `e2e/host.spec.ts` | TC10 | Positive | Rejecting a request with a preset reason: the player reads that reason | 1280 |
@@ -76,20 +80,6 @@ One row per automated scenario. Web specs live in `src/web/e2e/` (Playwright, JS
 | Activity | `e2e/host.spec.ts` | TC14 | Positive | "Tôi tổ chức" offers "Tạo kèo" and labels a draft, which opens its management page | 1280 |
 | F7 routes | `e2e/host.spec.ts` | TC15 | Boundary | No horizontal scroll: `/profile/organizer`, the match form, management with a reason panel open | 360 |
 | F7 routes | `e2e/host.spec.ts` | TC16 | Positive | No serious or critical axe violations on those pages | 360 |
-| Paying | `e2e/paid.spec.ts` | TC1 | Positive | Joining a match with a deposit: fee and "Đặt cọc 30.000" first, then "Đang giữ chỗ đến" with the server's time; the payment page shows both amounts, the recipient and the instructions | 1280 |
-| Paying | `e2e/paid.spec.ts` | TC2 | Positive | Reporting a transfer: the report reads "Chờ Host xác nhận" and, after a reload, the hold shows the server's extended time "… chờ Host xác nhận" | 1280 |
-| Paying | `e2e/paid.spec.ts` | TC3 | Boundary | Double-clicking "Báo đã chuyển" records exactly one report (one Idempotency-Key) | 1280 |
-| Paying | `e2e/paid.spec.ts` | TC4 | Negative | A report without a transaction reference is refused in the browser (aria-invalid, focus) and nothing reaches the API | 1280 |
-| Paying | `e2e/paid.spec.ts` | TC5 | Positive | A fee without a deposit: "Bạn đã tham gia" at once, the fee due "trước giờ chơi", no hold; the Host's row reads "Đã báo chuyển 80.000" | 1280 |
-| Confirming | `e2e/paid.spec.ts` | TC6 | Positive | The Host confirms the deposit in "Quản lý kèo" ("Đã nhận tiền" → amount → "Xác nhận đã nhận"): notice names the player, row reads "Đã nhận 30.000", participation JOINED; the player sees "Bạn đã tham gia", the 50.000 left and "Host đã nhận 30.000" | 1280 |
-| Confirming | `e2e/paid.spec.ts` | TC7 | Positive | On `/payments` the Host opens "Đã nhận tiền" and records a smaller amount (20.000): the row leaves the list; the player sees "Host đã nhận 20.000" and "còn 10.000" | 1280 |
-| Confirming | `e2e/paid.spec.ts` | TC8 | Negative | "Không thấy tiền" with the Host's own reason: the player reads "Host chưa thấy khoản này", the reason and "báo lại", then reports again | 1280 |
-| Refunds | `e2e/paid.spec.ts` | TC9 | Positive | The Host cancels a match a player paid for: `/refunds` shows the player, 30.000 and the match; "Báo đã hoàn" → "Chờ người chơi xác nhận"; the player sees the reference and confirms → "Đã nhận lại tiền" | 1280 |
-| Refunds | `e2e/paid.spec.ts` | TC10 | Negative | The player reports a refund did not arrive ("Báo chưa nhận được"): the player reads "Bạn đã báo chưa nhận được: <lý do>", the Host "<tên> báo chưa nhận được: <lý do>" | 1280 |
-| Authoring | `e2e/paid.spec.ts` | TC11 | Positive | A paid draft made through the form shows fee, deposit and the recipient in "Người chơi sẽ thấy" | 1280 |
-| Authoring | `e2e/paid.spec.ts` | TC12 | Negative | A deposit above the fee and a fee without payment details are refused; nothing is saved | 1280 |
-| F8 routes | `e2e/paid.spec.ts` | TC13 | Boundary | No horizontal scroll: the payment page, `/refunds`, `/payments` with the "Đã nhận tiền" panel open | 360 |
-| F8 routes | `e2e/paid.spec.ts` | TC14 | Positive | No serious or critical axe violations: the payment page, `/refunds`, `/payments` with "Không thấy tiền" open | 360 |
 | Room | `e2e/trust.spec.ts` | TC1 | Positive | Two players in a match write to each other and each sees the other's message within 10 seconds without reloading (5-second poll); own messages read "Bạn" | 1280 |
 | Room | `e2e/trust.spec.ts` | TC2 | Negative | A player outside the match opens the room: "Phòng chat chỉ dành cho Host và người đã tham gia kèo.", no composer | 1280 |
 | Room | `e2e/trust.spec.ts` | TC3 | Boundary | A 2001-character message is refused in the browser (aria-invalid, "Tin nhắn dài tối đa 2.000 ký tự.") and nothing joins the list | 1280 |
@@ -125,7 +115,7 @@ Shared helpers: `e2e/support/layout.ts` (`VIEWPORTS`, `expectNoHorizontalOverflo
 
 F5 adds `e2e/support/global-setup.ts` (one admin per run, made with `cmd/bootstrap-admin`; workers log in as it from `seed.ts` and again every 10 minutes, since access tokens last 15) and `e2e/support/seed.ts` (`createHost`, `createVenue`, `createMatch`, `cancelMatch`, `createPlayerIn`, `uniqueArea`, `vietnamTime`). Discovery specs seed through the API and give each test an area of its own, so leftover data never changes what a test sees.
 
-F6 adds `joinMode` and `depositMinor` to `createMatch` and `occupiedPlaces` to `seed.ts`, and `e2e/pages/ActivityPages.ts` (`ActivityPage`, `NotificationsPage`, `AppHeader`). Assertions right after a join or cancel wait up to 15 seconds: locally, ten workers hashing passwords at once kept the Next server busy long enough to pass the default 5.
+F6 adds `joinMode` to `createMatch` and `occupiedPlaces` to `seed.ts`, and `e2e/pages/ActivityPages.ts` (`ActivityPage`, `NotificationsPage`, `AppHeader`). Assertions right after a join or cancel wait up to 15 seconds: locally, ten workers hashing passwords at once kept the Next server busy long enough to pass the default 5.
 
 F9 adds `sendMessageAs`, `recordAttendanceAs` and `completeMatch` to `seed.ts`, and `e2e/pages/TrustPages.ts` (`RoomPage`, `ReviewPage`, `ReportPanel`). `completeMatch` runs `go run ./cmd/e2e-fixture complete-match <id>` with `E2E_FIXTURES=1` and the API's `DATABASE_URL`: it moves the match 25 hours past its end and runs the API's own completion pass (retrying while another pass holds the row). Record attendance before calling it, since moving the match closes the attendance window.
 
@@ -142,7 +132,7 @@ F10 adds `reportAs`, `assignCaseAsAdmin`, `decideCaseAsAdmin`, `caseStatus`, `se
 | Badges | `e2e/spirit.spec.ts` | TC10 | Positive | A guest sees no badges until the player turns "Hiện huy hiệu trên hồ sơ công khai" on, then only the earned one, no "Chưa có"; self-heals by turning it off | 1280 |
 | F10b routes | `e2e/spirit.spec.ts` | TC11 | Boundary | No horizontal scroll: a joined match with Tách, the own profile with badges, the profile editor | 360 |
 | F10b routes | `e2e/spirit.spec.ts` | TC12 | Positive | No serious or critical axe violations: own profile, editor, public profile, empty "Hoạt động" | 1280 |
-| Journey | `e2e/journey.spec.ts` | TC1 | Positive | Two people end to end: the player filters to the Host's area and opens the paid match (`/api/bff/analytics` answers 204 for both views), joins and reports the deposit; the Host confirms it and marks both players "Có mặt"; after `complete-match` the player reviews; the Host drafts and publishes a similar match through the form and it leads the player's "Gợi ý cho bạn" with "Cùng khu vực" | 1280 |
+| Journey | `e2e/journey.spec.ts` | TC1 | Positive | Two people end to end: the player filters to the Host's area and opens the match (`/api/bff/analytics` answers 204 for both views), asks to join and sees the Host's contact; the Host approves and marks both players "Có mặt"; after `complete-match` the player reviews; the Host drafts and publishes a similar match through the form and it leads the player's "Gợi ý cho bạn" with "Cùng khu vực" | 1280 |
 | Install | `e2e/journey.spec.ts` | TC2 | Positive | The manifest says "Badminton Hub", opens `/matches` standalone in the court colour; its 192, 512 and maskable 512 icons load as PNG; a tab icon is linked; no service worker is registered | 1280 |
 | Video analysis | `e2e/analysis.spec.ts` | TC1 | Negative | A guest opening `/profile/analysis` is sent to `/login?next=…` and lands on the list after logging in | 1280 |
 | Video analysis | `e2e/analysis.spec.ts` | TC2 | Positive | The profile links to "Phân tích video"; the empty list shows Tách waving (`aria-hidden`) beside the one link, which opens step 1 of the new-analysis page | 1280 |

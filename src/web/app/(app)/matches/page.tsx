@@ -87,6 +87,12 @@ export default async function MatchesPage({ searchParams }: { searchParams: Sear
         </h2>
         <TimeChips filters={filters} now={now} />
         <FilterPanel filters={filters} areas={areas} myLevel={myLevel} />
+        {/* Said once for the list, not on every tile (MA-BR11). */}
+        {page.items.some((match) => match.feeMinor > 0) && (
+          <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">
+            Kèo có phí: trả trực tiếp cho Host. Badminton Hub không giữ hay xác nhận tiền.
+          </p>
+        )}
         {page.items.length > 0 ? (
           <MatchList initial={page} search={filterSearch(filters)} now={now.toISOString()} />
         ) : (

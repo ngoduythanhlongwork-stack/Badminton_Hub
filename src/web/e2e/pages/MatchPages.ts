@@ -129,6 +129,11 @@ export class MatchDetailPage {
     return this.page.getByRole("region", { name: "Tham gia kèo" });
   }
 
+  /** How to reach the Host: there only for people the API lets see it (MA-BR12). */
+  contact(): Locator {
+    return this.joinPanel().getByTestId("host-contact");
+  }
+
   joinButton(): Locator {
     return this.joinPanel().getByRole("button", { name: /^(Tham gia|Xin tham gia)$/ });
   }

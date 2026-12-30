@@ -74,13 +74,13 @@ export const otherMatches: DemoMatch[] = [
   },
 ];
 
-export type DemoRosterEntry = { name: string; status: "received" | "reported" | "unpaid" };
+export type DemoRosterEntry = { name: string; status: "approved" | "waiting" };
 
 export const demoRoster: DemoRosterEntry[] = [
-  { name: "Minh", status: "received" },
-  { name: "Thảo", status: "received" },
-  { name: "Hà", status: "reported" },
-  { name: "Tuấn", status: "reported" },
-  { name: "Long", status: "unpaid" },
-  { name: "Vy", status: "received" },
+  { name: "Minh", status: "approved" },
+  { name: "Thảo", status: "approved" },
+  { name: "Tuấn", status: "approved" },
+  { name: "Vy", status: "approved" },
+  { name: "Long", status: "approved" },
+  { name: "Hà", status: "waiting" },
 ];

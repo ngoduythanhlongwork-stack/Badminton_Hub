@@ -26,7 +26,7 @@
  * Needs the API (TRUSTED_PROXY_CIDRS=127.0.0.0/8) with its outbox worker (profile counts are written shortly after
  * attendance), and DATABASE_URL for `cmd/e2e-fixture complete-match`: a match completes 24 hours after its end,
  * which no test can wait for. Every test makes its own Host, venue (in an area of its own), match and players;
- * matches are free so no payment step gets in the way.
+ * matches are free so no fee note gets in the way.
  */
 import type { Browser, Page, TestInfo } from "@playwright/test";
 import { createPlayer } from "./support/accounts";
