@@ -13,9 +13,9 @@ func (r *PostgresRepository) ListActivity(ctx context.Context, accountID, view s
 	var query string
 	switch view {
 	case "upcoming":
-		query = base + `WHERE p.id IS NOT NULL AND p.status IN('REQUESTED','AWAITING_PAYMENT','JOINED','CHECKED_IN') AND m.end_at>$2 ORDER BY m.start_at,m.id LIMIT $3`
+		query = base + `WHERE p.id IS NOT NULL AND p.status IN('REQUESTED','JOINED','CHECKED_IN') AND m.end_at>$2 ORDER BY m.start_at,m.id LIMIT $3`
 	case "history":
-		query = base + `WHERE p.id IS NOT NULL AND (m.end_at<=$2 OR m.status IN('COMPLETED','CANCELLED') OR p.status IN('COMPLETED','NO_SHOW','UNKNOWN','CANCELLED','REMOVED','REJECTED','EXPIRED')) ORDER BY m.end_at DESC,m.id LIMIT $3`
+		query = base + `WHERE p.id IS NOT NULL AND (m.end_at<=$2 OR m.status IN('COMPLETED','CANCELLED') OR p.status IN('COMPLETED','NO_SHOW','UNKNOWN','CANCELLED','REMOVED','REJECTED')) ORDER BY m.end_at DESC,m.id LIMIT $3`
 	case "hosted":
 		query = base + `WHERE m.host_id=$1 ORDER BY CASE WHEN m.end_at>$2 THEN 0 ELSE 1 END,m.start_at,m.id LIMIT $3`
 	default:
@@ -52,7 +52,7 @@ func (r *PostgresRepository) ListParticipants(ctx context.Context, hostID, match
 	if !allowed {
 		return nil, ErrForbidden
 	}
-	rows, err := r.pool.Query(ctx, `SELECT p.id,p.match_id,p.player_id,p.status,p.decision_reason,p.attendance_revision,p.created_at,p.updated_at,h.status,h.expires_at FROM matches.participations p LEFT JOIN matches.holds h ON h.participation_id=p.id WHERE p.match_id=$1 ORDER BY p.created_at,p.id`, matchID)
+	rows, err := r.pool.Query(ctx, `SELECT p.id,p.match_id,p.player_id,p.status,p.decision_reason,p.attendance_revision,p.created_at,p.updated_at FROM matches.participations p WHERE p.match_id=$1 ORDER BY p.created_at,p.id`, matchID)
 	if err != nil {
 		return nil, err
 	}
@@ -60,12 +60,8 @@ func (r *PostgresRepository) ListParticipants(ctx context.Context, hostID, match
 	result := []ParticipantSummary{}
 	for rows.Next() {
 		var item ParticipantSummary
-		var holdStatus *string
-		if err = rows.Scan(&item.ID, &item.MatchID, &item.PlayerID, &item.Status, &item.DecisionReason, &item.AttendanceRevision, &item.CreatedAt, &item.UpdatedAt, &holdStatus, &item.HoldExpiresAt); err != nil {
+		if err = rows.Scan(&item.ID, &item.MatchID, &item.PlayerID, &item.Status, &item.DecisionReason, &item.AttendanceRevision, &item.CreatedAt, &item.UpdatedAt); err != nil {
 			return nil, err
-		}
-		if holdStatus != nil {
-			item.HoldStatus = HoldStatus(*holdStatus)
 		}
 		result = append(result, item)
 	}
@@ -91,9 +87,6 @@ func (r *PostgresRepository) LatestParticipation(ctx context.Context, accountID,
 		return Participation{}, ErrNotFound
 	}
 	if err != nil {
-		return Participation{}, err
-	}
-	if err = r.loadHold(ctx, r.pool, &p); err != nil {
 		return Participation{}, err
 	}
 	return p, nil

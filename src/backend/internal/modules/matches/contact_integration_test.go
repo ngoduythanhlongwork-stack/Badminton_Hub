@@ -195,7 +195,7 @@ func TestUpdatePublishedCanCorrectTheContact(t *testing.T) {
 }
 
 // A pending request ends with the match too, so its player is told like the ones
-// who had a place (NOTIFICATIONS: everyone affected). They paid nothing: no refund.
+// who had a place (NOTIFICATIONS: everyone affected).
 func TestCancellingAMatchTellsPlayersStillWaiting(t *testing.T) {
 	r := integrationRepo(t)
 	ctx := context.Background()
@@ -216,17 +216,17 @@ func TestCancellingAMatchTellsPlayersStillWaiting(t *testing.T) {
 	if _, err = r.CancelMatch(ctx, host, matchID, "cancel", "Sân đóng cửa", at.Add(2*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	told := func(player string) (n int, refund string) {
+	told := func(player string) (n int) {
 		t.Helper()
-		if err := r.pool.QueryRow(ctx, `SELECT count(*),coalesce(min(payload->>'RefundOutcome'),'') FROM platform.outbox_messages WHERE topic='matches.cancelled' AND payload->>'PlayerID'=$1`, player).Scan(&n, &refund); err != nil {
+		if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM platform.outbox_messages WHERE topic='matches.cancelled' AND payload->>'PlayerID'=$1`, player).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
-		return n, refund
+		return n
 	}
-	if n, refund := told(waiting); n != 1 || refund != "NONE" {
-		t.Errorf("waiting player: events=%d refund=%q, want 1 NONE", n, refund)
+	if n := told(waiting); n != 1 {
+		t.Errorf("waiting player: events=%d, want 1", n)
 	}
-	if n, _ := told(left); n != 0 {
+	if n := told(left); n != 0 {
 		t.Errorf("player who had withdrawn: events=%d, want 0", n)
 	}
 }

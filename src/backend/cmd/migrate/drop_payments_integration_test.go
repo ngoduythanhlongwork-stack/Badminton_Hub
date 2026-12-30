@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -84,7 +86,7 @@ func TestDroppingPaymentsRefusesWhenMoneyRecordsExist(t *testing.T) {
 			for _, row := range tc.rows {
 				exec(t, pool, row)
 			}
-			err := migrateUpTo(t, pool, 1<<62)
+			err := migrateUpTo(t, pool, math.MaxInt64)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error=%v, want %q", err, tc.want)
 			}
@@ -102,7 +104,7 @@ func TestDroppingPaymentsRemovesTheSchemaAndSubject(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec(t, pool, obligation)
-	if err := migrateUpTo(t, pool, 1<<62); err != nil {
+	if err := migrateUpTo(t, pool, math.MaxInt64); err != nil {
 		t.Fatal(err)
 	}
 	var schemas int
@@ -113,4 +115,59 @@ func TestDroppingPaymentsRemovesTheSchemaAndSubject(t *testing.T) {
 		t.Fatal("a case about a payment was still accepted")
 	}
 	exec(t, pool, strings.Replace(paymentCase, "'PAYMENT'", "'REVIEW'", 1))
+}
+
+// Whoever was still paying, or ran out of time to, has no place; a match that
+// was full because of them takes requests again.
+func TestDroppingDepositsFreesPlacesHeldForAPayment(t *testing.T) {
+	pool := testdb.Open(t)
+	if err := migrateUpTo(t, pool, lastPaymentVersion); err != nil {
+		t.Fatal(err)
+	}
+	const held, full = "b0000000-0000-4000-8000-000000000001", "b0000000-0000-4000-8000-000000000002"
+	for _, id := range []string{held, full} {
+		exec(t, pool, `INSERT INTO matches.matches(id,host_id,title,description,venue_id,venue_name,venue_address,venue_area,venue_time_zone,start_at,end_at,format,style,rules,min_level,max_level,capacity,fee_minor,deposit_minor,payment_recipient,payment_instructions,currency,join_mode,host_plays,court_attested,court_attested_at,status,created_at,updated_at)
+			VALUES($1,$1,'Kèo','x',$1,'Sân','Q1','Q1','Asia/Ho_Chi_Minh',now()+interval '1 day',now()+interval '25 hours','DOUBLES','SOCIAL','x',1,6,2,80000,30000,'Host','CK','VND','INSTANT',false,true,now(),'FULL',now(),now())`, id)
+	}
+	seat := func(n int, match, status string) {
+		id := fmt.Sprintf("c0000000-0000-4000-8000-%012d", n)
+		exec(t, pool, `INSERT INTO matches.participations(id,match_id,player_id,status,start_at,end_at,created_at,updated_at) VALUES($1,$2,$1,$3,now()+interval '1 day',now()+interval '25 hours',now(),now())`, id, match, status)
+		if status == "AWAITING_PAYMENT" {
+			exec(t, pool, `INSERT INTO matches.holds(id,participation_id,match_id,player_id,status,expires_at,created_at,updated_at) VALUES($1,$1,$2,$1,'HELD',now()+interval '30 minutes',now(),now())`, id, match)
+		}
+	}
+	seat(1, held, "JOINED")
+	seat(2, held, "AWAITING_PAYMENT")
+	seat(3, held, "EXPIRED")
+	seat(4, full, "JOINED")
+	seat(5, full, "CHECKED_IN")
+	if err := migrateUpTo(t, pool, math.MaxInt64); err != nil {
+		t.Fatal(err)
+	}
+
+	read := func(sql string, args ...any) (got string) {
+		t.Helper()
+		if err := pool.QueryRow(context.Background(), sql, args...).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := read(`SELECT string_agg(status||':'||decision_reason,',' ORDER BY id) FROM matches.participations`); got != "JOINED:,CANCELLED:Kèo không còn thu cọc,CANCELLED:Kèo không còn thu cọc,JOINED:,CHECKED_IN:" {
+		t.Errorf("participations=%s", got)
+	}
+	if got := read(`SELECT status FROM matches.matches WHERE id=$1`, held); got != "OPEN" {
+		t.Errorf("match with a freed place=%s, want OPEN", got)
+	}
+	if got := read(`SELECT status FROM matches.matches WHERE id=$1`, full); got != "FULL" {
+		t.Errorf("match still full=%s, want FULL", got)
+	}
+	if tableExists(t, pool, "matches.holds") {
+		t.Error("matches.holds still exists")
+	}
+	if got := read(`SELECT count(*)::text FROM information_schema.columns WHERE table_schema='matches' AND (column_name LIKE 'payment%' OR column_name IN('deposit_minor','refund_outcome'))`); got != "0" {
+		t.Errorf("payment columns left=%s", got)
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE matches.participations SET status='AWAITING_PAYMENT'`); err == nil {
+		t.Error("AWAITING_PAYMENT was still accepted")
+	}
 }

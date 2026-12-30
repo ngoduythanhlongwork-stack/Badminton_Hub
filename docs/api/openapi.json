@@ -3079,7 +3079,6 @@
                   "match_not_open",
                   "method_not_allowed",
                   "not_found",
-                  "payment_hold_expired",
                   "rate_limited",
                   "request_body_too_large",
                   "request_cancelled",
@@ -3892,7 +3891,6 @@
         "type": "string",
         "enum": [
           "REQUESTED",
-          "AWAITING_PAYMENT",
           "JOINED",
           "CHECKED_IN",
           "COMPLETED",
@@ -3900,8 +3898,7 @@
           "UNKNOWN",
           "REJECTED",
           "REMOVED",
-          "CANCELLED",
-          "EXPIRED"
+          "CANCELLED"
         ]
       },
       "Match": {
@@ -3997,10 +3994,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "depositMinor": {
-            "type": "integer",
-            "format": "int64"
-          },
           "currency": {
             "type": "string"
           },
@@ -4046,10 +4039,6 @@
             "type": "string",
             "format": "date-time"
           },
-          "paymentInstruction": {
-            "$ref": "#/components/schemas/PaymentInstruction",
-            "description": "Present only when the caller is this match's Host and the match has a payment recipient or instructions: on create, draft update, publish, published update, cancel and GET /matches/{matchID}. Omitted for everyone else, including guests and joined players (they read it from their payment obligations), and never present in lists (GET /matches) or recommendations."
-          },
           "hostContact": {
             "type": "string",
             "description": "How to reach the Host, as the Host wrote it. Present only on a single match and only for the Host, a player with a request before the start time, a player who joined, or a player who was in the match when the Host cancelled it; for players it goes away 7 days after the match ends. Omitted for everyone else and never present in lists or recommendations."
@@ -4071,7 +4060,6 @@
           "capacity",
           "occupied",
           "feeMinor",
-          "depositMinor",
           "currency",
           "joinMode",
           "hostPlays",
@@ -4097,36 +4085,6 @@
         "required": [
           "items",
           "nextCursor"
-        ]
-      },
-      "Hold": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "HELD",
-              "CONSUMED",
-              "EXPIRED",
-              "RELEASED"
-            ]
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "transferReportedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "status",
-          "expiresAt",
-          "transferReportedAt"
         ]
       },
       "Participation": {
@@ -4157,9 +4115,6 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
-          },
-          "hold": {
-            "$ref": "#/components/schemas/Hold"
           }
         },
         "required": [
@@ -4268,19 +4223,6 @@
           },
           "decisionReason": {
             "type": "string"
-          },
-          "holdStatus": {
-            "type": "string",
-            "enum": [
-              "HELD",
-              "CONSUMED",
-              "EXPIRED",
-              "RELEASED"
-            ]
-          },
-          "holdExpiresAt": {
-            "type": "string",
-            "format": "date-time"
           },
           "attendanceRevision": {
             "type": "integer"
@@ -4439,25 +4381,6 @@
         "required": [
           "playerId",
           "reviewed"
-        ]
-      },
-      "PaymentInstruction": {
-        "type": "object",
-        "properties": {
-          "recipient": {
-            "type": "string"
-          },
-          "instructions": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "recipient",
-          "instructions",
-          "version"
         ]
       },
       "Notification": {
@@ -5722,23 +5645,9 @@
             "format": "int64",
             "minimum": 0
           },
-          "depositMinor": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
           "currency": {
             "type": "string",
             "const": "VND"
-          },
-          "paymentRecipient": {
-            "type": "string"
-          },
-          "paymentInstructions": {
-            "type": "string"
-          },
-          "paymentInstructionVersion": {
-            "type": "integer"
           },
           "joinMode": {
             "$ref": "#/components/schemas/JoinMode"

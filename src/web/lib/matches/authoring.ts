@@ -164,8 +164,6 @@ export function readDraft(form: FormData, timeZone: string, now: Date): DraftChe
       maxLevel: maxLevel!,
       capacity,
       feeMinor: fee!,
-      // Kept until the API drops deposits.
-      depositMinor: 0,
       currency: "VND",
       joinMode: joinMode!,
       hostPlays: form.get("hostPlays") === "on",
@@ -243,7 +241,7 @@ export type ParticipantGroups = {
 };
 
 const PENDING: ParticipationStatus[] = ["REQUESTED"];
-const IN: ParticipationStatus[] = ["AWAITING_PAYMENT", "JOINED", "CHECKED_IN", "COMPLETED", "NO_SHOW", "UNKNOWN"];
+const IN: ParticipationStatus[] = ["JOINED", "CHECKED_IN", "COMPLETED", "NO_SHOW", "UNKNOWN"];
 
 /** Waiting for the Host, in the match, or out of it, in the order they came; the Host's own place is not listed. */
 export function groupParticipants(participants: Participant[], hostId: string): ParticipantGroups {
@@ -264,7 +262,7 @@ export function decisionsOpen(match: Pick<Match, "status" | "startAt">, now: Dat
 
 /** Players in the match or waiting for an answer, who will be told if it is cancelled (the Host's own place excluded). */
 export function playersToTell(participants: Participant[], hostId: string): number {
-  const told: ParticipationStatus[] = ["REQUESTED", "AWAITING_PAYMENT", "JOINED"];
+  const told: ParticipationStatus[] = ["REQUESTED", "JOINED", "CHECKED_IN"];
   return participants.filter((p) => p.playerId !== hostId && told.includes(p.status)).length;
 }
 

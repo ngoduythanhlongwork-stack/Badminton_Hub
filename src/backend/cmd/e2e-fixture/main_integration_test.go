@@ -37,7 +37,7 @@ func TestCompleteMatchRunsRealCompletion(t *testing.T) {
 	matchID := "c1000000-0000-4000-8000-000000000001"
 	draftID := "c1000000-0000-4000-8000-000000000002"
 	attended, absent := "c3000000-0000-4000-8000-000000000001", "c3000000-0000-4000-8000-000000000002"
-	base := matches.Match{HostID: hostID, Title: "Kèo", Description: "Mô tả", Venue: matches.VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: start.Add(90 * time.Minute), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: matches.JoinInstant, CourtAttested: true, CourtAttestedAt: now, Status: matches.StatusDraft, CreatedAt: now, UpdatedAt: now}
+	base := matches.Match{HostID: hostID, Title: "Kèo", Description: "Mô tả", Venue: matches.VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: start.Add(90 * time.Minute), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, Currency: "VND", CancellationPolicyVersion: "MVP-2026-12-D33", JoinMode: matches.JoinInstant, CourtAttested: true, CourtAttestedAt: now, Status: matches.StatusDraft, CreatedAt: now, UpdatedAt: now}
 	for _, id := range []string{matchID, draftID} {
 		m := base
 		m.ID = id

@@ -186,8 +186,6 @@ export async function createMatch(page: Page, host: Host, venue: Venue, input: M
         maxLevel: input.maxLevel ?? 5,
         capacity: input.capacity ?? 8,
         feeMinor: input.feeMinor ?? 80000,
-        // Kept until the API drops deposits.
-        depositMinor: 0,
         currency: "VND",
         hostContact: input.hostContact ?? DEMO_CONTACT,
         joinMode: input.joinMode ?? "INSTANT",

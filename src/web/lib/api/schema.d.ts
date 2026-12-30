@@ -1095,7 +1095,7 @@ export interface components {
         ErrorBody: {
             error: {
                 /** @enum {string} */
-                code: "account_unavailable" | "adult_eligibility_required" | "already_participating" | "attendance_window_closed" | "authentication_required" | "authentication_unavailable" | "capacity_below_occupied" | "conflict" | "date_of_birth_locked" | "email_already_registered" | "forbidden" | "idempotency_key_required" | "internal_error" | "invalid_access_token" | "invalid_credentials" | "invalid_filter" | "invalid_json" | "invalid_or_expired_token" | "match_full" | "match_not_open" | "method_not_allowed" | "not_found" | "payment_hold_expired" | "rate_limited" | "request_body_too_large" | "request_cancelled" | "review_not_allowed" | "review_window_closed" | "route_not_found" | "schedule_conflict" | "validation_failed";
+                code: "account_unavailable" | "adult_eligibility_required" | "already_participating" | "attendance_window_closed" | "authentication_required" | "authentication_unavailable" | "capacity_below_occupied" | "conflict" | "date_of_birth_locked" | "email_already_registered" | "forbidden" | "idempotency_key_required" | "internal_error" | "invalid_access_token" | "invalid_credentials" | "invalid_filter" | "invalid_json" | "invalid_or_expired_token" | "match_full" | "match_not_open" | "method_not_allowed" | "not_found" | "rate_limited" | "request_body_too_large" | "request_cancelled" | "review_not_allowed" | "review_window_closed" | "route_not_found" | "schedule_conflict" | "validation_failed";
                 message: string;
                 requestId?: string;
                 details?: {
@@ -1290,7 +1290,7 @@ export interface components {
         /** @enum {string} */
         JoinMode: "INSTANT" | "APPROVAL_REQUIRED";
         /** @enum {string} */
-        ParticipationStatus: "REQUESTED" | "AWAITING_PAYMENT" | "JOINED" | "CHECKED_IN" | "COMPLETED" | "NO_SHOW" | "UNKNOWN" | "REJECTED" | "REMOVED" | "CANCELLED" | "EXPIRED";
+        ParticipationStatus: "REQUESTED" | "JOINED" | "CHECKED_IN" | "COMPLETED" | "NO_SHOW" | "UNKNOWN" | "REJECTED" | "REMOVED" | "CANCELLED";
         Match: {
             /** Format: uuid */
             id: string;
@@ -1322,8 +1322,6 @@ export interface components {
             occupied: number;
             /** Format: int64 */
             feeMinor: number;
-            /** Format: int64 */
-            depositMinor: number;
             currency: string;
             joinMode: components["schemas"]["JoinMode"];
             hostPlays: boolean;
@@ -1340,22 +1338,12 @@ export interface components {
             status: components["schemas"]["MatchStatus"];
             /** Format: date-time */
             updatedAt: string;
-            /** @description Present only when the caller is this match's Host and the match has a payment recipient or instructions: on create, draft update, publish, published update, cancel and GET /matches/{matchID}. Omitted for everyone else, including guests and joined players (they read it from their payment obligations), and never present in lists (GET /matches) or recommendations. */
-            paymentInstruction?: components["schemas"]["PaymentInstruction"];
             /** @description How to reach the Host, as the Host wrote it. Present only on a single match and only for the Host, a player with a request before the start time, a player who joined, or a player who was in the match when the Host cancelled it; for players it goes away 7 days after the match ends. Omitted for everyone else and never present in lists or recommendations. */
             hostContact?: string;
         };
         MatchPage: {
             items: components["schemas"]["Match"][];
             nextCursor: string;
-        };
-        Hold: {
-            /** @enum {string} */
-            status: "HELD" | "CONSUMED" | "EXPIRED" | "RELEASED";
-            /** Format: date-time */
-            expiresAt: string;
-            /** Format: date-time */
-            transferReportedAt: string | null;
         };
         Participation: {
             /** Format: uuid */
@@ -1370,7 +1358,6 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            hold?: components["schemas"]["Hold"];
         };
         ActivityItem: {
             /** Format: uuid */
@@ -1403,10 +1390,6 @@ export interface components {
             playerId: string;
             status: components["schemas"]["ParticipationStatus"];
             decisionReason?: string;
-            /** @enum {string} */
-            holdStatus?: "HELD" | "CONSUMED" | "EXPIRED" | "RELEASED";
-            /** Format: date-time */
-            holdExpiresAt?: string;
             attendanceRevision: number;
             /** Format: date-time */
             createdAt: string;
@@ -1455,11 +1438,6 @@ export interface components {
             /** Format: uuid */
             playerId: string;
             reviewed: boolean;
-        };
-        PaymentInstruction: {
-            recipient: string;
-            instructions: string;
-            version: number;
         };
         Notification: {
             /** Format: uuid */
@@ -1814,13 +1792,8 @@ export interface components {
             capacity: number;
             /** Format: int64 */
             feeMinor?: number;
-            /** Format: int64 */
-            depositMinor?: number;
             /** @constant */
             currency: "VND";
-            paymentRecipient?: string;
-            paymentInstructions?: string;
-            paymentInstructionVersion?: number;
             joinMode: components["schemas"]["JoinMode"];
             hostPlays?: boolean;
             courtAttested: boolean;

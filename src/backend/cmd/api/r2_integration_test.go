@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -60,7 +61,22 @@ func TestR2CancellationJourneyOverHTTP(t *testing.T) {
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/venues/"+venueID+"/publish", admin.AccessToken, "", nil, http.StatusOK)
 
 	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
-	created := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches", host.AccessToken, "", map[string]any{"title": "Kèo R2", "description": "Kèo có phí", "format": "DOUBLES", "style": "SOCIAL", "rules": "Đến đúng giờ", "venueId": venueID, "court": "Court 2", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 80000, "currency": "VND", "joinMode": "INSTANT", "hostPlays": false, "courtAttested": true, "hostContact": "0900 000 000"}, http.StatusCreated)
+	draft := map[string]any{"title": "Kèo R2", "description": "Kèo có phí", "format": "DOUBLES", "style": "SOCIAL", "rules": "Đến đúng giờ", "venueId": venueID, "court": "Court 2", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 80000, "currency": "VND", "joinMode": "INSTANT", "hostPlays": false, "courtAttested": true, "hostContact": "0900 000 000"}
+	// A deposit or an account to pay to is refused, not silently ignored.
+	for _, field := range []string{"depositMinor", "paymentRecipient"} {
+		withMoney := maps.Clone(draft)
+		withMoney[field] = map[string]any{"depositMinor": 30000, "paymentRecipient": "Host R2"}[field]
+		requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches", host.AccessToken, "", withMoney, http.StatusBadRequest)
+	}
+	created := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches", host.AccessToken, "", draft, http.StatusCreated)
+	if created["feeMinor"] != float64(80000) || created["cancellationPolicyVersion"] != "MVP-2026-12-D33" {
+		t.Fatalf("created=%v", created)
+	}
+	for _, field := range []string{"depositMinor", "paymentInstruction"} {
+		if value, present := created[field]; present {
+			t.Fatalf("match still carries %s=%v", field, value)
+		}
+	}
 	matchID := stringField(t, created, "id")
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/publish", host.AccessToken, "", nil, http.StatusOK)
 	// The fee is only shown: the player and the Host settle it themselves (D-33).

@@ -72,7 +72,6 @@ describe("readDraft", () => {
       startAt: "2026-12-11T12:00:00.000Z",
       endAt: "2026-12-11T14:00:00.000Z",
       feeMinor: 0,
-      depositMinor: 0,
       currency: "VND",
       hostPlays: true,
       courtAttested: true,
@@ -112,9 +111,9 @@ describe("readDraft", () => {
   test("a fee is only a figure to show: no account to pay to and no deposit is asked for (D-33)", () => {
     const { request, errors } = readDraft(form({ fee: "80.000" }), VN, NOW);
     expect(errors).toEqual({});
-    expect(request).toMatchObject({ feeMinor: 80000, depositMinor: 0, hostContact: "0901 234 567 (Zalo)" });
-    expect(request).not.toHaveProperty("paymentRecipient");
-    expect(request).not.toHaveProperty("paymentInstructions");
+    expect(request).toMatchObject({ feeMinor: 80000, hostContact: "0901 234 567 (Zalo)" });
+    // The API refuses unknown fields, so a leftover money field would fail every new match.
+    for (const field of ["depositMinor", "paymentRecipient", "paymentInstructions"]) expect(request).not.toHaveProperty(field);
   });
 
   test("a match without a contact is refused: players settle the place with the Host themselves", () => {
@@ -175,7 +174,7 @@ describe("participants", () => {
     participant(HOST, "JOINED"),
     participant("a", "REQUESTED"),
     participant("b", "JOINED"),
-    participant("c", "AWAITING_PAYMENT"),
+    participant("c", "CHECKED_IN"),
     participant("d", "REJECTED"),
     participant("e", "CANCELLED"),
   ];

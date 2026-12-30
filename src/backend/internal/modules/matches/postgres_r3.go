@@ -399,14 +399,12 @@ func (r *PostgresRepository) RoomAccess(ctx context.Context, accountID, matchID 
 
 func (r *PostgresRepository) RecommendationCandidates(ctx context.Context, accountID string, now time.Time, limit int) ([]RecommendationCandidate, error) {
 	rows, err := r.pool.Query(ctx, `WITH occupancy AS MATERIALIZED (
-  SELECT p.match_id,count(*) occupied
-  FROM matches.participations p
-  LEFT JOIN matches.holds h ON h.participation_id=p.id
-	WHERE p.status IN('JOINED','CHECKED_IN') OR (p.status='AWAITING_PAYMENT' AND h.status='HELD' AND h.expires_at>$2)
-  GROUP BY p.match_id
+  SELECT match_id,count(*) occupied FROM matches.participations
+  WHERE `+takesPlace+`
+  GROUP BY match_id
 ), player_schedule AS MATERIALIZED (
   SELECT start_at,end_at FROM matches.participations
-  WHERE player_id=$1 AND status IN('AWAITING_PAYMENT','JOINED','CHECKED_IN')
+  WHERE player_id=$1 AND `+takesPlace+`
 )
 SELECT m.id,m.host_id,m.venue_area,m.venue_time_zone,m.format,m.style,m.start_at,m.end_at,m.min_level,m.max_level,m.join_mode
 FROM matches.matches m LEFT JOIN occupancy o ON o.match_id=m.id

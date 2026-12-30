@@ -19,6 +19,7 @@ func Migrations() []migrations.Migration {
 		{9, "attendance_reviews", "migrations/0009_attendance_reviews.sql"},
 		{14, "review_corrections", "migrations/0014_review_corrections.sql"},
 		{20, "host_contact", "migrations/0020_host_contact.sql"},
+		{23, "drop_payment_state", "migrations/0023_drop_payment_state.sql"},
 	}
 	result := make([]migrations.Migration, 0, len(files))
 	for _, item := range files {

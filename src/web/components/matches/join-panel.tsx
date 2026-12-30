@@ -112,7 +112,7 @@ function PanelBody({
 }) {
   switch (state.kind) {
     case "open":
-      return <JoinForm match={match} needsApproval={state.needsApproval} previous={state.previous} />;
+      return <JoinForm match={match} needsApproval={state.needsApproval} rejoining={state.rejoining} />;
     case "joined":
       return (
         <>
@@ -259,15 +259,7 @@ function Outcome({ icon: Icon, tone, title, children }: { icon: LucideIcon; tone
   );
 }
 
-function JoinForm({
-  match,
-  needsApproval,
-  previous,
-}: {
-  match: PanelMatch;
-  needsApproval: boolean;
-  previous: "CANCELLED" | "EXPIRED" | null;
-}) {
+function JoinForm({ match, needsApproval, rejoining }: { match: PanelMatch; needsApproval: boolean; rejoining: boolean }) {
   // One key per intent: kept across retries of this submit, new once the panel shows another state.
   const { key } = useIdempotencyKey();
   const [state, formAction, pending] = useActionState<FormState, FormData>(joinMatch, null);
@@ -282,10 +274,9 @@ function JoinForm({
     <form ref={form} action={formAction} className="space-y-4">
       <input type="hidden" name="matchId" value={match.id} />
       <input type="hidden" name="key" value={key} />
-      {previous && (
+      {rejoining && (
         <p data-outcome-title tabIndex={-1} className="text-[0.9375rem] leading-relaxed text-pretty text-ink">
-          {previous === "CANCELLED" ? "Bạn đã hủy tham gia kèo này." : "Yêu cầu trước của bạn đã hết hạn."} Bạn vẫn có thể tham gia lại khi
-          kèo còn chỗ.
+          Bạn đã hủy tham gia kèo này. Bạn vẫn có thể tham gia lại khi kèo còn chỗ.
         </p>
       )}
       <div className="space-y-1">

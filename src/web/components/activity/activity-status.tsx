@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 
 const TONE: Record<ParticipationStatus, { icon: LucideIcon; tone: string }> = {
   REQUESTED: { icon: Clock, tone: "text-ink" },
-  AWAITING_PAYMENT: { icon: Clock, tone: "text-ink" },
   JOINED: { icon: CircleCheck, tone: "text-court" },
   CHECKED_IN: { icon: CircleCheck, tone: "text-court" },
   COMPLETED: { icon: CircleCheck, tone: "text-ink-muted" },
@@ -15,7 +14,6 @@ const TONE: Record<ParticipationStatus, { icon: LucideIcon; tone: string }> = {
   REJECTED: { icon: CircleSlash, tone: "text-destructive" },
   REMOVED: { icon: CircleSlash, tone: "text-destructive" },
   CANCELLED: { icon: CircleSlash, tone: "text-ink-muted" },
-  EXPIRED: { icon: CircleSlash, tone: "text-ink-muted" },
 };
 
 /**
