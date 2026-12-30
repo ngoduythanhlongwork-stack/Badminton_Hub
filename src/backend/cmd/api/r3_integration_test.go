@@ -61,7 +61,7 @@ func TestR3ClosedLoopJourneyOverHTTP(t *testing.T) {
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/venues/"+venueID+"/publish", admin.AccessToken, "", nil, http.StatusOK)
 
 	start := time.Now().UTC().Add(48 * time.Hour)
-	matchBody := map[string]any{"title": "Keo R3", "description": "Closed loop", "format": "DOUBLES", "style": "SOCIAL", "rules": "Dung gio", "venueId": venueID, "court": "Court 1", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 3, "feeMinor": 0, "currency": "VND", "joinMode": "INSTANT", "hostPlays": true, "courtAttested": true}
+	matchBody := map[string]any{"title": "Keo R3", "description": "Closed loop", "format": "DOUBLES", "style": "SOCIAL", "rules": "Dung gio", "venueId": venueID, "court": "Court 1", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 3, "feeMinor": 0, "currency": "VND", "joinMode": "INSTANT", "hostPlays": true, "courtAttested": true, "hostContact": "0900 000 000"}
 	created := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches", host.AccessToken, "", matchBody, http.StatusCreated)
 	matchID := stringField(t, created, "id")
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/publish", host.AccessToken, "", nil, http.StatusOK)

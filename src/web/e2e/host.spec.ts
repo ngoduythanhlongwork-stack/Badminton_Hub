@@ -8,7 +8,7 @@
  *
  *   Authoring   TC5  Positive — The Host picks a venue by area, fills the form and saves a draft: "Nháp", seen by nobody else
  *               TC6  Positive — The Host edits the draft and publishes it: it opens, the Host's own place counts, players find it
- *               TC7  Negative — An end before the start, or no court attestation, is refused and saves nothing
+ *               TC7  Negative — An end before the start, no court attestation, or no contact is refused and saves nothing
  *               TC8  Boundary — A published match keeps its details; capacity cannot drop below the places taken
  *
  *   Managing    TC9  Positive — From the match page to "Quản lý kèo"; approving a request puts the player in the match
@@ -188,7 +188,7 @@ test.describe("Creating and publishing a match", () => {
     await expect(new MatchesPage(page).listedMatch("Đánh đôi giao lưu tối thứ Sáu")).toBeVisible();
   });
 
-  test("TC7 — Negative: an end before the start, or no court attestation, saves nothing", async ({ page }) => {
+  test("TC7 — Negative: an end before the start, no court attestation or no contact saves nothing", async ({ page }) => {
     const host = await createHost(page, "Lê Minh Khang");
     const venue = await createVenue(page, uniqueArea());
     await login(page, host.email, host.password);
@@ -196,10 +196,11 @@ test.describe("Creating and publishing a match", () => {
     const form = new MatchFormPage(page);
     await form.gotoNew();
     await form.chooseVenue(venue.area, venue.name);
-    await form.fill({ ...DEFAULT_DETAILS, date: vietnamDate(3), start: "21:00", end: "19:00", attest: false });
+    await form.fill({ ...DEFAULT_DETAILS, date: vietnamDate(3), start: "21:00", end: "19:00", attest: false, contact: "" });
     await form.saveDraft();
     await expect(page.getByLabel("Kết thúc", { exact: true })).toHaveAccessibleDescription("Giờ kết thúc phải sau giờ bắt đầu.");
     await expect(form.form()).toContainText("Xác nhận bạn đã đặt sân trước khi lưu.");
+    await expect(form.field("textbox", "Liên hệ của bạn")).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/\/matches\/new\?venue=/);
 
     const activity = new ActivityPage(page);
@@ -207,7 +208,9 @@ test.describe("Creating and publishing a match", () => {
     await expect(activity.emptyState()).toBeVisible();
   });
 
-  test("TC8 — Boundary: a published match changes only description and capacity, never below the places taken", async ({ page }) => {
+  test("TC8 — Boundary: a published match changes only description, capacity and contact, never below the places taken", async ({
+    page,
+  }) => {
     const { host, match } = await hostedMatch(page, { capacity: 4 });
     const player = await createPlayer(page, "Phạm Thu Hà");
     await joinAs(page, player, match.id);
@@ -216,7 +219,7 @@ test.describe("Creating and publishing a match", () => {
 
     const form = new MatchFormPage(page);
     await form.gotoEdit(match.id);
-    await expect(form.form()).toContainText("Kèo đã đăng chỉ sửa được mô tả và số chỗ.");
+    await expect(form.form()).toContainText("Kèo đã đăng chỉ sửa được mô tả, số chỗ và liên hệ của bạn.");
     await expect(form.field("textbox", "Tên kèo")).toHaveCount(0);
     await form.updatePublished("Đổi sang đánh xoay vòng, mỗi người 3 set.", 1);
     await expect(form.field("spinbutton", "Số người tối đa")).toHaveAccessibleDescription(/ít nhất 2/);
@@ -321,7 +324,7 @@ test.describe("Managing participants", () => {
     const manage = new ManageMatchPage(page);
     await manage.goto(match.id);
     await manage.openCancel();
-    await expect(manage.cancelPanel()).toContainText("1 người chơi đã tham gia sẽ nhận thông báo kèo bị hủy");
+    await expect(manage.cancelPanel()).toContainText("1 người chơi đã tham gia hoặc đang chờ duyệt sẽ nhận thông báo kèo bị hủy");
     await manage.confirmCancel("Không đặt được sân");
     await expect(manage.state()).toContainText("Đã hủy", AFTER_ACTION);
     await expect(page.getByRole("button", { name: /^(Duyệt|Từ chối|Mời ra|Hủy kèo)$/ })).toHaveCount(0);
@@ -379,7 +382,10 @@ test.describe("Layout", () => {
 
     const manage = new ManageMatchPage(page);
     await manage.goto(match.id);
-    await manage.participant("Nguyễn Hoàng Bảo Khánh Ngọc").getByRole("button", { name: "Từ chối Nguyễn Hoàng Bảo Khánh Ngọc", exact: true }).click();
+    await manage
+      .participant("Nguyễn Hoàng Bảo Khánh Ngọc")
+      .getByRole("button", { name: "Từ chối Nguyễn Hoàng Bảo Khánh Ngọc", exact: true })
+      .click();
     await expectNoHorizontalOverflow(page);
   });
 

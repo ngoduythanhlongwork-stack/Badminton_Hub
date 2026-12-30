@@ -694,10 +694,11 @@ type matchDraftRequest struct {
 	JoinMode                  matches.JoinMode `json:"joinMode"`
 	HostPlays                 bool             `json:"hostPlays"`
 	CourtAttested             bool             `json:"courtAttested"`
+	HostContact               string           `json:"hostContact"`
 }
 
 func (body matchDraftRequest) draft() matches.Draft {
-	return matches.Draft{Title: body.Title, Description: body.Description, Format: body.Format, Style: body.Style, Rules: body.Rules, VenueID: body.VenueID, Court: body.Court, StartAt: body.StartAt, EndAt: body.EndAt, MinLevel: body.MinLevel, MaxLevel: body.MaxLevel, Capacity: body.Capacity, FeeMinor: body.FeeMinor, DepositMinor: body.DepositMinor, Currency: body.Currency, PaymentRecipient: body.PaymentRecipient, PaymentInstructions: body.PaymentInstructions, PaymentInstructionVersion: body.PaymentInstructionVersion, JoinMode: body.JoinMode, HostPlays: body.HostPlays, CourtAttested: body.CourtAttested}
+	return matches.Draft{Title: body.Title, Description: body.Description, Format: body.Format, Style: body.Style, Rules: body.Rules, VenueID: body.VenueID, Court: body.Court, StartAt: body.StartAt, EndAt: body.EndAt, MinLevel: body.MinLevel, MaxLevel: body.MaxLevel, Capacity: body.Capacity, FeeMinor: body.FeeMinor, DepositMinor: body.DepositMinor, Currency: body.Currency, PaymentRecipient: body.PaymentRecipient, PaymentInstructions: body.PaymentInstructions, PaymentInstructionVersion: body.PaymentInstructionVersion, JoinMode: body.JoinMode, HostPlays: body.HostPlays, CourtAttested: body.CourtAttested, HostContact: body.HostContact}
 }
 
 func (routes R1Routes) createMatch(w http.ResponseWriter, r *http.Request) {
@@ -711,7 +712,7 @@ func (routes R1Routes) createMatch(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSONStatus(w, http.StatusCreated, matchResponseFor(match, principal.AccountID))
+	routes.writeMatch(w, r, http.StatusCreated, match, principal.AccountID)
 }
 
 func (routes R1Routes) updateMatch(w http.ResponseWriter, r *http.Request) {
@@ -725,7 +726,7 @@ func (routes R1Routes) updateMatch(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponseFor(match, principal.AccountID))
+	routes.writeMatch(w, r, http.StatusOK, match, principal.AccountID)
 }
 
 func (routes R1Routes) publishMatch(w http.ResponseWriter, r *http.Request) {
@@ -735,7 +736,7 @@ func (routes R1Routes) publishMatch(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponseFor(match, principal.AccountID))
+	routes.writeMatch(w, r, http.StatusOK, match, principal.AccountID)
 }
 
 func (routes R1Routes) joinMatch(w http.ResponseWriter, r *http.Request) {
@@ -828,7 +829,7 @@ func (routes R1Routes) matchDetail(w http.ResponseWriter, r *http.Request) {
 		routes.writeDomainError(w, r, err)
 		return
 	}
-	writeJSON(w, matchResponseFor(match, viewerID))
+	routes.writeMatch(w, r, http.StatusOK, match, viewerID)
 }
 
 func matchResponse(match matches.Match) map[string]any {
@@ -844,6 +845,22 @@ func matchResponseFor(match matches.Match, viewerID string) map[string]any {
 		response["paymentInstruction"] = map[string]any{"recipient": match.PaymentRecipient, "instructions": match.PaymentInstructions, "version": match.PaymentInstructionVersion}
 	}
 	return response
+}
+
+// writeMatch renders one match for one viewer, with the Host's contact when
+// that viewer may read it (MA-BR12). Lists go through matchResponse and cannot
+// carry it.
+func (routes R1Routes) writeMatch(w http.ResponseWriter, r *http.Request, status int, match matches.Match, viewerID string) {
+	contact, err := routes.Matches.HostContact(r.Context(), viewerID, match.ID)
+	if err != nil {
+		routes.writeDomainError(w, r, err)
+		return
+	}
+	response := matchResponseFor(match, viewerID)
+	if contact != "" {
+		response["hostContact"] = contact
+	}
+	writeJSONStatus(w, status, response)
 }
 
 func participationResponse(participation matches.Participation) map[string]any {
@@ -927,6 +944,8 @@ func (routes R1Routes) writeDomainError(w http.ResponseWriter, r *http.Request, 
 		status, code, message = http.StatusConflict, "date_of_birth_locked", "Ngày sinh sau khi hoàn tất onboarding chỉ có thể sửa qua quy trình hỗ trợ."
 	case errors.Is(err, identity.ErrNotFound), errors.Is(err, players.ErrNotFound), errors.Is(err, venues.ErrNotFound), errors.Is(err, venues.ErrNotPublished), errors.Is(err, matches.ErrNotFound), errors.Is(err, payments.ErrNotFound), errors.Is(err, notifications.ErrNotFound), errors.Is(err, moderation.ErrNotFound):
 		status, code, message = http.StatusNotFound, "not_found", "Không tìm thấy dữ liệu yêu cầu."
+	case errors.Is(err, matches.ErrTooManyRequests):
+		status, code, message = http.StatusTooManyRequests, "rate_limited", "Bạn đã gửi 20 yêu cầu trong 24 giờ. Vui lòng thử lại sau."
 	case errors.Is(err, matches.ErrFull):
 		status, code, message = http.StatusConflict, "match_full", "Kèo đã hết chỗ."
 	case errors.Is(err, matches.ErrCapacityBelowOccupied):

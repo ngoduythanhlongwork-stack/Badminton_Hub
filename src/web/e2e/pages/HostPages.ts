@@ -1,5 +1,4 @@
 import type { Locator, Page } from "@playwright/test";
-import { TransferConfirmation } from "./PaymentPages";
 
 /** Page Objects for the Host's screens (F7): the organizer application, the match form and match management. */
 
@@ -46,11 +45,9 @@ export type MatchDetails = {
   hostPlays: boolean;
   rules: string;
   attest: boolean;
-  /** Money (F8), in đồng. A fee of 0 is a free match. */
+  /** In đồng; 0 is a free match. */
   fee?: number;
-  deposit?: number;
-  recipient?: string;
-  instructions?: string;
+  contact: string;
 };
 
 export const DEFAULT_DETAILS: MatchDetails = {
@@ -68,6 +65,7 @@ export const DEFAULT_DETAILS: MatchDetails = {
   hostPlays: true,
   rules: "Đến trước 10 phút để khởi động.",
   attest: true,
+  contact: "0900 000 000 (Zalo)",
 };
 
 /** /matches/new and /matches/[id]/edit: choose a venue by area, then the match's details. */
@@ -112,9 +110,7 @@ export class MatchFormPage {
     if (d.rules !== undefined) await form.getByRole("textbox", { name: "Luật kèo" }).fill(d.rules);
     if (d.attest !== undefined) await form.getByRole("checkbox", { name: /Tôi đã đặt sân/ }).setChecked(d.attest);
     if (d.fee !== undefined) await form.getByRole("spinbutton", { name: "Phí mỗi người" }).fill(String(d.fee));
-    if (d.deposit !== undefined) await form.getByRole("spinbutton", { name: "Tiền cọc khi tham gia" }).fill(String(d.deposit));
-    if (d.recipient !== undefined) await form.getByRole("textbox", { name: "Tài khoản nhận tiền" }).fill(d.recipient);
-    if (d.instructions !== undefined) await form.getByRole("textbox", { name: "Hướng dẫn chuyển khoản" }).fill(d.instructions);
+    if (d.contact !== undefined) await form.getByRole("textbox", { name: "Liên hệ của bạn" }).fill(d.contact);
   }
 
   async saveDraft(): Promise<void> {
@@ -123,7 +119,7 @@ export class MatchFormPage {
       .click();
   }
 
-  /** On a published match only description and capacity change. */
+  /** On a published match only description, capacity and contact change. */
   async updatePublished(description: string, capacity: number): Promise<void> {
     const form = this.form();
     await form.getByRole("textbox", { name: "Mô tả" }).fill(description);
@@ -168,7 +164,7 @@ export class ManageMatchPage {
   }
 
   editLink(): Locator {
-    return this.page.getByRole("main").getByRole("link", { name: /^(Sửa nháp|Sửa mô tả và số chỗ)$/ });
+    return this.page.getByRole("main").getByRole("link", { name: /^(Sửa nháp|Sửa mô tả, số chỗ, liên hệ)$/ });
   }
 
   group(name: ParticipantGroup): Locator {
@@ -186,11 +182,6 @@ export class ManageMatchPage {
     return this.page.getByRole("main").getByRole("listitem").filter({ hasText: name });
   }
 
-  /** The Host's answer to a player's transfer report, in the player's row (F8). */
-  confirmation(name: string): TransferConfirmation {
-    return new TransferConfirmation(this.participant(name));
-  }
-
   /** Marks a player present or absent (F9); each row's buttons carry the player's name. */
   async attendance(name: string, answer: "Có mặt" | "Vắng"): Promise<void> {
     await this.participant(name)
@@ -201,11 +192,6 @@ export class ManageMatchPage {
   /** The row's attendance line: "Có mặt", "Vắng", or when it opens. */
   attendanceState(name: string): Locator {
     return this.participant(name).getByTestId("attendance-state");
-  }
-
-  /** What the row says about the player's money: "Đã báo chuyển …", "Đã nhận …". */
-  payment(name: string): Locator {
-    return this.participant(name).getByTestId("payment-state");
   }
 
   async approve(name: string): Promise<void> {

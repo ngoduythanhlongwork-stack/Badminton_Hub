@@ -1,9 +1,9 @@
 /**
- * The whole journey, two people at once (plan F11): discover -> evaluate -> join -> pay -> play -> rate ->
+ * The whole journey, two people at once (plan F11): discover -> evaluate -> join -> play -> rate ->
  * better recommendations, plus what an installed app needs.
  *
- *   Journey   TC1  Positive — A player finds a Host's paid match in their area, opens it and joins (the list and
- *                             the match count as funnel views); reports the deposit; the Host confirms it and
+ *   Journey   TC1  Positive — A player finds a Host's match in their area, opens it and asks to join (the list and
+ *                             the match count as funnel views); sees how to reach the Host; the Host approves and
  *                             marks attendance; after the match the player reviews; the Host then drafts and
  *                             publishes a similar match through the form, and it leads the player's "Gợi ý cho bạn"
  *                             with "Cùng khu vực"
@@ -20,15 +20,14 @@
 import type { Browser, Page, TestInfo } from "@playwright/test";
 import { createPlayer } from "./support/accounts";
 import {
-  acknowledgeAs,
   completeMatch,
   createHost,
   createMatch,
   createPlayerIn,
   createVenue,
+  decideAs,
   joinAs,
   participationOf,
-  reportTransferAs,
   uniqueArea,
   vietnamTime,
 } from "./support/seed";
@@ -36,13 +35,10 @@ import { expect, test } from "./support/test";
 import { LoginPage } from "./pages/AuthPages";
 import { DEFAULT_DETAILS, ManageMatchPage, MatchFormPage } from "./pages/HostPages";
 import { MatchDetailPage, MatchesPage } from "./pages/MatchPages";
-import { PaymentPage } from "./pages/PaymentPages";
 import { ReviewPage } from "./pages/TrustPages";
 
 /** A Server Action, the API and sometimes its outbox in one round trip: slow under ten workers (F6). */
 const AFTER_ACTION = { timeout: 15_000 };
-/** Amounts and holds are written by the API's outbox a moment after the request (F8). */
-const AMOUNTS_WRITTEN = { timeout: 30_000 };
 
 async function login(page: Page, email: string, password: string) {
   const login = new LoginPage(page);
@@ -81,7 +77,10 @@ test.describe("Journey", () => {
   // Nine screens and two people: well past the default 30 seconds when ten workers share the API.
   test.describe.configure({ timeout: 180_000 });
 
-  test("TC1 — Positive: discover, join, pay, play, rate, and the Host's next match is recommended", async ({ page, browser }, testInfo) => {
+  test("TC1 — Positive: discover, ask to join, play, rate, and the Host's next match is recommended", async ({
+    page,
+    browser,
+  }, testInfo) => {
     const area = uniqueArea();
     const host = await createHost(page, "Lê Minh Khang");
     const venue = await createVenue(page, area);
@@ -89,15 +88,15 @@ test.describe("Journey", () => {
     const match = await createMatch(page, host, venue, {
       title,
       feeMinor: 80000,
-      depositMinor: 30000,
+      joinMode: "APPROVAL_REQUIRED",
+      hostContact: "0900 111 222 (Zalo Khang)",
       startAt: new Date(Date.now() + 20 * 60_000),
       minutes: 60,
     });
-    // A second player who is in and paid, so the review has someone to judge besides the Host.
+    // A second player who is in, so the review has someone to judge besides the Host.
     const other = await createPlayer(page, "Đặng Quốc Bảo");
     await joinAs(page, other, match.id);
-    const otherReport = await reportTransferAs(page, other, (await participationOf(page, other, match.id)).id, "FT-OTHER-1");
-    await acknowledgeAs(page, host, otherReport.id, 30000);
+    await decideAs(page, host, match.id, (await participationOf(page, other, match.id)).id, "approve");
     const player = await createPlayerIn(page, area, "Phạm Thu Hà");
 
     // Discover: the player looks for matches in their area. The list is a funnel view.
@@ -114,30 +113,21 @@ test.describe("Journey", () => {
     await page.waitForURL((url) => url.pathname === `/matches/${match.id}`);
     expect((await viewed).status()).toBe(204);
     const detail = new MatchDetailPage(page);
-    await expect(detail.joinPanel()).toContainText("Đặt cọc 30.000");
+    await expect(detail.joinPanel()).toContainText("Trả trực tiếp cho Host");
+    await expect(detail.contact()).toHaveCount(0);
 
-    // Join: the place is held until the deposit is confirmed.
+    // Ask to join: the player can reach the Host at once, and has a place only once the Host approves.
     await detail.join();
-    await expect(detail.joinPanel()).toContainText("Đang giữ chỗ đến", AFTER_ACTION);
-    await detail.joinPanel().getByRole("link", { name: "Chuyển khoản" }).click();
-    const payment = new PaymentPage(page);
-    await expect(payment.obligation("Tiền cọc")).toContainText("Chưa chuyển", AMOUNTS_WRITTEN);
-    await payment.reportTransfer("Tiền cọc", "FT-JOURNEY-1");
-    await expect(payment.report("Tiền cọc", "FT-JOURNEY-1")).toContainText("Chờ Host xác nhận", AFTER_ACTION);
+    await expect(detail.joinPanel()).toContainText("Đang chờ Host duyệt", AFTER_ACTION);
+    await expect(detail.contact()).toContainText("0900 111 222 (Zalo Khang)");
 
-    // The Host confirms the money and, once the match is on, marks both players present.
+    // The Host approves the request and, since the match is about to start, marks both players present.
     const hostSide = await signedIn(browser, testInfo, host);
     try {
       const manage = new ManageMatchPage(hostSide.page);
       await manage.goto(match.id);
-      await manage.confirmation("Phạm Thu Hà").receivedAll();
-      await expect(manage.payment("Phạm Thu Hà")).toContainText("Đã nhận 30.000", AFTER_ACTION);
-      // The confirmed deposit makes the place JOINED through the API's outbox, a moment after the page
-      // re-rendered; attendance is offered to joined players only, so read the page again once both are in.
-      for (const someone of [player, other]) {
-        await expect.poll(async () => (await participationOf(page, someone, match.id)).status, AMOUNTS_WRITTEN).toBe("JOINED");
-      }
-      await manage.goto(match.id);
+      await manage.approve("Phạm Thu Hà");
+      await expect(manage.group("Đã tham gia")).toContainText("Phạm Thu Hà", AFTER_ACTION);
       for (const name of ["Phạm Thu Hà", "Đặng Quốc Bảo"]) {
         await manage.attendance(name, "Có mặt");
         await expect(manage.attendanceState(name)).toHaveText(/Có mặt/, AFTER_ACTION);

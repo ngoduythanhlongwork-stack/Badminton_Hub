@@ -70,7 +70,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   );
 }
 
-const MATCH_PATH = /^\/matches\/([0-9a-f-]{36})$/i;
+const MATCH_PATH = /^\/matches\/([0-9a-f-]{36})(?:\/manage)?$/i;
 
 function matchIdOf(item: Notification): string | null {
   return MATCH_PATH.exec(item.actionPath)?.[1] ?? null;

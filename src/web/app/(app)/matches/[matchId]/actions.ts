@@ -47,7 +47,10 @@ export async function joinMatch(_previous: FormState, formData: FormData): Promi
   } catch (error) {
     // The match may have filled or closed meanwhile: re-render so the panel shows what is true now.
     refresh(matchId);
-    return toActionError(error);
+    const failure = toActionError(error);
+    // The general copy says to wait a moment; this limit lasts a day (MA-BR12).
+    if (!failure.ok && failure.code === "rate_limited") return { ...failure, message: "Bạn đã gửi 20 yêu cầu trong 24 giờ. Thử lại vào ngày mai." };
+    return failure;
   } finally {
     await started;
   }

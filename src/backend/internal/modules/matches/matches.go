@@ -83,6 +83,7 @@ type Draft struct {
 	PaymentInstructionVersion                                int
 	JoinMode                                                 JoinMode
 	HostPlays, CourtAttested                                 bool
+	HostContact                                              string
 }
 type Filters struct {
 	From, To           *time.Time
@@ -186,8 +187,10 @@ type InteractionPolicy interface {
 	Blocked(context.Context, string, string) (bool, error)
 }
 type Repository interface {
-	Create(context.Context, Match) (Match, error)
-	UpdateDraft(context.Context, Match) (Match, error)
+	Create(ctx context.Context, m Match, hostContact string) (Match, error)
+	// UpdateDraft keeps the stored contact when hostContact is nil.
+	UpdateDraft(ctx context.Context, m Match, hostContact *string) (Match, error)
+	HostContact(ctx context.Context, viewerID, matchID string, now time.Time) (string, error)
 	OwnedDraft(context.Context, string, string) (Match, error)
 	Publish(context.Context, string, string, time.Time) (Match, error)
 	PublicList(context.Context, Filters) (Page, error)
@@ -211,6 +214,7 @@ var (
 	ErrAttendanceWindow      = errors.New("attendance window is closed")
 	ErrReviewWindow          = errors.New("review window is closed")
 	ErrReviewNotAllowed      = errors.New("review is not allowed")
+	ErrTooManyRequests       = errors.New("too many join requests in 24 hours")
 )
 
 // ErrNoHold means the participation exists but never had a payment hold (a
@@ -223,7 +227,9 @@ type R2Repository interface {
 	ExpireDueHolds(context.Context, time.Time, int) (int, error)
 	CancelParticipation(context.Context, string, string, string, string, time.Time) (Participation, error)
 	CancelMatch(context.Context, string, string, string, string, time.Time) (Match, error)
-	UpdatePublished(context.Context, string, string, string, string, int, time.Time) (Match, error)
+	// UpdatePublished keeps the stored contact when contact is nil.
+	UpdatePublished(ctx context.Context, host, matchID, key, description string, capacity int, contact *string, now time.Time) (Match, error)
+	PurgeHostContacts(ctx context.Context, now time.Time) (int, error)
 }
 
 type R3Repository interface {
@@ -307,6 +313,10 @@ func NewService(r Repository, p PublishEligibility, j JoinEligibility, v VenueCa
 	return Service{repo: r, publishEligibility: p, joinEligibility: j, venues: v, now: now, interaction: interaction}, nil
 }
 func (s Service) Create(ctx context.Context, host string, d Draft) (Match, error) {
+	contact, e := cleanHostContact(d.HostContact)
+	if e != nil {
+		return Match{}, e
+	}
 	m, e := s.fromDraft(ctx, host, d)
 	if e != nil {
 		return Match{}, e
@@ -315,16 +325,20 @@ func (s Service) Create(ctx context.Context, host string, d Draft) (Match, error
 	m.Status = StatusDraft
 	m.CreatedAt = s.now().UTC()
 	m.UpdatedAt = m.CreatedAt
-	return s.repo.Create(ctx, m)
+	return s.repo.Create(ctx, m, contact)
 }
 func (s Service) UpdateDraft(ctx context.Context, host, mid string, d Draft) (Match, error) {
+	contact, e := cleanHostContact(d.HostContact)
+	if e != nil {
+		return Match{}, e
+	}
 	m, e := s.fromDraft(ctx, host, d)
 	if e != nil {
 		return Match{}, e
 	}
 	m.ID = mid
 	m.UpdatedAt = s.now().UTC()
-	return s.repo.UpdateDraft(ctx, m)
+	return s.repo.UpdateDraft(ctx, m, &contact)
 }
 func (s Service) Publish(ctx context.Context, host, mid string) (Match, error) {
 	if s.publishEligibility == nil {
@@ -350,8 +364,15 @@ func (s Service) Publish(ctx context.Context, host, mid string) (Match, error) {
 	if e = validate(draft, now); e != nil {
 		return Match{}, e
 	}
+	contact, e := s.repo.HostContact(ctx, host, mid, now)
+	if e != nil {
+		return Match{}, e
+	}
+	if _, e = cleanHostContact(contact); e != nil {
+		return Match{}, e
+	}
 	draft.UpdatedAt = now
-	if _, e = s.repo.UpdateDraft(ctx, draft); e != nil {
+	if _, e = s.repo.UpdateDraft(ctx, draft, nil); e != nil {
 		return Match{}, e
 	}
 	return s.repo.Publish(ctx, host, mid, now)
@@ -484,16 +505,24 @@ func (s Service) CancelMatch(ctx context.Context, host, matchID, key, reason str
 	return repo.CancelMatch(ctx, host, matchID, key, strings.TrimSpace(reason), s.now().UTC())
 }
 
-func (s Service) UpdatePublished(ctx context.Context, host, matchID, key, description string, capacity int) (Match, error) {
+// UpdatePublished edits a published match; a nil contact leaves the stored one.
+func (s Service) UpdatePublished(ctx context.Context, host, matchID, key, description string, capacity int, contact *string) (Match, error) {
 	description = strings.TrimSpace(description)
 	if key == "" || description == "" || capacity <= 0 {
 		return Match{}, ErrInvalid
+	}
+	if contact != nil {
+		cleaned, err := cleanHostContact(*contact)
+		if err != nil {
+			return Match{}, err
+		}
+		contact = &cleaned
 	}
 	repo, ok := s.repo.(R2Repository)
 	if !ok {
 		return Match{}, ErrInvalid
 	}
-	return repo.UpdatePublished(ctx, host, matchID, key, description, capacity, s.now().UTC())
+	return repo.UpdatePublished(ctx, host, matchID, key, description, capacity, contact, s.now().UTC())
 }
 
 func (s Service) RecordAttendance(ctx context.Context, host, matchID, participationID, key string, status ParticipationStatus, reason string) (Participation, error) {

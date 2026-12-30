@@ -12,7 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { OnboardingPrompt } from "@/components/players/onboarding-prompt";
 import { getRecommendations, searchMatches } from "@/lib/matches/data";
 import { activeFilterCount, filterSearch, matchesHref, parseFilters, type MatchFilters } from "@/lib/matches/filters";
-import { levelRank } from "@/lib/matches/labels";
+import { FEE_NOTE, levelRank } from "@/lib/matches/labels";
 import { getOwnProfile, getVenueAreas } from "@/lib/players/current";
 import { getSession } from "@/lib/session/session";
 import { isLiveSession } from "@/lib/session/options";
@@ -75,6 +75,10 @@ export default async function MatchesPage({ searchParams }: { searchParams: Sear
           <PageTitle>Tìm kèo</PageTitle>
           <TextLink href="/venues">Xem các sân</TextLink>
         </div>
+        {/* Said once for the page, before any fee: one can come from a recommendation or a later page of the list (MA-BR11). */}
+        {page.items.length + recommendations.length > 0 && (
+          <p className="text-[0.9375rem] leading-relaxed text-pretty text-ink-muted">Kèo có phí: {FEE_NOTE}</p>
+        )}
         {profile && !complete && <OnboardingPrompt profile={profile} next="/matches" />}
       </div>
 

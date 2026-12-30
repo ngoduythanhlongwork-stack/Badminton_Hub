@@ -38,16 +38,13 @@ function draftValues(match: Match): DraftValues {
     rules: match.rules,
     courtAttested: match.courtAttestation.attested,
     fee: String(match.feeMinor),
-    deposit: String(match.depositMinor),
-    // Only the Host gets these back from the API (F8), which is who edits a draft.
-    paymentRecipient: match.paymentInstruction?.recipient ?? "",
-    paymentInstructions: match.paymentInstruction?.instructions ?? "",
+    hostContact: match.hostContact ?? "",
   };
 }
 
 /*
  * Editing a match the signed-in account hosts (plan F7). A draft takes every field again (and may
- * move venue); a published match, before it starts, only its description and capacity. Anything
+ * move venue); a published match, before it starts, only its description, capacity and contact. Anything
  * else has nothing to edit and goes back to its management page. Not the Host: not found.
  */
 export default async function EditMatchPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
@@ -62,7 +59,7 @@ export default async function EditMatchPage({ params, searchParams }: { params: 
       <div className="max-w-[56rem] space-y-6">
         <PageTitle>Sửa kèo</PageTitle>
         <p className="text-[0.9375rem] font-semibold [overflow-wrap:anywhere] text-ink">{match.title}</p>
-        <PublishedForm matchId={match.id} description={match.description} capacity={match.capacity} occupied={match.occupied} />
+        <PublishedForm matchId={match.id} description={match.description} capacity={match.capacity} occupied={match.occupied} hostContact={match.hostContact ?? ""} />
         <p>
           <TextLink href={manage}>Quay lại quản lý kèo</TextLink>
         </p>

@@ -83,6 +83,18 @@ func (s *Service) ModerationDecidedHandler() outbox.Handler {
 	}
 }
 
+// RequestedHandler consumes matches.requested and tells the Host that a player
+// is waiting for an answer.
+func (s *Service) RequestedHandler() outbox.Handler {
+	return func(ctx context.Context, message outbox.Message) error {
+		var payload event
+		if err := json.Unmarshal(message.Payload, &payload); err != nil {
+			return errors.New("decode join request event")
+		}
+		return s.create(ctx, payload.EventID, 1, payload.RecipientID, "JOIN_REQUESTED", "Có người xin vào kèo", "Xem hồ sơ và duyệt trong Quản lý kèo. Người này chưa có suất.", "/matches/"+payload.MatchID+"/manage", payload.OccurredAt, nil, true)
+	}
+}
+
 func (s *Service) JoinedHandler() outbox.Handler {
 	return func(ctx context.Context, message outbox.Message) error {
 		var payload event
@@ -125,11 +137,16 @@ func (s *Service) CancellationHandler() outbox.Handler {
 		if err := s.CancelReminders(ctx, payload.ParticipationID, payload.OccurredAt); err != nil {
 			return err
 		}
-		recipient := payload.PlayerID
-		if payload.Cause == "PLAYER_WITHDRAWAL" {
-			recipient = payload.HostID
+		recipient, path := payload.PlayerID, "/matches/"+payload.MatchID
+		title, body := "Host đã hủy kèo", "Mở kèo để xem lý do Host đưa ra."
+		switch payload.Cause {
+		case "PLAYER_WITHDRAWAL":
+			recipient, path = payload.HostID, path+"/manage"
+			title, body = "Có người rút khỏi kèo", "Chỗ của người này đã được trả lại. Xem lý do trong Quản lý kèo."
+		case "HOST_REMOVAL":
+			title, body = "Host đã mời bạn ra khỏi kèo", "Bạn không còn chỗ trong kèo này. Mở kèo để xem lý do Host đưa ra."
 		}
-		return s.create(ctx, payload.EventID, 1, recipient, "MATCH_CANCELLED", "Thay đổi lượt tham gia", "Lượt tham gia đã được hủy. Trạng thái hoàn tiền, nếu có, được theo dõi riêng.", "/matches/"+payload.MatchID, payload.OccurredAt, nil, true)
+		return s.create(ctx, payload.EventID, 1, recipient, "MATCH_CANCELLED", title, body, path, payload.OccurredAt, nil, true)
 	}
 }
 

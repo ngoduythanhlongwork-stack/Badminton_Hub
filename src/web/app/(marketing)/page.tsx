@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Clock, X } from "lucide-react";
+import { ArrowRight, Check, Clock } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Mascot } from "@/components/app/mascot";
@@ -191,12 +191,12 @@ const terms = [
     detail: "Xem Host và người chơi có hay đến đúng hẹn, có hủy sát giờ không, trước khi bạn xin vào kèo.",
   },
   {
-    label: "Tiền sân",
-    detail: "Bạn chuyển khoản thẳng cho Host. Ứng dụng ghi số tiền cần trả, lúc bạn báo đã chuyển và lúc Host xác nhận đã nhận.",
+    label: "Phí kèo",
+    detail: "Host ghi rõ phí mỗi người. Bạn trả trực tiếp cho Host; Badminton Hub không giữ hay xác nhận tiền.",
   },
   {
     label: "Hủy kèo",
-    detail: "Hủy trước giờ chơi từ 6 tiếng trở lên: được hoàn số tiền Host đã xác nhận là đã nhận. Hủy muộn hơn: không hoàn, trừ khi Admin xem xét. Host hủy kèo: bạn được hoàn đủ.",
+    detail: "Hủy sát giờ, dưới 6 tiếng, làm giảm độ tin cậy của bạn. Host hủy kèo thì bạn được báo ngay và xem được lý do.",
   },
 ];
 
@@ -216,7 +216,7 @@ function Terms() {
           ))}
         </dl>
         <p className="mt-6 max-w-[60ch] text-court-muted">
-          Bạn chỉ thấy &ldquo;đã vào kèo&rdquo; hay &ldquo;đã thanh toán&rdquo; khi hệ thống đã xác nhận, không bao giờ trước đó.
+          Bạn chỉ thấy &ldquo;đã tham gia&rdquo; khi bạn đã thật sự có chỗ, không bao giờ trước đó.
         </p>
       </div>
     </section>
@@ -224,9 +224,8 @@ function Terms() {
 }
 
 const rosterStatus: Record<DemoRosterEntry["status"], { label: string; icon: typeof Check; className: string }> = {
-  received: { label: "Đã nhận tiền", icon: Check, className: "text-court" },
-  reported: { label: "Báo đã chuyển, chờ xác nhận", icon: Clock, className: "text-ink" },
-  unpaid: { label: "Chưa chuyển", icon: X, className: "text-ink-muted" },
+  approved: { label: "Đã duyệt", icon: Check, className: "text-court" },
+  waiting: { label: "Đang chờ duyệt", icon: Clock, className: "text-ink" },
 };
 
 function ForHosts() {
@@ -237,7 +236,7 @@ function ForHosts() {
           Bạn hay giữ sân? Mở kèo ở đây.
         </h2>
         <p className="mt-5 max-w-[48ch] text-lg leading-relaxed text-ink-muted">
-          Sân vẫn do bạn đặt như mọi khi. Badminton Hub lo phần còn lại: tìm đủ người đúng trình độ và theo dõi ai đã trả tiền.
+          Sân vẫn do bạn đặt như mọi khi. Badminton Hub lo phần còn lại: tìm đủ người đúng trình độ và cho bạn biết ai sẽ tới.
         </p>
         <ul className="mt-6 space-y-3 text-ink">
           <li className="flex gap-3">
@@ -250,7 +249,7 @@ function ForHosts() {
           </li>
           <li className="flex gap-3">
             <Check className="mt-1 size-5 shrink-0 text-court" strokeWidth={2.5} aria-hidden="true" />
-            Xác nhận đã nhận chuyển khoản và điểm danh khi mọi người tới sân.
+            Điểm danh khi mọi người tới sân.
           </li>
         </ul>
         <p className="mt-6 max-w-[48ch] text-sm text-ink-muted">

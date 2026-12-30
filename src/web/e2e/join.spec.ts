@@ -6,7 +6,7 @@
  *               TC3  Negative — Two players race for the last place: one joins, the other sees "Kèo đã đủ người"
  *               TC4  Positive — A match the Host approves: "Xin tham gia" → "Đang chờ Host duyệt", listed under "Sắp tới"
  *               TC5  Negative — An instant match outside the player's level explains why and offers no button
- *               TC6  Positive — A paid match without a deposit shows its fee and when to pay it before the button (F8)
+ *               TC6  Positive — A match with a fee shows it and says it goes straight to the Host, before the button (D-33)
  *               TC7  Positive — A guest gets "Đăng nhập để tham gia", which comes back to the match
  *
  *   Cancel      TC8  Positive — Cancelling shows the 6-hour rule, takes a reason, frees the place and moves the match to "Lịch sử"
@@ -22,6 +22,12 @@
  *   Layout      TC15 Boundary — No horizontal scroll at 360px: a joined match with the cancel panel open, /activity, /notifications
  *               TC16 Positive — No serious or critical axe violations on those pages
  *
+ *   Contact     TC17 Positive — Asking to join a match with a fee: "Đang chờ Host duyệt" with the Host's contact; it stays once the Host approves
+ *               TC18 Negative — A guest and a player who has not asked get no contact, not even in the page's HTML
+ *               TC19 Negative — Once the Host declines, the contact is gone from the page
+ *               TC20 Boundary — A 200-character contact without spaces is reached from the top of a 360px page and causes no horizontal scroll; no serious axe violations
+ *               TC21 Positive — The Host cancels while a request waits: the player is notified, and reads the reason and the contact
+ *
  * Needs the API (TRUSTED_PROXY_CIDRS=127.0.0.0/8, with its outbox worker for notifications), Mailpit,
  * and the E2E admin from e2e/support/global-setup.ts. Every test makes its own Host, venue (in an
  * area of its own), match and players, so runs and parallel workers never share state; seeded
@@ -31,7 +37,19 @@ import type { Browser, Page, TestInfo } from "@playwright/test";
 import { createPlayer } from "./support/accounts";
 import { blockingA11yViolations } from "./support/a11y";
 import { expectNoHorizontalOverflow, VIEWPORTS } from "./support/layout";
-import { createHost, createMatch, createVenue, occupiedPlaces, uniqueArea, vietnamTime, type Host } from "./support/seed";
+import {
+  cancelMatch,
+  createHost,
+  createMatch,
+  createVenue,
+  decideAs,
+  joinAs,
+  occupiedPlaces,
+  participationOf,
+  uniqueArea,
+  vietnamTime,
+  type Host,
+} from "./support/seed";
 import { expect, test } from "./support/test";
 import { LoginPage } from "./pages/AuthPages";
 import { MatchDetailPage } from "./pages/MatchPages";
@@ -158,7 +176,7 @@ test.describe("Joining a match", () => {
     await expect(detail.joinButton()).toHaveCount(0);
   });
 
-  test("TC6 — Positive: a paid match without a deposit shows its fee and when to pay it, then the button", async ({ page }) => {
+  test("TC6 — Positive: a match with a fee says it goes straight to the Host, then the button", async ({ page }) => {
     const { match } = await freeMatch(page, { feeMinor: 80000 });
     const player = await createPlayer(page, "Hồ Thanh Tâm");
     await login(page, player.email, player.password);
@@ -166,7 +184,7 @@ test.describe("Joining a match", () => {
     const detail = new MatchDetailPage(page);
     await detail.goto(match.id);
     await expect(detail.joinPanel()).toContainText("80.000");
-    await expect(detail.joinPanel()).toContainText("trước giờ chơi");
+    await expect(detail.joinPanel()).toContainText("Trả trực tiếp cho Host. Badminton Hub không giữ hay xác nhận tiền.");
     await expect(detail.joinButton()).toHaveText("Tham gia");
   });
 
@@ -181,6 +199,96 @@ test.describe("Joining a match", () => {
     await new LoginPage(page).login(player.email, player.password);
     await page.waitForURL((url) => url.pathname === `/matches/${match.id}`);
     await expect(detail.joinButton()).toHaveText("Tham gia");
+  });
+});
+
+test.describe("The Host's contact", () => {
+  const CONTACT = "0900 333 444 (Zalo Khang)";
+
+  test("TC17 — Positive: it appears with the request and stays once the Host approves", async ({ page }) => {
+    const { host, match } = await freeMatch(page, { feeMinor: 80000, joinMode: "APPROVAL_REQUIRED", hostContact: CONTACT });
+    const player = await createPlayer(page, "Đoàn Minh Quân");
+    await login(page, player.email, player.password);
+
+    const detail = new MatchDetailPage(page);
+    await detail.goto(match.id);
+    await expect(detail.joinPanel()).toContainText("Trả trực tiếp cho Host");
+    await detail.join();
+    await expect(detail.joinPanel()).toContainText("Đang chờ Host duyệt", AFTER_ACTION);
+    await expect(detail.contact()).toContainText(CONTACT);
+    await expect(detail.contact().getByRole("link", { name: "Gọi" })).toHaveAttribute("href", "tel:0900333444");
+
+    await decideAs(page, host, match.id, (await participationOf(page, player, match.id)).id, "approve");
+    await page.reload();
+    await expect(detail.joinPanel()).toContainText("Bạn đã tham gia");
+    await expect(detail.contact()).toContainText(CONTACT);
+  });
+
+  test("TC18 — Negative: a guest and a player who has not asked never receive it", async ({ page }) => {
+    const { match } = await freeMatch(page, { joinMode: "APPROVAL_REQUIRED", hostContact: CONTACT });
+    const player = await createPlayer(page, "Hà Kiều Trang");
+    const detail = new MatchDetailPage(page);
+
+    await detail.goto(match.id);
+    await expect(detail.joinPanel()).toContainText("Đăng nhập để tham gia");
+    expect(await page.content()).not.toContain("0900 333 444");
+
+    await login(page, player.email, player.password);
+    await detail.goto(match.id);
+    await expect(detail.joinButton()).toBeVisible();
+    expect(await page.content()).not.toContain("0900 333 444");
+  });
+
+  test("TC19 — Negative: it is gone once the Host declines the request", async ({ page }) => {
+    const { host, match } = await freeMatch(page, { joinMode: "APPROVAL_REQUIRED", hostContact: CONTACT });
+    const player = await createPlayer(page, "Ngô Bảo Long");
+    await joinAs(page, player, match.id);
+    await login(page, player.email, player.password);
+    const detail = new MatchDetailPage(page);
+    await detail.goto(match.id);
+    await expect(detail.contact()).toContainText(CONTACT);
+
+    await decideAs(page, host, match.id, (await participationOf(page, player, match.id)).id, "reject");
+    await page.reload();
+    await expect(detail.joinPanel()).toContainText("Host đã từ chối yêu cầu của bạn");
+    expect(await page.content()).not.toContain("0900 333 444");
+  });
+
+  test("TC20 — Boundary: a 200-character contact without spaces fits a 360px screen", async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS.mobile);
+    const { match } = await freeMatch(page, { joinMode: "APPROVAL_REQUIRED", hostContact: `zalo.me/${"g".repeat(192)}` });
+    const player = await createPlayer(page, "Lưu Gia Hân");
+    await joinAs(page, player, match.id);
+    await login(page, player.email, player.password);
+    const detail = new MatchDetailPage(page);
+    await detail.goto(match.id);
+    await expect(detail.contact()).toBeVisible();
+    await detail.contactJump().click();
+    await expect(detail.contact()).toBeInViewport();
+    await expectNoHorizontalOverflow(page);
+    expect(await blockingA11yViolations(page)).toEqual([]);
+  });
+});
+
+test.describe("The Host cancels", () => {
+  test("TC21 — Positive: a player still waiting is told, and reads why", async ({ page }) => {
+    const { host, match } = await freeMatch(page, { joinMode: "APPROVAL_REQUIRED" });
+    const player = await createPlayer(page, "Triệu Hoài An");
+    await joinAs(page, player, match.id);
+    await cancelMatch(page, host, match.id);
+    await login(page, player.email, player.password);
+
+    // The API writes the notification from its outbox, a moment after the cancellation.
+    const notifications = new NotificationsPage(page);
+    await expect(async () => {
+      await notifications.goto();
+      await expect(notifications.item("Host đã hủy kèo")).toContainText("Chưa đọc", { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await notifications.open("Host đã hủy kèo");
+    await page.waitForURL((url) => url.pathname === `/matches/${match.id}`);
+    const cancelled = page.getByRole("region", { name: "Kèo đã bị hủy" });
+    await expect(cancelled).toContainText("Lý do Host đưa ra: Sân báo bảo trì");
+    await expect(cancelled.getByTestId("host-contact")).toBeVisible();
   });
 });
 

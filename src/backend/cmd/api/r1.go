@@ -89,6 +89,7 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			"matches.payment-required":    paymentService.PaymentRequiredHandler(),
 			"payments.transfer-reported":  combineHandlers(paymentService.TransferReportedHandler(), measurement.OutcomeHandler("TransferReported")),
 			"payments.deposit-satisfied":  combineHandlers(paymentService.DepositSatisfiedHandler(), measurement.OutcomeHandler("ReceiptAcknowledged")),
+			"matches.requested":           notificationService.RequestedHandler(),
 			"matches.joined":              combineHandlers(notificationService.JoinedHandler(), measurement.OutcomeHandler("JoinConfirmed")),
 			"payments.notification":       notificationService.PaymentEventHandler(),
 			"notifications.deliver-email": notificationService.EmailDeliveryHandler(),
@@ -105,6 +106,9 @@ func composeR1(pool *pgxpool.Pool, cfg config.Config, logger *slog.Logger) (r1Co
 			}
 			if _, err := matchService.ExpireDueHolds(ctx, 100); err != nil {
 				return fmt.Errorf("expire holds: %w", err)
+			}
+			if _, err := matchService.PurgeHostContacts(ctx); err != nil {
+				return fmt.Errorf("purge host contacts: %w", err)
 			}
 			if _, err := paymentService.MarkOverdue(ctx, 100); err != nil {
 				return fmt.Errorf("mark refunds overdue: %w", err)

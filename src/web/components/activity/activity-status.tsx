@@ -1,4 +1,4 @@
-import { CircleCheck, CircleHelp, CircleSlash, CircleX, Clock, FilePen, Wallet, type LucideIcon } from "lucide-react";
+import { CircleCheck, CircleHelp, CircleSlash, CircleX, Clock, FilePen, type LucideIcon } from "lucide-react";
 import { MatchStatusBadge } from "@/components/matches/match-status";
 import type { ActivityItem } from "@/lib/participations/data";
 import { PARTICIPATION_STATUS, type ParticipationStatus } from "@/lib/participations/join-state";
@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const TONE: Record<ParticipationStatus, { icon: LucideIcon; tone: string }> = {
   REQUESTED: { icon: Clock, tone: "text-ink" },
-  AWAITING_PAYMENT: { icon: Wallet, tone: "text-ink" },
+  AWAITING_PAYMENT: { icon: Clock, tone: "text-ink" },
   JOINED: { icon: CircleCheck, tone: "text-court" },
   CHECKED_IN: { icon: CircleCheck, tone: "text-court" },
   COMPLETED: { icon: CircleCheck, tone: "text-ink-muted" },

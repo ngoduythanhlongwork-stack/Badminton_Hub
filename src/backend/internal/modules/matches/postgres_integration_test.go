@@ -29,7 +29,7 @@ func integrationRepo(t *testing.T) *PostgresRepository {
 func seededOpen(t *testing.T, r *PostgresRepository, id, host string, start, end time.Time, capacity int) Match {
 	t.Helper()
 	m := Match{ID: id, HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: end, Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: capacity, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, CourtAttested: true, CourtAttestedAt: time.Now().UTC(), Status: StatusDraft, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
-	if _, e := r.Create(context.Background(), m); e != nil {
+	if _, e := r.Create(context.Background(), m, testContact); e != nil {
 		t.Fatal(e)
 	}
 	out, e := r.Publish(context.Background(), host, id, time.Now().UTC())
@@ -42,7 +42,7 @@ func seededOpen(t *testing.T, r *PostgresRepository, id, host string, start, end
 func seededPaid(t *testing.T, r *PostgresRepository, id, host string, start time.Time, capacity int) Match {
 	t.Helper()
 	m := Match{ID: id, HostID: host, Title: "Kèo có cọc", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: start.Add(time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: capacity, FeeMinor: 100_000, DepositMinor: 30_000, Currency: "VND", PaymentRecipient: "Host", PaymentInstructions: "Chuyển khoản theo mã lượt", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, CourtAttested: true, CourtAttestedAt: time.Now().UTC(), Status: StatusDraft, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
-	if _, err := r.Create(context.Background(), m); err != nil {
+	if _, err := r.Create(context.Background(), m, testContact); err != nil {
 		t.Fatal(err)
 	}
 	out, err := r.Publish(context.Background(), host, id, time.Now().UTC())
@@ -178,7 +178,7 @@ func TestExtendHoldWithoutHoldIsDistinctFromUnknownParticipation(t *testing.T) {
 	hostID := "9b000000-0000-4000-8000-000000000001"
 	playerID := "9c000000-0000-4000-8000-000000000001"
 	m := Match{ID: matchID, HostID: hostID, Title: "Kèo chỉ thu phí", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: t0.Add(4 * time.Hour), EndAt: t0.Add(5 * time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, FeeMinor: 80_000, Currency: "VND", PaymentRecipient: "Host", PaymentInstructions: "Chuyển khoản theo mã lượt", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, CourtAttested: true, CourtAttestedAt: t0, Status: StatusDraft, CreatedAt: t0, UpdatedAt: t0}
-	if _, err := r.Create(context.Background(), m); err != nil {
+	if _, err := r.Create(context.Background(), m, testContact); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.Publish(context.Background(), hostID, matchID, t0); err != nil {
@@ -262,10 +262,10 @@ func TestPublishedCapacityCannotDropBelowOccupied(t *testing.T) {
 	if _, err := r.Join(context.Background(), "a3000000-0000-4000-8000-000000000001", matchID, "capacity-join", t0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.UpdatePublished(context.Background(), hostID, matchID, "capacity-low", "Mô tả mới", 0, t0.Add(time.Minute)); !errors.Is(err, ErrCapacityBelowOccupied) {
+	if _, err := r.UpdatePublished(context.Background(), hostID, matchID, "capacity-low", "Mô tả mới", 0, nil, t0.Add(time.Minute)); !errors.Is(err, ErrCapacityBelowOccupied) {
 		t.Fatalf("capacity error=%v", err)
 	}
-	updated, err := r.UpdatePublished(context.Background(), hostID, matchID, "capacity-up", "Mô tả mới", 3, t0.Add(time.Minute))
+	updated, err := r.UpdatePublished(context.Background(), hostID, matchID, "capacity-up", "Mô tả mới", 3, nil, t0.Add(time.Minute))
 	if err != nil || updated.Capacity != 3 || updated.Description != "Mô tả mới" {
 		t.Fatalf("updated=%+v error=%v", updated, err)
 	}
@@ -279,7 +279,7 @@ func TestPublicListOrdersByStartAndPaginates(t *testing.T) {
 	// Created out of start order on purpose; ids sort opposite to start time.
 	seededOpen(t, r, "b2000000-0000-4000-8000-000000000001", host, base.Add(72*time.Hour), base.Add(73*time.Hour), 4)
 	hostPlays := Match{ID: "b2000000-0000-4000-8000-000000000002", HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: base.Add(24 * time.Hour), EndAt: base.Add(25 * time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 4, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: JoinInstant, HostPlays: true, CourtAttested: true, CourtAttestedAt: base, Status: StatusDraft, CreatedAt: base, UpdatedAt: base}
-	if _, e := r.Create(ctx, hostPlays); e != nil {
+	if _, e := r.Create(ctx, hostPlays, testContact); e != nil {
 		t.Fatal(e)
 	}
 	if _, e := r.Publish(ctx, host, hostPlays.ID, base); e != nil {
@@ -312,7 +312,7 @@ func seededDraft(t *testing.T, r *PostgresRepository, id, host string, start tim
 	t.Helper()
 	now := time.Now().UTC()
 	m := Match{ID: id, HostID: host, Title: "Kèo", Description: "Mô tả", Venue: VenueSnapshot{ID: "10000000-0000-4000-8000-000000000001", Name: "Sân", Address: "Q1", Area: "Q1", TimeZone: "Asia/Ho_Chi_Minh"}, StartAt: start, EndAt: start.Add(time.Hour), Format: "DOUBLES", Style: "SOCIAL", Rules: "Fair play", MinLevel: 1, MaxLevel: 6, Capacity: 2, Currency: "VND", PaymentInstructionVersion: 1, CancellationPolicyVersion: "MVP-2026-10-D15", JoinMode: mode, CourtAttested: true, CourtAttestedAt: now, Status: StatusDraft, CreatedAt: now, UpdatedAt: now}
-	if _, e := r.Create(context.Background(), m); e != nil {
+	if _, e := r.Create(context.Background(), m, testContact); e != nil {
 		t.Fatal(e)
 	}
 	return m

@@ -58,9 +58,7 @@ export default async function RoomPage({ params }: { params: Params }) {
           <Lock className="mt-0.5 size-5 shrink-0 text-ink" aria-hidden="true" />
           <div className="space-y-2 text-[0.9375rem] leading-relaxed text-ink">
             <p className="font-semibold">Phòng chat chỉ dành cho Host và người đã tham gia kèo.</p>
-            <p className="text-ink-muted">
-              Người đang chờ duyệt hoặc chờ chuyển cọc vào được sau khi có chỗ. Phòng đóng 30 ngày sau giờ chơi.
-            </p>
+            <p className="text-ink-muted">Người đang chờ duyệt vào được sau khi có chỗ. Phòng đóng 30 ngày sau giờ chơi.</p>
             <TextLink href={`/matches/${match.id}`}>Về trang kèo</TextLink>
           </div>
         </div>

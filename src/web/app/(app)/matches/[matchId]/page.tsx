@@ -5,21 +5,18 @@ import { notFound } from "next/navigation";
 import { TrackView } from "@/components/analytics/track-view";
 import { TextLink } from "@/components/form/text-link";
 import { MatchFacts } from "@/components/matches/match-facts";
-import { JoinPanel, type PanelMoney } from "@/components/matches/join-panel";
-import { formatMoney } from "@/lib/format/money";
+import { JoinPanel } from "@/components/matches/join-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { SlotBadge } from "@/components/matches/match-card";
 import { MatchStatusBadge } from "@/components/matches/match-status";
 import { PlayerSummary } from "@/components/players/player-summary";
 import { ReportToggle } from "@/components/trust/report-toggle";
-import { formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
+import { atTime, formatMatchDay, formatTimeRange } from "@/lib/format/datetime";
 import { getMatch } from "@/lib/matches/data";
 import { matchesHref } from "@/lib/matches/filters";
 import { feeText, levelRank, type MatchStatus } from "@/lib/matches/labels";
 import { getMyParticipation } from "@/lib/participations/data";
 import type { Participation } from "@/lib/participations/join-state";
-import { getLedger } from "@/lib/payments/data";
-import { atTime, totals } from "@/lib/payments/payments";
 import { getReviewEligibility } from "@/lib/trust/data";
 import { isLateCancel, JOIN_PANEL_ID, joinState, type Viewer } from "@/lib/participations/join-state";
 import { cn } from "@/lib/utils";
@@ -57,12 +54,9 @@ export default async function MatchPage({ params }: { params: Params }) {
   const now = new Date();
   const cancelled = match.status === "CANCELLED";
   const join = joinState(match, participation, viewer, now);
-  const money =
-    (join.kind === "joined" || join.kind === "awaiting_payment") && match.feeMinor > 0 ? await moneyOf(join.participation) : null;
-  // On a phone the panel is far below: money still owed is said up top, with the way to pay (critique F8).
-  const owes = join.kind === "awaiting_payment" || (join.kind === "joined" && money !== null && money.left > 0);
-  // The status note already explains a cancelled or finished match; the panel adds nothing there.
-  const showJoin = !(join.kind === "cancelled_match" || (join.kind === "closed" && note));
+  // The status note already explains a cancelled or finished match; the panel stays only for someone who
+  // was in a match the Host cancelled and may still reach them.
+  const showJoin = !((join.kind === "cancelled_match" && !join.reason && !match.hostContact) || (join.kind === "closed" && note));
   const inRoom = participation !== null && IN_ROOM.has(participation.status);
   // Driven by what the API will accept, so the strip never offers a review that is closed or done (critique F8).
   const eligibility = participation?.status === "COMPLETED" ? await getReviewEligibility(match.id).catch(() => null) : null;
@@ -148,6 +142,7 @@ export default async function MatchPage({ params }: { params: Params }) {
               <MessagesSquare aria-hidden="true" />
               Phòng chat
             </Link>
+            {match.hostContact && <ContactJump />}
             {canReview && (
               <Link
                 href={`/matches/${match.id}/review`}
@@ -158,6 +153,15 @@ export default async function MatchPage({ params }: { params: Params }) {
               </Link>
             )}
           </div>
+        </div>
+      )}
+
+      {match.hostContact && !inRoom && !canReview && join.kind !== "host" && (
+        <div className="flex flex-col gap-3 border-2 border-ink bg-card px-4 py-3 lg:hidden">
+          <p className="text-[0.9375rem] font-semibold text-ink">
+            {join.kind === "requested" ? "Đang chờ Host duyệt. Nhắn hoặc gọi để chốt chỗ." : "Bạn vẫn liên hệ được với Host."}
+          </p>
+          <ContactJump />
         </div>
       )}
 
@@ -176,24 +180,6 @@ export default async function MatchPage({ params }: { params: Params }) {
             {join.needsApproval ? "Xin tham gia" : "Tham gia"}
             <ArrowDown aria-hidden="true" />
           </a>
-        </div>
-      )}
-
-      {owes && (join.kind === "joined" || join.kind === "awaiting_payment") && (
-        <div className="flex items-center justify-between gap-4 border border-border bg-card px-4 py-3 lg:hidden">
-          <p className="min-w-0 font-semibold text-ink tabular-nums">
-            {join.kind === "awaiting_payment"
-              ? join.participation.hold?.transferReportedAt
-                ? "Đã báo chuyển cọc, chờ Host xác nhận"
-                : "Đang giữ chỗ, chờ bạn chuyển cọc"
-              : `Còn ${formatMoney(money!.left, match.currency)} cần chuyển`}
-          </p>
-          <Link
-            href={`/participations/${join.participation.id}/payment?match=${match.id}`}
-            className={cn(buttonVariants({ size: "sm" }), "shrink-0")}
-          >
-            Chuyển khoản
-          </Link>
         </div>
       )}
 
@@ -248,7 +234,6 @@ export default async function MatchPage({ params }: { params: Params }) {
               state={join}
               late={isLateCancel(match.startAt, now)}
               viewerLevel={viewer.kind === "player" ? viewer.level : null}
-              money={money}
               now={now.toISOString()}
             />
           )}
@@ -291,10 +276,12 @@ async function currentViewer(): Promise<Viewer> {
   return { kind: "player", accountId: me.account.id, level: levelRank(profile.skillLevel) };
 }
 
-/** What a joined player still owes on a paid match; null until the API has written the amounts. */
-async function moneyOf(participation: Participation): Promise<PanelMoney | null> {
-  const ledger = await getLedger(participation.id);
-  if (!ledger || ledger.obligations.length === 0) return null;
-  const { received, left, reported, notFound } = totals(ledger);
-  return { received, left, reported, notFound };
+/** On a phone the contact sits below the facts and the Host: whoever may see it gets there from the top of the page. */
+function ContactJump() {
+  return (
+    <a href={`#${JOIN_PANEL_ID}`} className={cn(buttonVariants({ variant: "court", size: "sm" }), "shrink-0 max-sm:w-full lg:hidden")}>
+      Liên hệ Host
+      <ArrowDown aria-hidden="true" />
+    </a>
+  );
 }

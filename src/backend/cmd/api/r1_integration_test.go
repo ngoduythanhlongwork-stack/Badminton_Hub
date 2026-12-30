@@ -66,13 +66,18 @@ func TestR1FreeMatchmakingJourneyOverHTTP(t *testing.T) {
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/venues/"+venueID+"/publish", admin.AccessToken, "", nil, http.StatusOK)
 
 	start := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
-	matchBody := map[string]any{"title": "Kèo R1", "description": "Kèo miễn phí", "format": "DOUBLES", "style": "SOCIAL", "rules": "Đến đúng giờ", "venueId": venueID, "court": "Court 1", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 0, "currency": "VND", "joinMode": "INSTANT", "hostPlays": true, "courtAttested": true}
+	matchBody := map[string]any{"title": "Kèo R1", "description": "Kèo miễn phí", "format": "DOUBLES", "style": "SOCIAL", "rules": "Đến đúng giờ", "venueId": venueID, "court": "Court 1", "startAt": start, "endAt": start.Add(2 * time.Hour), "minLevel": 2, "maxLevel": 5, "capacity": 4, "feeMinor": 0, "currency": "VND", "joinMode": "INSTANT", "hostPlays": true, "courtAttested": true, "hostContact": "0900 000 000"}
 	createdMatch := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches", host.AccessToken, "", matchBody, http.StatusCreated)
 	matchID := stringField(t, createdMatch, "id")
 	requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/publish", host.AccessToken, "", nil, http.StatusOK)
 	joined := requestJSON(t, http.MethodPost, server.URL+"/api/v1/matches/"+matchID+"/join", player.AccessToken, "join-player-r1", nil, http.StatusCreated)
 	if status := stringField(t, joined, "status"); status != "JOINED" {
 		t.Fatalf("participation status=%s", status)
+	}
+	// An instant join takes its place at once: there is nothing for the Host to decide.
+	var requests int
+	if err = pool.QueryRow(context.Background(), `SELECT count(*) FROM platform.outbox_messages WHERE topic='matches.requested'`).Scan(&requests); err != nil || requests != 0 {
+		t.Fatalf("requested events=%d error=%v", requests, err)
 	}
 }
 

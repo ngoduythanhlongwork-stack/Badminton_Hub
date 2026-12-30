@@ -29,10 +29,22 @@ type fakeRepo struct {
 	match     Match
 	joined    bool
 	published bool
+	contact   string
 }
 
-func (f *fakeRepo) Create(_ context.Context, m Match) (Match, error)      { return m, nil }
-func (f *fakeRepo) UpdateDraft(_ context.Context, m Match) (Match, error) { return m, nil }
+func (f *fakeRepo) Create(_ context.Context, m Match, contact string) (Match, error) {
+	f.contact = contact
+	return m, nil
+}
+func (f *fakeRepo) UpdateDraft(_ context.Context, m Match, contact *string) (Match, error) {
+	if contact != nil {
+		f.contact = *contact
+	}
+	return m, nil
+}
+func (f *fakeRepo) HostContact(context.Context, string, string, time.Time) (string, error) {
+	return f.contact, nil
+}
 func (f *fakeRepo) OwnedDraft(context.Context, string, string) (Match, error) {
 	return f.match, nil
 }

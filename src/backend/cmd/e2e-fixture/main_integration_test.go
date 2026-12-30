@@ -41,7 +41,7 @@ func TestCompleteMatchRunsRealCompletion(t *testing.T) {
 	for _, id := range []string{matchID, draftID} {
 		m := base
 		m.ID = id
-		if _, err = repo.Create(ctx, m); err != nil {
+		if _, err = repo.Create(ctx, m, "0900 000 000"); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { useIdempotencyKey } from "./idempotency";
 
-// A retry after a network error must reuse the same key, or the API creates a second join/payment.
+// A retry after a network error must reuse the same key, or the API creates a second join.
 test("the key survives re-renders and changes only after renew()", () => {
   const { result, rerender } = renderHook(() => useIdempotencyKey());
   const first = result.current.key;

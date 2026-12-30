@@ -528,7 +528,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit description and capacity of a published match */
+        /** Edit the description, capacity and Host contact of a published match */
         patch: operations["updatePublishedMatch"];
         trace?: never;
     };
@@ -1515,6 +1515,8 @@ export interface components {
             updatedAt: string;
             /** @description Present only when the caller is this match's Host and the match has a payment recipient or instructions: on create, draft update, publish, published update, cancel and GET /matches/{matchID}. Omitted for everyone else, including guests and joined players (they read it from their payment obligations), and never present in lists (GET /matches) or recommendations. */
             paymentInstruction?: components["schemas"]["PaymentInstruction"];
+            /** @description How to reach the Host, as the Host wrote it. Present only on a single match and only for the Host, a player with a request before the start time, a player who joined, or a player who was in the match when the Host cancelled it; for players it goes away 7 days after the match ends. Omitted for everyone else and never present in lists or recommendations. */
+            hostContact?: string;
         };
         MatchPage: {
             items: components["schemas"]["Match"][];
@@ -2161,10 +2163,14 @@ export interface components {
             joinMode: components["schemas"]["JoinMode"];
             hostPlays?: boolean;
             courtAttested: boolean;
+            /** @description One line, such as a phone number or a Zalo name. */
+            hostContact: string;
         };
         PublishedMatchUpdateRequest: {
             description: string;
             capacity: number;
+            /** @description Replaces the Host's contact; leave it out to keep the stored one. */
+            hostContact?: string;
         };
         TransferReportRequest: {
             /** Format: int64 */
