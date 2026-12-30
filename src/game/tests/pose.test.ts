@@ -196,6 +196,118 @@ describe("serving", () => {
   });
 });
 
+describe("drawing between two steps of the match", () => {
+  // The screen rarely shows a frame exactly on a step, so the picture is drawn a few milliseconds past the last one.
+  const AHEAD = DT * 0.6;
+
+  it("draws a running player where they will be, not where they were", () => {
+    // Without this a 144 Hz screen shows the same position twice, then a jump: the run stutters.
+    const w = rally();
+    for (let i = 0; i < 40; i += 1) stepWorld(w, { A: move(1, 0), B: NO_INPUT });
+    const p = w.players.A;
+    expect(Math.abs(p.vel.x)).toBeGreaterThan(2);
+    const on = stepAnimator(createAnimator(BUILDS[0]!), p, 1, w, 0);
+    const past = stepAnimator(createAnimator(BUILDS[0]!), p, 1, w, 0, AHEAD);
+    expect(past.pelvis.x - on.pelvis.x).toBeCloseTo(p.vel.x * AHEAD, 5);
+    // The match itself is not touched.
+    expect(on.pelvis.x).toBe(p.pos.x);
+  });
+
+  it.each(BUILDS)("still has the shuttle in the server's hand", (build) => {
+    const w = createWorld({ format: FORMATS.quick, seed: 1, firstServer: "A" });
+    const a = createAnimator(build);
+    let pose = stepAnimator(a, w.players.A, courtEnd(w, "A"), w, 0, AHEAD);
+    for (let i = 0; i < 30; i += 1) {
+      stepWorld(w, idle);
+      pose = stepAnimator(a, w.players.A, courtEnd(w, "A"), w, DT, AHEAD);
+    }
+    expect(dist(pose.hand.L, w.shuttle.pos)).toBeLessThan(0.1);
+  });
+});
+
+describe("a smash", () => {
+  /** Plays one smash by A from under the shuttle and returns the poses, with the time of each measured from contact. */
+  function smash(build: Build): { at: number; pose: Pose; planted: boolean }[] {
+    const w = rally();
+    const land = w.flight!.landing;
+    w.players.A.pos = { x: land.x, y: 0, z: land.z };
+    const a = createAnimator(build);
+    while (!swingWouldReach(w, "A", "smash")) {
+      stepWorld(w, idle);
+      stepAnimator(a, w.players.A, 1, w, DT);
+    }
+    stepWorld(w, { A: press("smash"), B: NO_INPUT });
+    const hitAt = w.players.A.stroke!.hitAt;
+    const frames: { at: number; pose: Pose; planted: boolean }[] = [];
+    while (w.players.A.stroke && w.phase === "rally") {
+      const pose = stepAnimator(a, w.players.A, 1, w, DT);
+      frames.push({ at: w.time - hitAt, pose, planted: pose.footPlanted.L || pose.footPlanted.R });
+      stepWorld(w, idle);
+    }
+    return frames;
+  }
+
+  it.each(BUILDS)("is played off the floor and comes down again", (build) => {
+    const frames = smash(build);
+    const contact = frames.reduce((best, f) => (Math.abs(f.at) < Math.abs(best.at) ? f : best));
+    // Both feet are in the air when the racket meets the shuttle...
+    expect(contact.planted).toBe(false);
+    expect(Math.min(contact.pose.foot.L.y, contact.pose.foot.R.y)).toBeGreaterThan(0.05);
+    // ...and back on the floor before the stroke is over.
+    expect(frames[frames.length - 1]!.planted).toBe(true);
+    expect(frames[0]!.planted).toBe(true);
+  });
+
+  it.each(BUILDS)("carries the racket on down across the body after the shuttle has gone", (build) => {
+    // A racket that stopped dead at the shuttle and floated back to the ready position is what made the old swing
+    // look like a pose being held.
+    const frames = smash(build);
+    const contact = frames.reduce((best, f) => (Math.abs(f.at) < Math.abs(best.at) ? f : best));
+    const after = frames.filter((f) => f.at > 0);
+    const lowest = after.reduce((best, f) => (f.pose.racketHead.y < best.pose.racketHead.y ? f : best));
+    expect(lowest.pose.racketHead.y).toBeLessThan(contact.pose.shoulder.R.y - 0.3);
+    // Lower than where it rests between strokes, and over on the other side of the body from the racket hand:
+    // a racket that only went back to the ready position does neither.
+    const rest = frames[frames.length - 1]!.pose;
+    expect(lowest.pose.racketHead.y).toBeLessThan(rest.racketHead.y - 0.15);
+    expect(rest.racketHead.x - rest.pelvis.x).toBeGreaterThan(0.1);
+    expect(Math.min(...after.map((f) => f.pose.racketHead.x - f.pose.pelvis.x))).toBeLessThan(-0.1);
+    // In front of the body, on the net side.
+    expect(lowest.pose.racketHead.z).toBeLessThan(lowest.pose.pelvis.z - 0.2);
+    // Without a jump from one frame to the next.
+    for (let i = 1; i < frames.length; i += 1) expect(dist(frames[i]!.pose.racketHead, frames[i - 1]!.pose.racketHead)).toBeLessThan(0.45);
+  });
+});
+
+describe("waiting for the shuttle", () => {
+  /** How far the hips travel up and down over a second and a half of standing ready, and the widest breath. */
+  function standing(still: boolean): { travel: number; breath: number } {
+    const w = rally();
+    const a = createAnimator(BUILDS[0]!);
+    const heights: number[] = [];
+    let breath = 0;
+    for (let i = 0; i < 180; i += 1) {
+      w.time += DT;
+      const pose = stepAnimator(a, w.players.A, 1, w, DT, 0, still);
+      heights.push(pose.pelvis.y);
+      breath = Math.max(breath, Math.abs(pose.breath));
+    }
+    return { travel: Math.max(...heights) - Math.min(...heights), breath };
+  }
+
+  it("keeps a player light on the feet", () => {
+    expect(standing(false).travel).toBeGreaterThan(0.008);
+    expect(standing(false).breath).toBeGreaterThan(0.005);
+  });
+
+  it("holds the body still for someone who asked for less motion", () => {
+    // The bounce and the breathing are decoration, and they never stop: they are what a person who has turned
+    // motion down in their system would see all match.
+    expect(standing(true).travel).toBeLessThan(0.0005);
+    expect(standing(true).breath).toBe(0);
+  });
+});
+
 describe("a whole rally", () => {
   it.each(BUILDS)("keeps every bone its length and every joint above the floor", (build) => {
     // Two AIs play; whatever they get into, the body must stay a body.

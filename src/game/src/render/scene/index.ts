@@ -2,12 +2,15 @@ import * as THREE from "three";
 import type { End } from "../../sim/court";
 import type { Reaction } from "../../sim/reaction";
 import type { Venue } from "../../venue";
-import { hex, paint, PALETTE } from "../look";
 import { buildArena } from "./arena";
 import { buildCrowd } from "./crowd";
 import { createKit } from "./kit";
+import { HAZE, SUN } from "./light";
+import { buildPetals } from "./petals";
 import { buildSchool } from "./school";
-import { buildTree } from "./tree";
+import { createShade } from "./shade";
+import { buildSky } from "./sky";
+import { buildGrove, type TreeSpot } from "./tree";
 import { buildYard } from "./yard";
 
 export interface Stage {
@@ -28,11 +31,16 @@ export interface Stage {
 
 /** The flame trees. A crown is about `CROWN_RADIUS * size` metres across its half-width. */
 export const CROWN_RADIUS = 4.2;
-export const TREES: Array<{ x: number; z: number; size: number; seed: number }> = [
-  { x: -10.2, z: -8.4, size: 1.15, seed: 3 },
-  { x: 11.4, z: 7.6, size: 1.0, seed: 8 },
-  { x: -12.4, z: 10.2, size: 0.9, seed: 15 },
-  { x: 12.6, z: -6.5, size: 0.85, seed: 21 },
+/**
+ * Three stand on the side the sun comes from, so their shade lies across the benches and the ground in front of
+ * the school and stops short of the court; two stand against the far wall.
+ */
+export const TREES: TreeSpot[] = [
+  { x: -11.5, z: -8.6, size: 1.1, seed: 3 },
+  { x: -13.2, z: 1.6, size: 0.95, seed: 15 },
+  { x: -14.4, z: 12.6, size: 0.9, seed: 27 },
+  { x: 12.2, z: 8.2, size: 1.0, seed: 8 },
+  { x: 13.0, z: -7.5, size: 0.9, seed: 21 },
 ];
 
 /** Builds the place the match is played in into `scene`. */
@@ -45,22 +53,21 @@ function buildSchoolyard(scene: THREE.Scene, anisotropy: number): Stage {
   const root = new THREE.Group();
   scene.add(root);
 
-  // Late-afternoon sky: blue overhead, warm and pale towards the rooftops.
-  const sky = paint(4, 256, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#8ec5e6");
-    g.addColorStop(0.45, hex(PALETTE.sky));
-    g.addColorStop(0.8, hex(PALETTE.skyLow));
-    g.addColorStop(1, hex(PALETTE.skyLow));
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-  });
-  scene.background = sky;
-  scene.fog = new THREE.Fog(PALETTE.skyLow, 46, 120);
+  // Late afternoon: the dome carries the sky, and distance fades into the same warm haze it ends in.
+  const sky = buildSky();
+  scene.background = new THREE.Color(HAZE);
+  scene.fog = new THREE.Fog(HAZE, 26, 135);
 
-  const fill = new THREE.HemisphereLight(0xfff4dc, 0x9c8f78, 1.15);
-  const sun = new THREE.DirectionalLight(0xffe3b3, 2.1);
-  sun.position.set(-10, 15, 8);
+  // A warm low sun, and blue from the sky in whatever it does not reach.
+  const fill = new THREE.HemisphereLight(0xdde6ff, 0xc9a67c, 1.28);
+  const sun = new THREE.DirectionalLight(0xffd9a2, 2.05);
+  // The lights are on every layer. The glow is drawn with the camera looking at one layer only, and a light the
+  // camera does not see is a change of lighting to three: every lit material would be set up again each frame.
+  fill.layers.enableAll();
+  sun.layers.enableAll();
+  sun.position.copy(SUN).multiplyScalar(1.6);
+  // Only the players and the pupils throw a shadow that is worked out: everything that stands still has its
+  // shadow painted on the ground. So the map need only reach from bench to bench.
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   const cam = sun.shadow.camera;
@@ -72,15 +79,19 @@ function buildSchoolyard(scene: THREE.Scene, anisotropy: number): Stage {
   cam.far = 50;
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.03;
+  // Not quite black: the sky fills them in.
+  sun.shadow.intensity = 0.82;
   root.add(fill, sun, sun.target);
 
   const kit = createKit();
-  const yard = buildYard(kit, TREES.map((t) => ({ x: t.x + 1.4, z: t.z - 1.0, r: CROWN_RADIUS * t.size })), anisotropy);
-  const school = buildSchool(kit);
-  const trees = TREES.map((t) => buildTree(kit, t.x, t.z, t.seed, t.size));
-  const solid = kit.build({ castShadow: true, receiveShadow: true });
-  const crowd = buildCrowd(school.seats);
-  root.add(yard.group, school.group, solid, crowd.group, ...trees.map((t) => t.crown));
+  const shade = createShade();
+  const grove = buildGrove(kit, shade, TREES, CROWN_RADIUS);
+  const school = buildSchool(kit, shade);
+  const yard = buildYard(kit, shade, TREES, CROWN_RADIUS, anisotropy);
+  const solid = kit.build();
+  const crowd = buildCrowd(school.seats, shade.under);
+  const petals = buildPetals(TREES);
+  root.add(sky.group, yard.group, school.group, solid, crowd.group, grove.crowns, petals.mesh);
 
   return {
     chalk: school.chalk,
@@ -88,22 +99,21 @@ function buildSchoolyard(scene: THREE.Scene, anisotropy: number): Stage {
     update(time, shuttle, still, tension) {
       school.update(time, still);
       crowd.update(time, shuttle, still, tension);
-      if (!still) for (const t of trees) t.update(time);
+      petals.update(time, still);
+      if (!still) grove.update(time);
     },
     setShadows(on) {
       sun.castShadow = on;
     },
     dispose() {
+      sky.dispose();
       yard.dispose();
       school.dispose();
       crowd.dispose();
-      for (const t of trees) {
-        t.crown.geometry.dispose();
-        (t.crown.material as THREE.Material).dispose();
-      }
+      grove.dispose();
+      petals.dispose();
       solid.geometry.dispose();
       (solid.material as THREE.Material).dispose();
-      sky.dispose();
       // The light owns its shadow map.
       sun.dispose();
       scene.background = null;

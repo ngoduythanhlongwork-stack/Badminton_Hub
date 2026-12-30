@@ -15,7 +15,8 @@ export interface Kit {
   post: (r: number, h: number, color: number, x: number, y: number, z: number, sides?: number) => void;
   /** A rod of radius `r` between two points. */
   rod: (r: number, color: number, a: [number, number, number], b: [number, number, number], sides?: number) => void;
-  build: (opts?: { castShadow?: boolean; receiveShadow?: boolean }) => THREE.Mesh;
+  /** With `material`, the mesh wears that one (it must use vertex colours) and the caller looks after it; otherwise it gets its own. */
+  build: (opts?: { castShadow?: boolean; receiveShadow?: boolean; material?: THREE.Material }) => THREE.Mesh;
 }
 
 const m = new THREE.Matrix4();
@@ -56,13 +57,17 @@ export function createKit(): Kit {
       g.applyQuaternion(q.setFromUnitVectors(UP, to.clone().sub(from).normalize()));
       add(g, color, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]);
     },
-    build({ castShadow = false, receiveShadow = false } = {}) {
+    build({ castShadow = false, receiveShadow = false, material } = {}) {
       const merged = mergeGeometries(parts) ?? new THREE.BufferGeometry();
       for (const g of parts) g.dispose();
       parts.length = 0;
-      const material = toon(0xffffff);
-      material.vertexColors = true;
-      const mesh = new THREE.Mesh(merged, material);
+      let skin = material;
+      if (!skin) {
+        const own = toon(0xffffff);
+        own.vertexColors = true;
+        skin = own;
+      }
+      const mesh = new THREE.Mesh(merged, skin);
       mesh.castShadow = castShadow;
       mesh.receiveShadow = receiveShadow;
       return mesh;

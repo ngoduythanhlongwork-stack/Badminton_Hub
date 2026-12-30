@@ -16,6 +16,15 @@ export interface Look {
   socks: number;
   racket: number;
   wristband: number | null;
+  /** The colour of the eyes. */
+  iris: number;
+  /** The sole of the shoe. */
+  sole: number;
+  /** What is printed on the shirt: flame strokes, a polo's placket, coloured shoulders or a chevron. */
+  pattern: "slash" | "polo" | "yoke" | "vee";
+  /** What is written on the back of the shirt, and in what colour. One or two characters are drawn large. */
+  back: string;
+  backInk: number;
   /** A sweatband round the head, for those who wear one. */
   headband?: number;
   /** How thick the limbs and trunk are drawn, relative to a slim adult. */
@@ -38,8 +47,13 @@ export const LOOKS: Record<CharacterId, Look> = {
     socks: 0xf5f2ea,
     racket: 0xf08a24,
     wristband: null,
+    iris: 0x4a2a14,
+    sole: 0xe8512a,
+    pattern: "slash",
+    back: "7",
+    backInk: 0xffd36b,
     bulk: 0.86,
-    headRadius: 0.125,
+    headRadius: 0.142,
   },
   // Anh Hai: about forty, broad and a little heavy; indigo polo, grey shorts, wristband, blue racket.
   "anh-hai": {
@@ -55,8 +69,13 @@ export const LOOKS: Record<CharacterId, Look> = {
     socks: 0xf5f2ea,
     racket: 0x2f6fd0,
     wristband: 0xf4ecd6,
+    iris: 0x3a2413,
+    sole: 0xf4ecd6,
+    pattern: "polo",
+    back: "2",
+    backInk: 0xf4ecd6,
     bulk: 1.12,
-    headRadius: 0.13,
+    headRadius: 0.146,
   },
   // The two tournament players. The names are real players' (see ui/strings.ts); the looks are invented and are
   // not theirs: no real face, no real kit, and colours kept away from any national team's.
@@ -75,8 +94,13 @@ export const LOOKS: Record<CharacterId, Look> = {
     racket: 0xc8e03a,
     wristband: 0x13a89e,
     headband: 0x13a89e,
+    iris: 0x3d2716,
+    sole: 0xf5f2ea,
+    pattern: "yoke",
+    back: "SÂN CẦU",
+    backInk: 0x13a89e,
     bulk: 0.95,
-    headRadius: 0.122,
+    headRadius: 0.138,
   },
   // The second: tall and broad in the shoulder; purple polo with gold trim, black shorts.
   "lam-dan": {
@@ -92,7 +116,12 @@ export const LOOKS: Record<CharacterId, Look> = {
     socks: 0x16161a,
     racket: 0x8d49c4,
     wristband: 0xf2c230,
+    iris: 0x33200f,
+    sole: 0xf2c230,
+    pattern: "vee",
+    back: "SÂN CẦU",
+    backInk: 0xf2c230,
     bulk: 1.04,
-    headRadius: 0.127,
+    headRadius: 0.142,
   },
 };
