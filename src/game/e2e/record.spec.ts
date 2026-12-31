@@ -18,9 +18,14 @@ test.use({
   launchOptions: { args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] },
 });
 
-/** The clip is two matches, one after the other: the schoolyard, then the tournament hall. */
+/**
+ * The clip is two matches, one after the other: the schoolyard, where the two women meet, then the tournament hall.
+ * `RECORD_SEED` picks the matches; the run prints when somebody is in the air for a smash, so a seed can be chosen
+ * that shows one.
+ */
+const SEED = process.env.RECORD_SEED ?? "28";
 const PARTS = [
-  { seconds: 7, start: { character: "ti-lua", venue: "yard" }, drift: 1 },
+  { seconds: 7, start: { character: "ut-mai", venue: "yard" }, drift: 1 },
   { seconds: 9, start: { character: "ly-tong-vy", venue: "arena" }, drift: -1 },
 ] as const;
 
@@ -30,16 +35,16 @@ test("@record the landing page clip", async ({ page }, info) => {
   const out = resolve(import.meta.dirname, "../../web/public/media");
   mkdirSync(out, { recursive: true });
 
-  await page.goto("/?auto=1&seed=21");
+  await page.goto(`/?auto=1&seed=${SEED}`);
 
   const clip = await page.evaluate(
     (parts) =>
-      new Promise<{ mime: string; base64: string; poster: string }>((done, fail) => {
+      new Promise<{ mime: string; base64: string; poster: string; jumps: string[] }>((done, fail) => {
         type Vec = { x: number; y: number; z: number };
         type Handle = {
           start: (s: object) => void;
           camera: (p: { position: Vec; target: Vec; fovDeg: number } | null) => void;
-          world: () => { rallyHits: number; players: { A: { pos: Vec } } } | null;
+          world: () => { rallyHits: number; players: Record<"A" | "B", { pos: Vec; stroke: { lift: number; resolved: boolean } | null }> } | null;
         };
         const g = (window as unknown as { __sanNha: Handle }).__sanNha;
         const canvas = document.querySelector<HTMLCanvasElement>("canvas.sn-canvas");
@@ -51,10 +56,13 @@ test("@record the landing page clip", async ({ page }, info) => {
         recorder.ondataavailable = (e) => chunks.push(e.data);
         recorder.onstop = () => {
           const reader = new FileReader();
-          reader.onload = () => done({ mime, base64: String(reader.result).split(",")[1] ?? "", poster });
+          reader.onload = () => done({ mime, base64: String(reader.result).split(",")[1] ?? "", poster, jumps });
           reader.readAsDataURL(new Blob(chunks, { type: mime }));
         };
         let poster = "";
+        /** Each jump for a smash, as "part:side@seconds into the part", noted once as it starts. */
+        const jumps: string[] = [];
+        const inAir = { A: false, B: false };
         let part = -1;
         let began = 0;
         /** Frames to let pass once a match has its first serve away, so a part never opens on a half-built court. */
@@ -81,6 +89,12 @@ test("@record the landing page clip", async ({ page }, info) => {
         const frame = (now: number) => {
           const { seconds, drift } = parts[part]!;
           const t = (now - began) / 1000;
+          for (const side of ["A", "B"] as const) {
+            const stroke = g.world()?.players[side].stroke;
+            const up = !!stroke && stroke.lift > 0 && !stroke.resolved;
+            if (up && !inAir[side]) jumps.push(`${part}:${side}@${t.toFixed(1)}`);
+            inAir[side] = up;
+          }
           // The poster is the clip's own opening picture, so nothing jumps when the clip starts to play. It is read
           // here, right after the game has drawn the frame and before the browser clears the drawing buffer.
           if (!poster && t > 0.1) poster = canvas.toDataURL("image/jpeg", 0.84).split(",")[1] ?? "";
@@ -109,5 +123,5 @@ test("@record the landing page clip", async ({ page }, info) => {
   writeFileSync(file, Buffer.from(clip.base64, "base64"));
 
   writeFileSync(resolve(out, "huyen-thoai-san-cau-intro.jpg"), Buffer.from(clip.poster, "base64"));
-  console.log(`RECORDED ${clip.mime} -> ${file} (${Math.round((clip.base64.length * 0.75) / 1024)} kB)`);
+  console.log(`RECORDED seed ${SEED} ${clip.mime} -> ${file} (${Math.round((clip.base64.length * 0.75) / 1024)} kB); jumps ${clip.jumps.join(" ") || "none"}`);
 });

@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
-const PORT = 4173;
+// Windows now and then reserves a range of ports that 4173 falls in (`netsh interface ipv4 show excludedportrange
+// protocol=tcp`); `E2E_PORT` moves the preview server out of it.
+const PORT = Number(process.env.E2E_PORT ?? 4173);
 
 // The screenshot runs are for looking at, not for passing or failing: they only run when asked for by name
 // (`npx playwright test shots`, `closeups`, `perf`, `record`).
