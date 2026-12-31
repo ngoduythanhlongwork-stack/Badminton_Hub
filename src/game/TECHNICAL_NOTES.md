@@ -146,9 +146,24 @@ Không có nút nhảy. Bấm Đập mà lúc vợt đi qua cầu còn cao từ 
 
 Vòng báo bấm và cú bấm được giữ lại (`pressPlan`) dùng chung phép thử này, nên bấm Đập theo vòng sáng dưới một quả phông cao thì gần như luôn thành nhảy đập. Máy cũng nhảy: khi đã chọn đập, nó tìm điểm đón cao tới 2,8 m thay vì 2,5 m; đo được từ một phần ba đến một nửa số cú đập của máy là nhảy đập.
 
+### Sau lần chơi thử mù thứ hai (Đợt 2c, 2026-12-31)
+
+Sáu chỗ lần chơi thử đó chê (`QA_REPORT.md`), và cách sửa. Chưa có người nào chơi lại sau khi sửa; số đo là từ kiểm thử và máy đấu máy.
+
+- **Bấm trễ với cầu thấp** (69 trên 97 cú vung hụt là bấm khi cầu đã dưới 0,8 m). Trước đây vợt luôn tới sau đúng một quãng vung (0,10 đến 0,19 giây tùy nút), lúc đó cầu đã nằm trên sàn. Nay nếu vung đủ thì cầu đã xuống dưới 8 cm, vợt được **vẩy** tới sớm hơn, ngắn nhất 0,05 giây sau khi bấm, lúc cầu còn trên sàn 8 cm (`FLICK`, `strikeAt` trong `sim/world.ts`). Cú vẩy là cú cứu: không bao giờ được "Chuẩn", và không kèm lao người (0,05 giây không đủ để ném người đi 1,5 m). Vòng báo bấm và cú bấm được giữ lại coi cú vẩy là đường cùng, như cú lao người: chỉ dùng khi không còn cú đánh đủ nhịp nào. Cầu rơi cỡ 6,5 m/giây thì bấm lúc cầu còn 0,5 m vẫn cứu được; còn 0,2 m thì không.
+- **Cầu rơi ngay sau lưng** (2 lần vung hụt). Nguyên nhân: cầu xuống quá thấp cho cú vung trên đầu (dưới 1,85 m) thì thuộc cú vung ngang, mà điểm đẹp của cú vung ngang nằm trước mặt, lệch phải 0,75 m; cầu ở ngay sau gót chân cách điểm đó hơn 1 m, quá tầm. Nay điểm đẹp của cú vung ngang trượt lùi theo quả cầu, tới 0,3 m sau chân (`SIDE_BEHIND`, `idealPoint` trong `sim/contact.ts`). Trên lưới thử (hai độ dốc, cầu rơi 0 đến 0,4 m sau chân, lệch ngang ±0,3 m, bấm ở sáu độ cao) Ngang và Đập không còn hụt quả nào. Cú đón sau chân là cú cứu, không bao giờ được "Chuẩn"; cầu ở trước chân thì điểm đẹp đứng yên như cũ, nên nhịp bấm của cú vung ngang thường không đổi. Bấm Ngang khi cầu còn trên đầu mà sẽ rơi cách sau chân 0,8 m thì vẫn hụt: đó là đứng sai chỗ.
+- **Nhảy đập bấm sớm chỉ được "Tốt".** Khi nhảy, điểm đẹp không còn là một độ cao (2,75 m) mà là một dải cao 0,35 m phía trên nó (`JUMP.band`): đón cầu ở 2,75 hay 3,1 m đều "Chuẩn" như nhau.
+- **Hất cầu treo gần 3 giây.** Cú hất trước đây luôn rời vợt ở 58°, từ cuối sân phải bay cao 11 đến 12 m. Nay góc giảm dần theo khoảng cách tới lưới, từ 58° ở 1,5 m xuống 44° từ 5,5 m (`deep` trong `LaunchSpec`): từ mọi chỗ trên sân cầu rơi xuống trong chưa tới 2,5 giây, cao nhất chưa tới 8 m, vẫn qua đầu người đứng trên lưới (trên 3,4 m ở vạch giao cầu bên kia). Kiểm thử mới cũng bắt được một lỗi có từ trước: hất cầu khi cầu thấp và cách lưới chưa tới 1 m thì cầu rúc lưới, vì 58° không đủ dốc; nay cú hất được nâng góc từng nấc 4° cho tới khi qua mép lưới 15 cm (`margin`), giữ nguyên lực đánh của góc thường, nên cầu rơi ngắn hơn (từ sát lưới, cầu sát sàn: chỉ 0,7 m sau lưới) thay vì bay tới cuối sân. Bản đầu của chỗ sửa này giữ điểm rơi và tăng lực, làm cầu rời vợt 140 m/giây, lên 14 m và treo 3,5 giây; lượt soát mã độc lập bắt được.
+- **Máy mức Dễ quá yếu.** Xem "Máy".
+- **Thẻ hướng dẫn trên điện thoại cầm ngang** che phần sân bên trái và thiếu dòng về chọn điểm rơi. Khi chơi bằng cảm ứng trên màn hình thấp (dưới 520 điểm ảnh), thẻ bỏ hai dòng "ngón trái, ngón phải" (các nút trên màn hình đã nói điều đó), hẹp còn 226 điểm ảnh và hiện cả hai dòng mẹo. Đã xem ảnh chụp ở 740×360 và 844×390: thẻ nằm ngoài mép sân.
+
+Hệ quả đo được với "người bấm theo vòng sáng" (chân của máy Vừa, mỗi quả bấm một nút, trễ 0,25 giây sau khi vòng sáng; 8 trận tới 11): gặp máy Dễ, tỉ số gộp từ 88–4 thành 88–11 và một loạt đánh từ 4,6 lên 8,3 lần chạm; gặp máy Vừa, từ 88–41 thành 88–30 và từ 9,3 lên 16 lần chạm. Tức là máy Vừa không khó hơn với người chơi, nhưng các loạt đánh dài hơn rõ, vì cả hai bên ít hụt hơn. Hai máy Vừa đấu nhau: 15 lần chạm mỗi loạt (trước là khoảng 10).
+
 ## Máy
 
 Máy chỉ đọc một cú đánh sau độ trễ phản xạ, đoán điểm rơi có sai số (sai số nhỏ dần khi cầu tới gần), chọn điểm đón sớm nhất nó chạy kịp, và bấm nút với sai số thời gian. Dễ và Vừa khác nhau ở bảy con số trong `AI` (`sim/ai.ts`); con số thứ bảy là `dive`, xem "Lao người cứu cầu".
+
+Mức Dễ được chỉnh lại ngày 2026-12-31. Trong lần chơi thử mù thứ hai nó vung hụt hơn một phần tư số cú (5 đến 16 cú mỗi trận) và thua 11–0. Nay nó thua vì chọn cú và chọn hướng kém (hai con số `aimError`, `blunder` giữ nguyên), không phải vì đánh hụt: phản xạ 0,42 → 0,35 giây, sai số đoán điểm rơi 0,6 → 0,38 m, sai số nhịp bấm 0,075 → 0,052 giây, tốc độ chạy 80 → 86 % tốc độ tối đa, chịu lao người 35 → 45 % số lần. Đo máy Dễ gặp máy Vừa, 8 trận tới 11: vung hụt từ 27 % xuống 10 % số cú, thua cả 8 trận đó, tỉ số gộp 37–89 (với năm trận khác, lượt soát mã thấy Dễ thắng được một trận) (trước là 10–66 trong 6 trận). Kiểm thử `tests/levels.test.ts` giữ hai điều đó: Dễ vung hụt dưới 18 %, và vẫn thua Vừa.
 
 ## Nhân vật và chuyển động
 
@@ -369,21 +384,34 @@ Hai khóa `localStorage`, đều là tùy chọn, không phải điểm số: `s
 
 Mục 5.5 của thiết kế tả đầu vợt là một khối cầu quét theo cung vung và chỉ tính chạm khi cung đó cắt đường cầu. Mã làm gọn hơn: tới thời điểm vợt đi qua, cầu nằm trong tầm với quanh "điểm đẹp" thì là chạm, và đường vung (`sim/swing.ts`) được dựng đi qua đúng điểm đó. Vì game vốn tự chọn cung vung đi qua quả cầu khi người chơi đứng trong tầm, hai cách cho cùng kết quả với người chơi; cách này ít chỗ sai hơn.
 
+## Giới hạn đã biết ở Đợt 2c (2026-12-31)
+
+- **Chưa có người nào chơi thử các sửa đổi của đợt này.** Mọi số đo là từ kiểm thử, máy đấu máy và "người bấm theo vòng sáng"; cảm giác của cú vẩy và của máy Dễ mới chưa ai xác nhận.
+- Cú vẩy vẽ bằng đúng động tác vung thường, chỉ nhanh hơn (0,05 giây thay cho 0,10 đến 0,19); chưa ai xem nó có giật không. Máy cũng được hưởng cú vẩy, vì nó chơi qua cùng một cổng điều khiển.
+- Loạt đánh dài hơn rõ (xem "Sau lần chơi thử mù thứ hai"): một trận tới 11 giữa hai máy Vừa mất khoảng 7 phút (không có số đo của bản trước để so). Nếu người chơi thấy trận kéo dài quá thì chỗ chỉnh là sai số của máy, không phải các luật mới.
+- Mức Dễ vẫn thua "người bấm theo vòng sáng" 88–11: người giả lập đó có đôi chân của máy Vừa nên mạnh hơn người mới chơi. Chưa biết người thật thấy mức Dễ mới thế nào.
+- Bộ kiểm thử đơn vị chạy lâu hơn (35 giây thay cho 12 giây trên máy này), vì các trận máy đấu máy trong kiểm thử dài hơn.
+- Các giới hạn sau của Đợt 2b **còn nguyên**: đánh ngang với cầu sát sàn sát lưới vẫn vọt lên; bỏ nhỏ đổi kiểu ở mốc 2,2 m mà màn hình không báo; máy quá yếu thì trận chạy chậm; chưa thử trên điện thoại thật; bảng báo điểm che vạch cuối sân bên kia trên điện thoại cầm dọc.
+- Đoạn phim trên trang chủ đã quay lại ngày 2026-12-31 (trận số 28): sân trường là Út Mai gặp Chị Sen, nhà thi đấu có một pha nhảy đập ở giây 11 đến 12. Tệp vẫn nặng 2,8 MB và vẫn báo sai độ dài lúc mới tải (3,3 giây, thật ra 16 giây), như bản trước.
+- Windows trên máy làm việc đôi khi giữ riêng một dải cổng trùng với cổng 4173 của kiểm thử trình duyệt; khi đó chạy với `E2E_PORT=4320`.
+
 ## Giới hạn đã biết ở Đợt 2b (2026-12-30)
+
+Các mục có chữ **(đã sửa ở Đợt 2c)** được giữ lại để biết lỗi từng ở đâu.
 
 Phần lớn từ lần chơi thử mù thứ hai (`QA_REPORT.md`).
 
 - Ba thay đổi làm sau lần chơi thử đó (bỏ nhỏ lệch nhịp, giới hạn quãng bay của cú đánh ngang tính sau độ lệch, hai nút của màn hình chọn luôn nằm cuối màn hình) chỉ được kiểm bằng kiểm thử, số đo và ảnh chụp; **chưa có người chơi thử lại.**
 - Cú đánh ngang khi cầu thấp hơn 0,9 m và cách lưới chưa tới 0,25 m vẫn vọt lên 3 đến 6 m (xem "Nút nào ra cú đó").
 - Bỏ nhỏ với cầu thấp: đứng cách lưới từ 2,2 m trở vào là bỏ nhỏ sát lưới (rơi cách lưới 0,6 đến 0,9 m), xa hơn là bỏ nhỏ thường (1,9 đến 2,3 m). Lệch 15 cm chỗ đứng đổi điểm rơi 1,4 m, và trên màn hình không có gì báo. Luật có từ Đợt 1.
-- Cầu rơi dốc ngay trên đầu hoặc hơi sau lưng: bấm Ngang hoặc Đập lúc cầu còn cao 2,5 đến 2,8 m thì khi vợt tới nơi cầu đã xuống ngang hông và ở sau người, nhân vật vung ngang và hụt (gặp 2 lần trong 359 cú). Chưa tìm nguyên nhân; không rõ có từ trước hay không.
-- Nhảy đập bấm thật sớm thì đón cầu ở 3,0 đến 3,3 m và luôn chỉ được "Tốt"; muốn "Chuẩn" phải bấm trễ hơn một chút để vợt gặp cầu gần điểm đẹp (2,75 m). Đúng với luật chấm điểm chung, nhưng ngược với cảm giác "đón càng sớm càng hay".
-- Máy mức Dễ gần như không phải đối thủ (người chơi thử thắng 11–0, máy hụt 5 đến 16 cú mỗi trận). Mức Khó chưa làm.
-- Hất cầu từ cuối sân lên cao 11 đến 12 m và bay gần 3 giây, làm loạt đánh chậm lại.
-- Điện thoại cầm ngang: thẻ hướng dẫn lúc giao cầu đầu tiên che phần sân bên trái và thiếu dòng "giữ hướng để chọn điểm rơi".
+- **(đã sửa ở Đợt 2c)** Cầu rơi dốc ngay trên đầu hoặc hơi sau lưng: bấm Ngang hoặc Đập lúc cầu còn cao 2,5 đến 2,8 m thì khi vợt tới nơi cầu đã xuống ngang hông và ở sau người, nhân vật vung ngang và hụt (gặp 2 lần trong 359 cú). Chưa tìm nguyên nhân; không rõ có từ trước hay không.
+- **(đã sửa ở Đợt 2c)** Nhảy đập bấm thật sớm thì đón cầu ở 3,0 đến 3,3 m và luôn chỉ được "Tốt"; muốn "Chuẩn" phải bấm trễ hơn một chút để vợt gặp cầu gần điểm đẹp (2,75 m). Đúng với luật chấm điểm chung, nhưng ngược với cảm giác "đón càng sớm càng hay".
+- **(đã sửa ở Đợt 2c)** Máy mức Dễ gần như không phải đối thủ (người chơi thử thắng 11–0, máy hụt 5 đến 16 cú mỗi trận). Mức Khó chưa làm.
+- **(đã sửa ở Đợt 2c)** Hất cầu từ cuối sân lên cao 11 đến 12 m và bay gần 3 giây, làm loạt đánh chậm lại.
+- **(đã sửa ở Đợt 2c)** Điện thoại cầm ngang: thẻ hướng dẫn lúc giao cầu đầu tiên che phần sân bên trái và thiếu dòng "giữ hướng để chọn điểm rơi".
 - Máy quá yếu (dưới khoảng 15 khung hình mỗi giây) thì trận đấu chạy chậm lại chứ không bỏ bước; chưa thử trên điện thoại thật nào.
 - Thể lực và chạy nhanh không được làm (người xây tự quyết, xem bản thiết kế mục 6.1).
-- Đoạn phim trên trang chủ chưa quay lại, nên chưa có Út Mai và Chị Sen trong đó.
+- **(đã sửa ở Đợt 2c)** Đoạn phim trên trang chủ chưa quay lại, nên chưa có Út Mai và Chị Sen trong đó.
 
 ## Giới hạn đã biết ở đợt nâng hình ảnh (2026-12-28)
 
