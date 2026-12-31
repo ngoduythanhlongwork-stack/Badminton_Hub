@@ -27,7 +27,9 @@ export interface AiParams {
 }
 
 export const AI: Record<Difficulty, AiParams> = {
-  easy: { reaction: 0.42, readError: 0.6, timingError: 0.075, aimError: 0.5, blunder: 0.22, hustle: 0.8, dive: 0.35 },
+  // Easy is beaten by its choices, not by its racket: it aims anywhere and picks odd shots as before, but it now gets
+  // to most shuttles and meets them. With the old figures it missed more than one swing in four and lost 11–0.
+  easy: { reaction: 0.35, readError: 0.38, timingError: 0.052, aimError: 0.5, blunder: 0.22, hustle: 0.86, dive: 0.45 },
   normal: { reaction: 0.27, readError: 0.25, timingError: 0.04, aimError: 0.2, blunder: 0.08, hustle: 0.95, dive: 0.9 },
 };
 

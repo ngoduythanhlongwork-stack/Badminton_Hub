@@ -20,9 +20,11 @@ export const MAX_CONTACT_HEIGHT = 3.05;
  * A smash at a shuttle that is still high is played in the air; nobody asks for it, the player jumps by themselves.
  * `from` is how high the shuttle must be when the racket comes through. The jump raises the stroke's best point,
  * and the highest the racket can reach, by `lift`, so the shuttle is taken earlier and struck more steeply, with
- * `pace` times the speed. Coming down costs `lock` seconds before the feet can move.
+ * `pace` times the speed. Coming down costs `lock` seconds before the feet can move. In the air the best point is
+ * not one height but a band `band` metres tall above the raised one: taking the shuttle earlier, and so higher, is
+ * as good as waiting for it.
  */
-export const JUMP = { from: 2.7, lift: 0.3, lock: 0.18, pace: 1.06 } as const;
+export const JUMP = { from: 2.7, lift: 0.3, lock: 0.18, pace: 1.06, band: 0.35 } as const;
 
 /** How far off the floor a stroke is played: 0 for all but a smash at a shuttle still `JUMP.from` up or higher. */
 export const liftFor = (action: Action, meetHeight: number): number => (action === "smash" && meetHeight >= JUMP.from ? JUMP.lift : 0);
@@ -62,10 +64,28 @@ export const familyFor = (height: number): Family => (height >= 1.85 ? "overhead
 /** Forehand when the shuttle is on the racket side (everyone is right-handed), backhand otherwise. */
 export const handFor = (pos: Vec3, end: End, shuttle: Vec3): Hand => ((shuttle.x - pos.x) * end >= -0.15 ? "fore" : "back");
 
-export function idealPoint(pos: Vec3, end: End, family: Family, hand: Hand, lift = 0): Vec3 {
+/**
+ * A shuttle that has come down past the head to shoulder or hip height just behind the body is taken there, late and
+ * beside the body: the side stroke's best point slides back with it, as far as this many metres behind the feet.
+ * Without that there was a gap no racket covered: too low for the overhead stroke, too far back for the side one.
+ */
+const SIDE_BEHIND = 0.3;
+
+/** Is a shuttle met at `meet` one that a side stroke takes behind the feet? Such a stroke is a save: never "Chuẩn". */
+export const takenBehind = (pos: Vec3, end: End, family: Family, meet: Vec3): boolean => family === "side" && (pos.z - meet.z) * end < 0;
+
+/**
+ * The stroke's best point. `meet` is where the shuttle is met, when that is known. It moves the point in two cases:
+ * in a jump the point follows the shuttle up through `JUMP.band`, and a side stroke follows it back behind the body
+ * as far as `SIDE_BEHIND`.
+ */
+export function idealPoint(pos: Vec3, end: End, family: Family, hand: Hand, lift = 0, meet?: Vec3): Vec3 {
   const o = SWEET[family];
   const right = hand === "fore" ? o.right : -o.right * 0.8;
-  return { x: pos.x + right * end, y: o.height + lift, z: pos.z - o.forward * end };
+  const height = o.height + lift;
+  // In front of the feet the point stays where it is, so the timing of an ordinary side stroke is judged as before.
+  const forward = meet && takenBehind(pos, end, family, meet) ? Math.max(-SIDE_BEHIND, (pos.z - meet.z) * end) : o.forward;
+  return { x: pos.x + right * end, y: meet && lift > 0 ? clamp(meet.y, height, height + JUMP.band) : height, z: pos.z - forward * end };
 }
 
 /**

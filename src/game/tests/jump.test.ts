@@ -106,6 +106,13 @@ describe("what a jump buys and costs", () => {
     for (const s of [jumped, stood]) expect(Math.abs(s.w.flight!.landing.z)).toBeLessThan(6.7);
   });
 
+  it("is as good taken early and high as taken late: anywhere in the band above the raised point is 'Chuẩn'", () => {
+    // It used to be that the earliest jump, which meets the shuttle highest, could only ever be "Tốt".
+    for (const height of [2.45 + JUMP.lift, 2.45 + JUMP.lift + JUMP.band / 2, 2.45 + JUMP.lift + JUMP.band]) {
+      expect(smashFrom(height).hit.grade, `${height} m`).toBe("perfect");
+    }
+  });
+
   it("holds the feet for a moment on landing, hit or miss", () => {
     const { w, p } = smashFrom(2.45 + JUMP.lift);
     expect(p.lockedUntil - w.time).toBeCloseTo(JUMP.lock, 5);

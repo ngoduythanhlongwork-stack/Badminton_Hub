@@ -1,5 +1,5 @@
 import { DT, newShuttle, stepShuttle } from "./shuttle";
-import { lerp3, type Vec3 } from "./vec";
+import { clamp, lerp, lerp3, type Vec3 } from "./vec";
 
 /** Spacing of the stored path samples, in simulation steps. */
 const SAMPLE_EVERY = 2;
@@ -47,8 +47,13 @@ export function sampleFlight(f: Flight, t: number): Vec3 {
 }
 
 export type LaunchSpec =
-  /** Fixed elevation, speed solved for the distance: the high shots. */
-  | { mode: "angle"; elevationDeg: number }
+  /**
+   * Fixed elevation, speed solved for the distance: the high shots. With `deep`, the elevation comes down the
+   * further from the net the shot is struck, from `elevationDeg` at `from` metres to `deep.elevationDeg` at `to`:
+   * a shot sent the length of the court at a steep angle goes to the roof and hangs there. With `margin`, a shot
+   * that would not clear the tape by that much is struck steeper until it does: one dug out right under the net.
+   */
+  | { mode: "angle"; elevationDeg: number; deep?: { elevationDeg: number; from: number; to: number }; margin?: number }
   /** The lowest arc that still clears the tape by `margin`: the soft shots. */
   | { mode: "flat"; margin: number }
   /**
@@ -137,8 +142,21 @@ export function solveLaunch(from: Vec3, target: Vec3, spec: LaunchSpec): Vec3 {
   const dirZ = dz / distance;
 
   if (spec.mode === "angle") {
-    const e = spec.elevationDeg * RAD;
-    return velocity(dirX, dirZ, speedFor(from, dirX, dirZ, distance, e), e);
+    const deep = spec.deep;
+    const far = deep ? clamp((Math.abs(from.z) - deep.from) / (deep.to - deep.from), 0, 1) : 0;
+    let e = (deep ? lerp(spec.elevationDeg, deep.elevationDeg, far) : spec.elevationDeg) * RAD;
+    const pace = speedFor(from, dirX, dirZ, distance, e);
+    let vel = velocity(dirX, dirZ, pace, e);
+    const margin = spec.margin;
+    if (margin === undefined) return vel;
+    // Struck low right under the tape, the usual angle does not get over it: steeper, a little at a time, until it
+    // does. The pace stays what the usual angle asked for: to carry as deep at a steeper angle the shuttle would have
+    // to leave the racket several times faster and go to the roof, so it comes down shorter instead.
+    for (let over = crossing(from, vel); e < MAX_RISE && (over === null || over < margin); over = crossing(from, vel)) {
+      e = Math.min(MAX_RISE, e + RISE / 2);
+      vel = velocity(dirX, dirZ, Math.min(pace, speedFor(from, dirX, dirZ, distance, e)), e);
+    }
+    return vel;
   }
 
   if (spec.mode === "flat") {
