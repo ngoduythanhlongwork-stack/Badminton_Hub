@@ -283,6 +283,22 @@ body {
     padding: 8px 12px;
   }
 
+  /*
+   * By touch the two rows about thumbs say what the controls on screen already show. Without them the card is
+   * narrow enough to stay off the court, and has room for both tips.
+   */
+  .sn-root[data-input="touch"] .sn-guide-wrap {
+    width: 226px;
+  }
+
+  .sn-root[data-input="touch"] .sn-guide-keys {
+    display: none;
+  }
+
+  .sn-root[data-input="touch"] .sn-guide-tip:first-of-type {
+    margin-top: 0;
+  }
+
   .sn-guide-keys dt {
     font-size: 16px;
   }
@@ -296,8 +312,8 @@ body {
     margin-top: 5px;
   }
 
-  /* Room for one tip only: the one that says where to stand. */
-  .sn-guide-tip + .sn-guide-tip {
+  /* With the keys listed there is room for one tip only: the one that says where to stand. */
+  .sn-root:not([data-input="touch"]) .sn-guide-tip + .sn-guide-tip {
     display: none;
   }
 }

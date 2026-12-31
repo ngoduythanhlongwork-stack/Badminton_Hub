@@ -84,6 +84,68 @@ describe("launch solver", () => {
   });
 
   // "Press Ngang and it is a drive": wherever it is struck from, it goes over low and quick, and is no lob.
+  describe("a lift", () => {
+    const lift = (depth: number, height = 0.5) => {
+      const at = v3(0.2, height, depth);
+      const vel = solveLaunch(at, v3(0, 0, -SHOTS.lift.depth), SHOTS.lift.launch);
+      return predictFlight(at, vel);
+    };
+
+    it("does not hang: from anywhere on court it is down again in about two and a half seconds", () => {
+      // Struck at one steep angle from everywhere, a lift from the back line went 11 to 12 m up and took over three
+      // seconds to come down, and every rally stopped to wait for it.
+      for (const depth of [0.6, 1.5, 3, 4.5, 5.5, 6.5]) {
+        const flight = lift(depth);
+        expect(flight.time, `${depth} m back`).toBeLessThan(2.5);
+        expect(flight.peak, `${depth} m back`).toBeLessThan(8);
+      }
+    });
+
+    it("is still a lift: over the head of anyone at the net, and down in the back of the court", () => {
+      // From a metre and a half back; nearer the net than that it may have to come down shorter (below).
+      for (const depth of [1.5, 3, 4.5, 5.5, 6.5]) {
+        const flight = lift(depth);
+        expect(flight.peak, `${depth} m back`).toBeGreaterThan(4.5);
+        expect(-flight.landing.z, `${depth} m back`).toBeGreaterThan(5.3);
+        expect(-flight.landing.z, `${depth} m back`).toBeLessThan(6.7);
+        // Out of reach of a jump as it passes the service line on the far side.
+        const overFront = flight.path.find((p) => p.z <= -2)!;
+        expect(overFront.y, `${depth} m back`).toBeGreaterThan(3.4);
+      }
+    });
+
+    it("dug out from right under the tape gets over it without going to the roof: it comes down shorter instead", () => {
+      // Steeper at the same depth, it left the racket at 140 m/s, went 14 m up and hung for three and a half seconds.
+      for (const depth of [0.2, 0.35, 0.6, 0.9]) {
+        for (const height of [0.15, 0.3, 0.6, 0.9]) {
+          const at = v3(0.2, height, depth);
+          const vel = solveLaunch(at, v3(0, 0, -SHOTS.lift.depth), SHOTS.lift.launch);
+          const flight = predictFlight(at, vel);
+          const where = `${height} m high, ${depth} m back`;
+          expect(Math.hypot(vel.x, vel.y, vel.z), where).toBeLessThan(45);
+          expect(flight.time, where).toBeLessThan(2.6);
+          expect(flight.peak, where).toBeLessThan(8);
+          expect(flight.netClearance!, where).toBeGreaterThanOrEqual(0.15);
+          expect(-flight.landing.z, where).toBeGreaterThan(0.5);
+          expect(-flight.landing.z, where).toBeLessThan(6.7);
+        }
+      }
+    });
+
+    it("is steepest from under the net, where it has least room to climb, and gets over the tape from there", () => {
+      const angle = (depth: number) => {
+        const at = v3(0.2, 0.3, depth);
+        const vel = solveLaunch(at, v3(0, 0, -SHOTS.lift.depth), SHOTS.lift.launch);
+        return { deg: (Math.atan2(vel.y, Math.hypot(vel.x, vel.z)) * 180) / Math.PI, over: predictFlight(at, vel).netClearance };
+      };
+      expect(angle(1.2).deg).toBeGreaterThan(angle(4).deg + 5);
+      expect(angle(4).deg).toBeGreaterThan(angle(6.5).deg + 2);
+      // Half a metre from the net and a foot off the floor, the usual angle would put it into the tape.
+      for (const depth of [0.35, 0.5, 0.8]) expect(angle(depth).over!, `${depth} m back`).toBeGreaterThanOrEqual(0.15);
+      expect(angle(0.35).deg).toBeGreaterThan(angle(1.2).deg);
+    });
+  });
+
   describe("a drive from anywhere on court", () => {
     const heights = [0.3, 0.6, 1.0, 1.4, 1.8, 2.3, 2.8];
     // From as near the net as a player can stand to the back line.

@@ -66,7 +66,7 @@ function playOne(opts: { delay: number; assisted: boolean; seed: number; action?
 }
 
 /** Runs a match of two computer players until `when` holds; the match is left at that step. */
-function until(when: (w: World) => boolean, seed = 5): World {
+function until(when: (w: World) => boolean, seed = 5, playing = false): World {
   const w = createWorld({ format: FORMATS.full, seed, firstServer: "A" });
   const a = createAi("A", "normal", seed + 1);
   const b = createAi("B", "easy", seed + 2);
@@ -74,8 +74,14 @@ function until(when: (w: World) => boolean, seed = 5): World {
     const mine = a.update(w);
     // Once the shuttle is on its way over, A's own button is left alone for the test to press.
     const coming = w.phase === "rally" && w.lastHitter === "B";
-    stepWorld(w, { A: coming ? { ...mine, action: null } : mine, B: b.update(w) });
+    stepWorld(w, { A: coming && !playing ? { ...mine, action: null } : mine, B: b.update(w) });
   }
+  return w;
+}
+/** The same, in a match A plays in full: for a moment that only comes when A wins a point. */
+function found(when: (w: World) => boolean): World {
+  const w = until(when, 5, true);
+  if (!when(w)) throw new Error("the match never came to that moment");
   return w;
 }
 const run = (w: World, steps: number, first: PlayerInput, assist?: ReturnType<typeof createAssist>): WorldEvent[] => {
@@ -185,13 +191,13 @@ describe("following the ring at a person's speed", { timeout: 30_000 }, () => {
 
 describe("a press the match cannot take yet", () => {
   it("made just before the next serve becomes the serve", () => {
-    const w = until((w) => w.phase === "point" && w.score.server === "A" && w.phaseUntil - w.time < 0.15 && w.phaseUntil - w.time > 0.05);
+    const w = found((w) => w.phase === "point" && w.score.server === "A" && w.phaseUntil - w.time < 0.15 && w.phaseUntil - w.time > 0.05);
     const events = run(w, 60, press("clear"), createAssist("A"));
     expect(events.some((e) => e.type === "swing" && e.side === "A")).toBe(true);
   });
 
   it("made long before the next serve is forgotten", () => {
-    const w = until((w) => w.phase === "point" && w.score.server === "A" && w.phaseUntil - w.time > 1);
+    const w = found((w) => w.phase === "point" && w.score.server === "A" && w.phaseUntil - w.time > 1);
     const events = run(w, Math.round(2.5 / DT), press("clear"), createAssist("A"));
     expect(events.some((e) => e.type === "swing" && e.side === "A")).toBe(false);
   });

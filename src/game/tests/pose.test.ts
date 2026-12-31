@@ -154,7 +154,7 @@ describe("racket arm", () => {
     let hits = 0;
     let serves = 0;
     let worst = 0;
-    for (let t = 0; t < 60 && w.phase !== "over"; t += DT) {
+    for (let t = 0; t < 120 && w.phase !== "over"; t += DT) {
       const serving = w.phase === "serve";
       const events = stepWorld(w, { A: ai.A.update(w), B: ai.B.update(w) });
       for (const side of ["A", "B"] as const) {
@@ -344,5 +344,6 @@ describe("a whole rally", () => {
       }
     }
     expect(hits).toBeGreaterThan(10);
-  });
+    // A whole match between two computer players, drawn at every step: seconds, and more on a busy machine.
+  }, 20_000);
 });

@@ -16,7 +16,7 @@ export interface ShotProfile {
 
 export const SHOTS: Record<ShotType, ShotProfile> = {
   clear: { launch: { mode: "angle", elevationDeg: 41 }, depth: 5.9, depthAim: 0.45, recovery: 0.3, spread: 1 },
-  lift: { launch: { mode: "angle", elevationDeg: 58 }, depth: 5.8, depthAim: 0.5, recovery: 0.28, spread: 1 },
+  lift: { launch: { mode: "angle", elevationDeg: 58, deep: { elevationDeg: 44, from: 1.5, to: 5.5 }, margin: 0.15 }, depth: 5.8, depthAim: 0.5, recovery: 0.28, spread: 1 },
   drop: { launch: { mode: "flat", margin: 0.15 }, depth: 2.1, depthAim: 0.5, recovery: 0.26, spread: 0.6 },
   net: { launch: { mode: "flat", margin: 0.12 }, depth: 0.75, depthAim: 0.25, recovery: 0.22, spread: 0.45 },
   smash: { launch: { mode: "speed", speed: 46, margin: 0.1 }, depth: 4.6, depthAim: 1.2, recovery: 0.4, spread: 1 },
